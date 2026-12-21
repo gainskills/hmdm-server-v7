@@ -29,7 +29,9 @@ package com.hmdm.persistence.domain;
 public enum IconSize {
     SMALL("100"),
     MEDIUM("120"),
-    LARGE("140");
+    LARGE("140"),
+    // The size in percent is set by iconSizeCustom
+    CUSTOM(null);
 
     /**
      * <p>A string value transmitted between the server and the device to represent this item.</p>

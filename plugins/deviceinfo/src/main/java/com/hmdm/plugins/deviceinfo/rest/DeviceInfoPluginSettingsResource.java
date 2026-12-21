@@ -133,6 +133,12 @@ public class DeviceInfoPluginSettingsResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public Response getSettings() {
+        // Plugin settings are for users of the Device Info plugin only
+        if (!SecurityContext.get().hasPermission("plugin_deviceinfo_access")) {
+            logger.error("Unauthorized attempt to get Device Info plugin settings by user {}",
+                    SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
         return Response.OK(
                 Optional.ofNullable(this.settingsDAO.getPluginSettings())
                         .orElse(new DeviceInfoPluginSettings())
@@ -158,6 +164,12 @@ public class DeviceInfoPluginSettingsResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     public Response saveSettings(DeviceInfoPluginSettings settings) {
+        // Saving notifies all devices of the customer: plugin users only
+        if (!SecurityContext.get().hasPermission("plugin_deviceinfo_access")) {
+            logger.error("Unauthorized attempt to save Device Info plugin settings by user {}",
+                    SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
         try {
             this.settingsDAO.savePluginSettings(settings);
             List<Device> devices = deviceDAO.getAllDevices();

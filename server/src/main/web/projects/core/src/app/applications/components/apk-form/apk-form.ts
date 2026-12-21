@@ -11,7 +11,6 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   BaseComponent,
@@ -20,7 +19,7 @@ import {
   MatIconModule,
   TextInputComponent,
 } from 'hmdm-ui-kit';
-import { filter, finalize, Subject, takeUntil, tap } from 'rxjs';
+import { Subject, takeUntil } from 'rxjs';
 import { EApplicationType } from '../../../entity/application/enum/application-type.enum';
 import { ApkFormConfig } from '../../configuration/apk-form.config';
 import { TApplicationAppValue } from '../../types/application-form.type';
@@ -31,8 +30,10 @@ import { ApplicationService } from '../../../entity/application/services/applica
 import { TFileUploadResult } from '../../../entity/application/types/file-upload-result.type';
 import { SettingsFacadeService } from '../../../shared/services/settings-facade.service';
 import { SnackBarService } from '../../../shared/services/snack-bar.service';
-
-type UploadStatus = 'idle' | 'uploading' | 'processing' | 'success' | 'error';
+// Upload progress UI and state handling shared with AddVersionForm
+import { UploadStatusComponent } from '../../../shared/components/upload-status/upload-status';
+import { TUploadStatus } from '../../../shared/types/upload-status.type';
+import { trackUploadProgress } from '../../../shared/utils/track-upload-progress';
 
 @Component({
   selector: 'core-apk-form',
@@ -42,8 +43,8 @@ type UploadStatus = 'idle' | 'uploading' | 'processing' | 'success' | 'error';
     Checkbox,
     TranslatePipe,
     FileInputComponent,
-    MatProgressBarModule,
     MatIconModule,
+    UploadStatusComponent,
   ],
   templateUrl: './apk-form.html',
   styleUrl: './apk-form.scss',
@@ -52,7 +53,7 @@ export class ApkForm extends BaseComponent implements OnInit {
   initialValue: InputSignal<TApplicationDTO | null> = input<TApplicationDTO | null>(null);
 
   formChange: OutputEmitterRef<NoInfer<TApplicationAppValue | null>> = output();
-  uploadSuccess: OutputEmitterRef<void> = output();
+  uploadSuccess: OutputEmitterRef<TFileUploadResult> = output();
 
   private readonly applicationService = inject(ApplicationService);
   private readonly apkFormConfig = inject(ApkFormConfig);
@@ -63,8 +64,15 @@ export class ApkForm extends BaseComponent implements OnInit {
   formGroup = this.apkFormConfig.getFormGroup();
 
   uploadProgress: WritableSignal<number | null> = signal(null);
-  uploadStatus: WritableSignal<UploadStatus> = signal('idle');
+  uploadStatus: WritableSignal<TUploadStatus> = signal('idle');
   versionExists: WritableSignal<boolean> = signal(false);
+  // As in v5: "Auto update" is shown only when the uploaded APK belongs to an existing app
+  existingAppFound: WritableSignal<boolean> = signal(false);
+
+  // A chosen file is not uploaded yet (or failed): the application can't be saved
+  uploadPending = computed(() =>
+    ['uploading', 'processing', 'error'].includes(this.uploadStatus()),
+  );
 
   availableSpaceWarning = computed(() => {
     const limit = this.settingsFacadeService.storageLimit();
@@ -84,9 +92,13 @@ export class ApkForm extends BaseComponent implements OnInit {
         ...initialValue,
         arch: initialValue.arch || EApplicationArchitecture.NONE,
       };
-      this.formGroup.patchValue({ ...value, url: '', file: null });
+      // The URL is applied to the latest version; split APKs have per-arch URLs and can't be edited here
+      this.formGroup.patchValue({ ...value, url: initialValue.url ?? '', file: null });
       this.formGroup.controls.version.disable();
       this.formGroup.controls.arch.disable();
+      if (initialValue.split || initialValue.system) {
+        this.formGroup.controls.url.disable();
+      }
     }
 
     this.initFormListeners();
@@ -115,6 +127,7 @@ export class ApkForm extends BaseComponent implements OnInit {
       filePath: this.uploadResult?.serverPath ?? '',
       versionCode: this.uploadResult?.fileDetails?.versionCode,
       versionExists: this.versionExists(),
+      ...(this.uploadResult?.application && { useKiosk: this.uploadResult.application.useKiosk }),
     });
   }
 
@@ -149,13 +162,17 @@ export class ApkForm extends BaseComponent implements OnInit {
         if (!file) {
           this.uploadResult = null;
           this.uploadProgress.set(null);
+          // Clearing the file also clears a failed upload, so Save is no longer blocked
+          this.uploadStatus.set('idle');
           this.versionExists.set(false);
+          this.existingAppFound.set(false);
           return;
         }
 
         this.uploadStatus.set('uploading');
         this.uploadProgress.set(0);
         this.versionExists.set(false);
+        this.existingAppFound.set(false);
         this.formChange.emit(null);
 
         this.applicationService
@@ -163,34 +180,36 @@ export class ApkForm extends BaseComponent implements OnInit {
           .pipe(
             this.untilDestroyed(),
             takeUntil(this.uploadAbort$),
-            tap((event) => {
-              if (typeof event !== 'number') {
-                return;
-              }
-
-              this.uploadProgress.set(event);
-
-              if (event >= 100) {
-                this.uploadStatus.set('processing');
-              }
-            }),
-            filter((event): event is TFileUploadResult => typeof event !== 'number'),
-            finalize(() => {
-              this.uploadProgress.set(null);
-              if (this.uploadStatus() === 'uploading' || this.uploadStatus() === 'processing') {
-                this.uploadStatus.set('idle');
-              }
-            }),
+            trackUploadProgress<TFileUploadResult>(this.uploadStatus, this.uploadProgress),
           )
           .subscribe({
             next: (result) => {
               this.uploadStatus.set('success');
               this.uploadResult = result;
 
+              // Set before patchValue: patchValue emits the form value to the parent
+              if (result.exists) {
+                this.versionExists.set(true);
+              }
+
+              const existingApp = result.application;
+              this.existingAppFound.set(!!existingApp);
+              if (existingApp) {
+                // Without emitting: the 'system' listener would clear the uploaded file
+                this.formGroup.controls.system.setValue(!!existingApp.system, { emitEvent: false });
+                if (existingApp.system) {
+                  this.formGroup.controls.runAfterInstall.disable({ emitEvent: false });
+                }
+              }
+
               if (result.fileDetails) {
                 this.formGroup.patchValue({
+                  ...(existingApp && {
+                    runAfterInstall: !!existingApp.runAfterInstall,
+                    runAtBoot: !!existingApp.runAtBoot,
+                  }),
                   pkg: result.fileDetails.pkg,
-                  name: result.fileDetails.name,
+                  name: result.application?.name || result.fileDetails.name,
                   version: result.fileDetails.version,
                   arch: result.fileDetails.arch ?? EApplicationArchitecture.NONE,
                 });
@@ -198,11 +217,7 @@ export class ApkForm extends BaseComponent implements OnInit {
                 this.formGroup.controls.version.disable();
               }
 
-              if (result.exists) {
-                this.versionExists.set(true);
-              }
-
-              this.uploadSuccess.emit();
+              this.uploadSuccess.emit(result);
             },
             error: (err) => {
               this.uploadStatus.set('error');

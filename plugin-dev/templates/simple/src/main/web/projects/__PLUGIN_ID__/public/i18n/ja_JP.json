@@ -1,0 +1,22 @@
+{
+  "breadcrumb.plugin.__PLUGIN_ID__.main": "__PLUGIN_NAME__",
+
+  "plugin.__PLUGIN_ID__.localization.key.name": "__PLUGIN_NAME__",
+  "plugin.__PLUGIN_ID__.title": "__PLUGIN_NAME__",
+  "plugin.__PLUGIN_ID__.description": "__PLUGIN_DESCRIPTION__",
+
+  "permission.plugin___PLUGIN_ID___access": "__PLUGIN_NAME__ を使用する",
+@@IF_SETTINGS_PERMISSION@@
+  "permission.plugin___PLUGIN_ID___settings_access": "__PLUGIN_NAME__ を構成する",
+@@END_SETTINGS_PERMISSION@@
+@@IF_SETTINGS@@
+
+  "plugin.__PLUGIN_ID__.settings.table": "プラグイン固有の設定を保存するには、テーブル 'plugin___PLUGIN_ID___settings' を作成してください。",
+  "plugin.__PLUGIN_ID__.settings.application.settings": "デバイスに配信される構成単位の設定は、'アプリケーション設定' として保存できます。",
+@@END_SETTINGS@@
+
+@@IF_DEVICE_ACTION@@
+  "plugin.__PLUGIN_ID__.functions.device.action": "デバイス '{{deviceNumber}}' に対するアクションが要求されました。",
+@@END_DEVICE_ACTION@@
+  "plugin.__PLUGIN_ID__.functions.stub": "これはプラグインのスタブです。必要なアクションをここに実装してください。"
+}

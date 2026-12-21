@@ -25,6 +25,7 @@ import com.google.inject.servlet.ServletModule;
 import com.hmdm.notification.rest.LongPollingServlet;
 import com.hmdm.notification.rest.NotificationResource;
 import com.hmdm.rest.filter.AuthFilter;
+import com.hmdm.rest.filter.PublicIPFilter;
 
 /**
  * <p>A <code>Guice</code> module for <code>Notification API</code> sub-system.</p>
@@ -45,6 +46,8 @@ public class NotificationRestModule extends ServletModule {
      */
     protected void configureServlets() {
         this.filter("/rest/notification/private/*").through(AuthFilter.class);
+        // Device push polling is limited to allowed device addresses, like /rest/public/*
+        this.filter("/rest/notifications/device/*").through(PublicIPFilter.class);
         this.serve(LongPollingServlet.BASE_PATH + "*").with(LongPollingServlet.class);
         this.bind(NotificationResource.class);
     }

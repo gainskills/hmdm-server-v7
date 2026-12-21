@@ -1,0 +1,22 @@
+{
+  "breadcrumb.plugin.__PLUGIN_ID__.main": "__PLUGIN_NAME__",
+
+  "plugin.__PLUGIN_ID__.localization.key.name": "__PLUGIN_NAME__",
+  "plugin.__PLUGIN_ID__.title": "__PLUGIN_NAME__",
+  "plugin.__PLUGIN_ID__.description": "__PLUGIN_DESCRIPTION__",
+
+  "permission.plugin___PLUGIN_ID___access": "Доступ к плагину: __PLUGIN_NAME__",
+@@IF_SETTINGS_PERMISSION@@
+  "permission.plugin___PLUGIN_ID___settings_access": "Настройка плагина: __PLUGIN_NAME__",
+@@END_SETTINGS_PERMISSION@@
+@@IF_SETTINGS@@
+
+  "plugin.__PLUGIN_ID__.settings.table": "Для хранения настроек плагина создайте таблицу 'plugin___PLUGIN_ID___settings'.",
+  "plugin.__PLUGIN_ID__.settings.application.settings": "Настройки уровня конфигурации, передаваемые на устройства, можно хранить как 'Настройки приложений'.",
+@@END_SETTINGS@@
+
+@@IF_DEVICE_ACTION@@
+  "plugin.__PLUGIN_ID__.functions.device.action": "Запрошено действие для устройства '{{deviceNumber}}'.",
+@@END_DEVICE_ACTION@@
+  "plugin.__PLUGIN_ID__.functions.stub": "Это заготовка плагина. Реализуйте здесь необходимые действия."
+}

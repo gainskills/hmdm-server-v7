@@ -50,6 +50,10 @@ export class ActionsCell extends BaseCellRenderer<TDevice, null> {
     this.deviceTableService.openEditDialog(this.params().data);
   }
 
+  onAppSettingsClick(): void {
+    this.deviceTableService.openAppSettingsDialog(this.params().data);
+  }
+
   onPluginClick(identifier: string) {
     this.router.navigate(['home', 'plugins', identifier], {
       queryParams: { deviceNumber: this.params().data.number },

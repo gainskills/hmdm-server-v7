@@ -24,6 +24,7 @@ package com.hmdm.plugins.push.rest;
 import com.hmdm.notification.PushService;
 import com.hmdm.notification.persistence.domain.PushMessage;
 import com.hmdm.persistence.DeviceDAO;
+import com.hmdm.persistence.GroupDAO;
 import com.hmdm.persistence.UnsecureDAO;
 import com.hmdm.persistence.domain.Device;
 import com.hmdm.persistence.domain.DeviceSearchRequest;
@@ -97,6 +98,8 @@ public class PushResource {
 
     private PluginStatusCache pluginStatusCache;
 
+    private GroupDAO groupDAO;
+
     /**
      * <p>A constructor required by swagger.</p>
      */
@@ -112,13 +115,15 @@ public class PushResource {
                              UnsecureDAO unsecureDAO,
                              DeviceDAO deviceDAO,
                              PushService pushService,
-                             PluginStatusCache pluginStatusCache) {
+                             PluginStatusCache pluginStatusCache,
+                             GroupDAO groupDAO) {
         this.pushDAO = pushDAO;
         this.pushScheduleDAO = pushScheduleDAO;
         this.unsecureDAO = unsecureDAO;
         this.deviceDAO = deviceDAO;
         this.pushService = pushService;
         this.pluginStatusCache = pluginStatusCache;
+        this.groupDAO = groupDAO;
     }
 
     // =================================================================================================================
@@ -385,6 +390,11 @@ public class PushResource {
                     return Response.INTERNAL_ERROR();
                 }
                 task.setDeviceId(dbDevice.getId());
+            } else if (!isScheduledScopeAllowed(task)) {
+                logger.error("Unauthorized attempt to schedule a Push message to {} {} by user {}", task.getScope(),
+                        task.getScope().equals("group") ? task.getGroupId() : task.getConfigurationId(),
+                        SecurityContext.get().getCurrentUserName());
+                return Response.PERMISSION_DENIED();
             }
             if (task.getId() == null || task.getId() == 0) {
                 pushScheduleDAO.insert(task);
@@ -398,6 +408,21 @@ public class PushResource {
             logger.error("Failed to create or update device log plugin settings rule", e);
             return Response.INTERNAL_ERROR();
         }
+    }
+
+    /**
+     * <p>Scheduled tasks are sent later without a user context, so device group restrictions are checked when the
+     * task is saved: a group must be available to the current user, other scopes (configuration, all devices) need
+     * access to all devices.</p>
+     */
+    private boolean isScheduledScopeAllowed(PluginPushSchedule task) {
+        if (task.getScope().equals("group")) {
+            return groupDAO.getAllGroups().stream()
+                    .anyMatch(g -> g.getId() != null && g.getId() == task.getGroupId());
+        }
+        return SecurityContext.get().getCurrentUser()
+                .map(u -> u.isSuperAdmin() || u.isAllDevicesAvailable())
+                .orElse(false);
     }
 
     // =================================================================================================================

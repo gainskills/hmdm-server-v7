@@ -47,6 +47,12 @@ public class Settings implements CustomerData, Serializable {
     private String backgroundImageUrl;
     @Schema(description = "A size of the icons for Default Design of mobile application")
     private IconSize iconSize = SMALL;
+    @Schema(description = "A custom size of the icons in percent (if iconSize is CUSTOM)")
+    private Integer iconSizeCustom;
+    @Schema(description = "A size of the font for Default Design of mobile application")
+    private FontSize fontSize = FontSize.SMALL;
+    @Schema(description = "A custom size of the font in percent (if fontSize is CUSTOM)")
+    private Integer fontSizeCustom;
     @Schema(description = "A type of desktop header for Default Design of mobile application")
     private DesktopHeader desktopHeader = NO_HEADER;
     @Schema(description = "Desktop header template for Default Design of mobile application")
@@ -155,6 +161,30 @@ public class Settings implements CustomerData, Serializable {
 
     public void setIconSize(IconSize iconSize) {
         this.iconSize = iconSize;
+    }
+
+    public Integer getIconSizeCustom() {
+        return iconSizeCustom;
+    }
+
+    public void setIconSizeCustom(Integer iconSizeCustom) {
+        this.iconSizeCustom = iconSizeCustom;
+    }
+
+    public FontSize getFontSize() {
+        return fontSize;
+    }
+
+    public void setFontSize(FontSize fontSize) {
+        this.fontSize = fontSize;
+    }
+
+    public Integer getFontSizeCustom() {
+        return fontSizeCustom;
+    }
+
+    public void setFontSizeCustom(Integer fontSizeCustom) {
+        this.fontSizeCustom = fontSizeCustom;
     }
 
     public DesktopHeader getDesktopHeader() {
@@ -405,6 +435,9 @@ public class Settings implements CustomerData, Serializable {
                 ", textColor='" + textColor + '\'' +
                 ", backgroundImageUrl='" + backgroundImageUrl + '\'' +
                 ", iconSize=" + iconSize +
+                ", iconSizeCustom=" + iconSizeCustom +
+                ", fontSize=" + fontSize +
+                ", fontSizeCustom=" + fontSizeCustom +
                 ", desktopHeader=" + desktopHeader +
                 ", customerId=" + customerId +
                 ", useDefaultLanguage=" + useDefaultLanguage +

@@ -168,7 +168,14 @@ public class DeviceLogSettingsResource {
             DeviceLogPluginSettings settings = mapper.readValue(settingsJSON, this.settingsDAO.getSettingsClass());
             
             if (settings.getIdentifier() == null) {
-                this.settingsDAO.insertPluginSettings(settings);
+                // The settings record is unique per customer: update the existing one if any
+                DeviceLogPluginSettings existingSettings = this.settingsDAO.getPluginSettings();
+                if (existingSettings != null) {
+                    existingSettings.setLogsPreservePeriod(settings.getLogsPreservePeriod());
+                    this.settingsDAO.updatePluginSettings(existingSettings);
+                } else {
+                    this.settingsDAO.insertPluginSettings(settings);
+                }
             } else {
                 this.settingsDAO.updatePluginSettings(settings);
             }
@@ -202,6 +209,10 @@ public class DeviceLogSettingsResource {
             notifyRuleDevices(rule);
 
             return Response.OK();
+        } catch (SecurityException e) {
+            // Another customer's rule
+            log.error("Prohibited to update device log plugin settings rule by current user", e);
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
             log.error("Failed to create or update device log plugin settings rule", e);
             return Response.INTERNAL_ERROR();

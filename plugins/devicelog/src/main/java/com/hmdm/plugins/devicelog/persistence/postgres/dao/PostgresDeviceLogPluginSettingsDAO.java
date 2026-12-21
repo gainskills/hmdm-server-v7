@@ -102,6 +102,8 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
         PostgresDeviceLogPluginSettings postgresSettings = (PostgresDeviceLogPluginSettings) settings;
         updateRecord(
                 postgresSettings,
+                // The stored settings are the current customer's ones
+                id -> getSingleRecord(this.mapper::findPluginSettingsByCustomerId),
                 this.mapper::updatePluginSettings,
                 s -> SecurityException.onCustomerDataAccessViolation(s.getId(), "pluginDeviceLogSettings")
         );
@@ -125,6 +127,15 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
             if (postgresRule.getId() == null) {
                 this.mapper.insertPluginSettingsRule(postgresRule);
             } else {
+                // The rule ID comes from the client: the stored rule must belong to the current customer
+                final int ruleId = postgresRule.getId();
+                final PostgresDeviceLogPluginSettings ruleSettings = getSingleRecord(
+                        () -> this.mapper.getPluginSettingsByRuleIdForAuthorization(ruleId),
+                        (s) -> SecurityException.onCustomerDataAccessViolation(ruleId, "pluginDeviceLogRule")
+                );
+                if (ruleSettings == null) {
+                    throw SecurityException.onCustomerDataAccessViolation(ruleId, "pluginDeviceLogRule");
+                }
                 this.mapper.updatePluginSettingsRule(postgresRule);
             }
 

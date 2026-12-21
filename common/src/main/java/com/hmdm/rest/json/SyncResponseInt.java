@@ -49,6 +49,8 @@ public interface SyncResponseInt {
 
     String getIconSize();
 
+    String getFontSize();
+
     String getTitle();
 
     Boolean getGps();

@@ -1,0 +1,22 @@
+{
+  "breadcrumb.plugin.__PLUGIN_ID__.main": "__PLUGIN_NAME__",
+
+  "plugin.__PLUGIN_ID__.localization.key.name": "__PLUGIN_NAME__",
+  "plugin.__PLUGIN_ID__.title": "__PLUGIN_NAME__",
+  "plugin.__PLUGIN_ID__.description": "__PLUGIN_DESCRIPTION__",
+
+  "permission.plugin___PLUGIN_ID___access": "__PLUGIN_NAME__ kullan",
+@@IF_SETTINGS_PERMISSION@@
+  "permission.plugin___PLUGIN_ID___settings_access": "__PLUGIN_NAME__ yapılandır",
+@@END_SETTINGS_PERMISSION@@
+@@IF_SETTINGS@@
+
+  "plugin.__PLUGIN_ID__.settings.table": "Eklentiye özel ayarları saklamak için 'plugin___PLUGIN_ID___settings' tablosunu oluşturun.",
+  "plugin.__PLUGIN_ID__.settings.application.settings": "Cihazlara iletilen yapılandırma düzeyindeki ayarlar 'Uygulama ayarları' olarak saklanabilir.",
+@@END_SETTINGS@@
+
+@@IF_DEVICE_ACTION@@
+  "plugin.__PLUGIN_ID__.functions.device.action": "'{{deviceNumber}}' cihazı için bir işlem talep edildi.",
+@@END_DEVICE_ACTION@@
+  "plugin.__PLUGIN_ID__.functions.stub": "Bu bir eklenti taslağıdır. Gerekli işlemleri burada uygulayın."
+}

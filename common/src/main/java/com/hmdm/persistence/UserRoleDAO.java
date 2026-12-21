@@ -30,6 +30,7 @@ import com.hmdm.security.SecurityContext;
 
 import jakarta.inject.Named;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Singleton
@@ -58,6 +59,36 @@ public class UserRoleDAO {
                 }
             } else if (!u.getUserRole().isSuperAdmin()) {
                 return false;
+            }
+            return true;
+        }).orElse(false);
+    }
+
+    /**
+     * <p>Checks if the current user may save the specified role: super-admin roles can't be changed, the org-admin
+     * role can be changed by super-admin only, and a non-super-admin may grant only the permissions listed in
+     * {@link #getPermissionsList()} (no super-admin-only permissions).</p>
+     *
+     * @param userRole a role to be created or updated.
+     * @return <code>true</code> if the role may be saved; <code>false</code> otherwise.
+     */
+    public boolean isUpdateAllowed(UserRole userRole) {
+        return SecurityContext.get().getCurrentUser().map(u -> {
+            boolean superAdmin = u.getUserRole().isSuperAdmin();
+            if (userRole.getId() != null) {
+                // Check the stored role, not the flags sent by the client
+                UserRole stored = mapper.findById(userRole.getId());
+                if (stored == null || stored.isSuperAdmin()) {
+                    return false;
+                }
+                if (stored.getId() == orgAdminRoleId && !superAdmin) {
+                    return false;
+                }
+            }
+            if (!superAdmin && userRole.getPermissions() != null) {
+                Set<Integer> allowed = mapper.getPermissionsList().stream()
+                        .map(UserRolePermission::getId).collect(Collectors.toSet());
+                return userRole.getPermissions().stream().allMatch(p -> allowed.contains(p.getId()));
             }
             return true;
         }).orElse(false);

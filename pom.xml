@@ -36,7 +36,6 @@
         <module>notification</module>
         <module>ui-library</module>
         <module>plugins</module>
-        <module>swagger/ui</module>
         <module>server</module>
     </modules>
 

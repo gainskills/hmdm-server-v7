@@ -100,7 +100,8 @@ export class LogsFacadeService {
       applicationFilter: this.formData?.applicationFilter || '',
       deviceFilter: this.formData?.deviceFilter || '',
       messageFilter: this.searchTerm || '',
-      severity: this.formData?.severity || 0,
+      // Default to ALL (-1) to match the form; 0 means NONE and returned nothing on first load
+      severity: this.formData?.severity ?? -1,
       pageNum: this.pageData.pageIndex + 1,
       pageSize: this.pageData.pageSize,
       sortValue: 'createTime',

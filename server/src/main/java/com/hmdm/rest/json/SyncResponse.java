@@ -50,6 +50,9 @@ public class SyncResponse implements Serializable, SyncResponseInt {
     @Schema(description = "A size of the icons to use when running MDM application")
     private String iconSize;
 
+    @Schema(description = "A size of the font (percent) to use when running MDM application")
+    private String fontSize;
+
     @Schema(description = "A type of location tracking")
     private String requestUpdates;
 
@@ -277,7 +280,11 @@ public class SyncResponse implements Serializable, SyncResponseInt {
             this.backgroundColor = settings.getBackgroundColor();
             this.textColor = settings.getTextColor();
             this.backgroundImageUrl = settings.getBackgroundImageUrl();
-            this.iconSize = settings.getIconSize().getTransmittedValue();
+            // Custom sizes are sent as the percent value, so the launcher handles them as before
+            this.iconSize = settings.getIconSize() == IconSize.CUSTOM ?
+                    customSize(settings.getIconSizeCustom()) : settings.getIconSize().getTransmittedValue();
+            this.fontSize = settings.getFontSize() == FontSize.CUSTOM ?
+                    customSize(settings.getFontSizeCustom()) : settings.getFontSize().getTransmittedValue();
             this.title = settings.getDesktopHeader() == DesktopHeader.TEMPLATE ?
                     settings.getDesktopHeaderTemplate() : settings.getDesktopHeader().getTransmittedValue();
         }
@@ -303,7 +310,11 @@ public class SyncResponse implements Serializable, SyncResponseInt {
             this.backgroundColor = settings.getBackgroundColor();
             this.textColor = settings.getTextColor();
             this.backgroundImageUrl = settings.getBackgroundImageUrl();
-            this.iconSize = settings.getIconSize().getTransmittedValue();
+            // Custom sizes are sent as the percent value, so the launcher handles them as before
+            this.iconSize = settings.getIconSize() == IconSize.CUSTOM ?
+                    customSize(settings.getIconSizeCustom()) : settings.getIconSize().getTransmittedValue();
+            this.fontSize = settings.getFontSize() == FontSize.CUSTOM ?
+                    customSize(settings.getFontSizeCustom()) : settings.getFontSize().getTransmittedValue();
             this.title = settings.getDesktopHeader() == DesktopHeader.TEMPLATE ?
                     settings.getDesktopHeaderTemplate() : settings.getDesktopHeader().getTransmittedValue();
         }
@@ -390,6 +401,20 @@ public class SyncResponse implements Serializable, SyncResponseInt {
 
     public void setIconSize(String iconSize) {
         this.iconSize = iconSize;
+    }
+
+    @Override
+    public String getFontSize() {
+        return fontSize;
+    }
+
+    public void setFontSize(String fontSize) {
+        this.fontSize = fontSize;
+    }
+
+    // A custom size in percent, 100% if not set
+    private static String customSize(Integer percent) {
+        return percent != null ? String.valueOf(percent) : IconSize.SMALL.getTransmittedValue();
     }
 
     @Override

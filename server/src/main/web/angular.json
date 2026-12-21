@@ -84,6 +84,16 @@
               {
                 "glob": "**/*",
                 "input": "projects/core/public"
+              },
+              {
+                "glob": "{index.html,index.css,swagger-ui.css,swagger-ui-bundle.js,swagger-ui-standalone-preset.js,oauth2-redirect.html,oauth2-redirect.js,favicon-16x16.png,favicon-32x32.png,LICENSE,NOTICE}",
+                "input": "node_modules/swagger-ui-dist",
+                "output": "api-docs"
+              },
+              {
+                "glob": "swagger-initializer.js",
+                "input": "projects/core/api-docs",
+                "output": "api-docs"
               }
             ],
             "styles": ["node_modules/normalize.css/normalize.css", "projects/core/src/styles.scss"]

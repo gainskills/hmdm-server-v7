@@ -55,6 +55,12 @@ public interface DeviceMapper {
 
     void updateDevice(Device device);
 
+    // Same rule as in device list queries: the device is in one of the groups available to the user
+    @Select({"SELECT EXISTS (SELECT 1 FROM deviceGroups " +
+            "INNER JOIN userDeviceGroupsAccess access ON access.groupId = deviceGroups.groupId AND access.userId = #{userId} " +
+            "WHERE deviceGroups.deviceId = #{deviceId})"})
+    boolean isDeviceInUserGroups(@Param("userId") int userId, @Param("deviceId") int deviceId);
+
     Device getDeviceByNumber(@Param("number") String number);
 
     Device getDeviceByOldNumber(@Param("number") String number);

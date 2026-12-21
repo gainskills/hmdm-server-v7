@@ -3,3 +3,5 @@ allowBuilds:
   esbuild: true
   lmdb: true
   msgpackr-extract: true
+  # Analytics postinstall of swagger-ui-dist: never run it
+  '@scarf/scarf': false

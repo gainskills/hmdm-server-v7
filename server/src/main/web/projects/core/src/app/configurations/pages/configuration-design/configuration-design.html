@@ -1,11 +1,9 @@
 <form [formGroup]="formGroup" class="design">
   <div class="design-row">
-    <!--
-      <hmdm-checkbox
-        formControlName="useDefaultDesignSettings"
-        [label]="'form.configuration.settings.design.use.default' | translate"
-      ></hmdm-checkbox>
-    -->
+    <hmdm-checkbox
+      formControlName="useDefaultDesignSettings"
+      [label]="'form.configuration.settings.design.use.default' | translate"
+    ></hmdm-checkbox>
 
     <hmdm-checkbox
       formControlName="displayStatus"
@@ -29,11 +27,40 @@
       [label]="'form.configuration.settings.design.background.image.url' | translate"
     ></hmdm-text-input>
 
-    <hmdm-selector
-      formControlName="iconSize"
-      [label]="'form.configuration.settings.design.icon' | translate"
-      [options]="iconSizeOptions"
-    ></hmdm-selector>
+    <!-- A custom size in percent is entered to the right of the selector -->
+    <div class="design-size">
+      <hmdm-selector
+        formControlName="iconSize"
+        [label]="'form.configuration.settings.design.icon' | translate"
+        [options]="sizeOptions"
+      ></hmdm-selector>
+
+      @if (formValue.iconSize === 'CUSTOM') {
+        <hmdm-text-input
+          class="design-size-custom"
+          inputType="number"
+          formControlName="iconSizeCustom"
+          [label]="'form.configuration.settings.design.size.percent' | translate"
+        ></hmdm-text-input>
+      }
+    </div>
+
+    <div class="design-size">
+      <hmdm-selector
+        formControlName="fontSize"
+        [label]="'form.configuration.settings.design.font' | translate"
+        [options]="sizeOptions"
+      ></hmdm-selector>
+
+      @if (formValue.fontSize === 'CUSTOM') {
+        <hmdm-text-input
+          class="design-size-custom"
+          inputType="number"
+          formControlName="fontSizeCustom"
+          [label]="'form.configuration.settings.design.size.percent' | translate"
+        ></hmdm-text-input>
+      }
+    </div>
 
     <hmdm-selector
       formControlName="orientation"

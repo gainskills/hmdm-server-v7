@@ -1,0 +1,30 @@
+// The dialog content does not scroll as a whole (only the settings table does),
+// and has no extra right padding, so the content is aligned with the buttons
+// (.dialog prefix makes it more specific than the template's own style)
+:host ::ng-deep .dialog .dialog-content {
+  overflow: hidden;
+  width: 100%;
+  padding-right: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  // Gap from the dialog title (also keeps the input label from being clipped)
+  padding-top: 8px;
+  margin-bottom: 16px;
+
+  .search {
+    flex: 1;
+    max-width: 400px;
+  }
+}
+
+// Fixed height scroll area for about 9 settings, separated from the buttons
+.settings {
+  height: min(520px, 55vh);
+  overflow-y: auto;
+  margin-bottom: 24px;
+}

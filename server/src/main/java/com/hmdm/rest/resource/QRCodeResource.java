@@ -71,6 +71,11 @@ import java.util.List;
 @Path("/public/qr")
 public class QRCodeResource {
 
+    // Allowed size of the QR code image (pixels)
+    private static final int MIN_QR_SIZE = 100;
+    private static final int MAX_QR_SIZE = 2000;
+
+
     private static final Logger logger = LoggerFactory.getLogger(QRCodeResource.class);
 
     private UnsecureDAO unsecureDAO;
@@ -311,10 +316,16 @@ public class QRCodeResource {
                         return jakarta.ws.rs.core.Response.ok( (StreamingOutput) output -> {
                             int imageSize = 250;
                             if (size != null) {
-                                imageSize = size;
+                                // Public endpoint: limit the image size (a huge size exhausts memory)
+                                imageSize = Math.max(MIN_QR_SIZE, Math.min(MAX_QR_SIZE, size));
                             }
                             try {
-                                QRCode.from(s).withCharset("UTF-8").to(ImageType.PNG).withSize(imageSize, imageSize).writeTo(output);
+                                QRCode qr = QRCode.from(s);
+                                if (s.chars().anyMatch(c -> c > 127)) {
+                                    // Add UTF-8 support for non-ASCII entries only
+                                    qr.withCharset("UTF-8");
+                                }
+                                qr.to(ImageType.PNG).withSize(imageSize, imageSize).writeTo(output);
                                 output.flush();
                             } catch ( Exception e ) { e.printStackTrace(); }
                         } )
@@ -388,7 +399,8 @@ public class QRCodeResource {
         String deviceIdEntry = "";
         if (deviceID != null && !deviceID.trim().isEmpty()) {
             deviceID = deviceID.trim();
-            deviceIdEntry = "\"com.hmdm.DEVICE_ID\":\"" + deviceID + "\",";
+            // Request parameters are escaped: no extra keys injected into the provisioning JSON
+            deviceIdEntry = "\"com.hmdm.DEVICE_ID\":\"" + StringUtil.jsonEscape(deviceID) + "\",";
         }
 
 
@@ -413,7 +425,7 @@ public class QRCodeResource {
                 } else {
                     needComma = true;
                 }
-                groupEntry += group;
+                groupEntry += StringUtil.jsonEscape(group);
             }
             groupEntry += "\",\n";
         }

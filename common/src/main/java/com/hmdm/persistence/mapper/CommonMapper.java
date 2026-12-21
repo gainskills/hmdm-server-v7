@@ -48,6 +48,9 @@ public interface CommonMapper {
                     "textColor, " +
                     "backgroundImageUrl, " +
                     "iconSize, " +
+                    "iconSizeCustom, " +
+                    "fontSize, " +
+                    "fontSizeCustom, " +
                     "desktopHeader, " +
                     "desktopHeaderTemplate, " +
                     "customerId" +
@@ -56,6 +59,9 @@ public interface CommonMapper {
                     "#{textColor}, " +
                     "#{backgroundImageUrl}, " +
                     "#{iconSize}, " +
+                    "#{iconSizeCustom}, " +
+                    "#{fontSize}, " +
+                    "#{fontSizeCustom}, " +
                     "#{desktopHeader}, " +
                     "#{desktopHeaderTemplate}, " +
                     "#{customerId}" +
@@ -66,6 +72,9 @@ public interface CommonMapper {
                     "textColor = EXCLUDED.textColor, " +
                     "backgroundImageUrl = EXCLUDED.backgroundImageUrl, " +
                     "iconSize = EXCLUDED.iconSize, " +
+                    "iconSizeCustom = EXCLUDED.iconSizeCustom, " +
+                    "fontSize = EXCLUDED.fontSize, " +
+                    "fontSizeCustom = EXCLUDED.fontSizeCustom, " +
                     "desktopHeader = EXCLUDED.desktopHeader, " +
                     "desktopHeaderTemplate = EXCLUDED.desktopHeaderTemplate"
     })

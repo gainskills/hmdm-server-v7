@@ -1,0 +1,22 @@
+{
+  "breadcrumb.plugin.__PLUGIN_ID__.main": "__PLUGIN_NAME__",
+
+  "plugin.__PLUGIN_ID__.localization.key.name": "__PLUGIN_NAME__",
+  "plugin.__PLUGIN_ID__.title": "__PLUGIN_NAME__",
+  "plugin.__PLUGIN_ID__.description": "__PLUGIN_DESCRIPTION__",
+
+  "permission.plugin___PLUGIN_ID___access": "__PLUGIN_NAME__ verwenden",
+@@IF_SETTINGS_PERMISSION@@
+  "permission.plugin___PLUGIN_ID___settings_access": "__PLUGIN_NAME__ konfigurieren",
+@@END_SETTINGS_PERMISSION@@
+@@IF_SETTINGS@@
+
+  "plugin.__PLUGIN_ID__.settings.table": "Um Plugin-spezifische Einstellungen zu speichern, erstellen Sie eine Tabelle 'plugin___PLUGIN_ID___settings'.",
+  "plugin.__PLUGIN_ID__.settings.application.settings": "Einstellungen auf Konfigurationsebene, die an Geräte übermittelt werden, können als 'Anwendungseinstellungen' gespeichert werden.",
+@@END_SETTINGS@@
+
+@@IF_DEVICE_ACTION@@
+  "plugin.__PLUGIN_ID__.functions.device.action": "Eine Aktion für das Gerät '{{deviceNumber}}' wurde angefordert.",
+@@END_DEVICE_ACTION@@
+  "plugin.__PLUGIN_ID__.functions.stub": "Dies ist ein Plugin-Stub. Implementieren Sie hier die erforderlichen Aktionen."
+}

@@ -1,0 +1,22 @@
+{
+  "breadcrumb.plugin.__PLUGIN_ID__.main": "__PLUGIN_NAME__",
+
+  "plugin.__PLUGIN_ID__.localization.key.name": "__PLUGIN_NAME__",
+  "plugin.__PLUGIN_ID__.title": "__PLUGIN_NAME__",
+  "plugin.__PLUGIN_ID__.description": "__PLUGIN_DESCRIPTION__",
+
+  "permission.plugin___PLUGIN_ID___access": "使用 __PLUGIN_NAME__",
+@@IF_SETTINGS_PERMISSION@@
+  "permission.plugin___PLUGIN_ID___settings_access": "設定 __PLUGIN_NAME__",
+@@END_SETTINGS_PERMISSION@@
+@@IF_SETTINGS@@
+
+  "plugin.__PLUGIN_ID__.settings.table": "若要儲存外掛專用設定，請建立資料表 'plugin___PLUGIN_ID___settings'。",
+  "plugin.__PLUGIN_ID__.settings.application.settings": "下發至裝置的組態層級設定可以儲存為'應用程式設置'。",
+@@END_SETTINGS@@
+
+@@IF_DEVICE_ACTION@@
+  "plugin.__PLUGIN_ID__.functions.device.action": "已要求對裝置 '{{deviceNumber}}' 執行操作。",
+@@END_DEVICE_ACTION@@
+  "plugin.__PLUGIN_ID__.functions.stub": "這是一個外掛範本。請在此實作所需的操作。"
+}

@@ -231,6 +231,12 @@ public class UserResource {
                 logger.warn("Failed to update user {}: must be org admin or superadmin", user.getLogin());
                 return Response.PERMISSION_DENIED();
             }
+            // The role comes from the client, so non-super-admins can't grant the super-admin role
+            // or modify a super-admin account
+            if (!this.userDAO.isRoleAssignmentAllowed(user)) {
+                logger.warn("Failed to update user {}: role assignment not allowed for user {}", user.getLogin(), u.getLogin());
+                return Response.PERMISSION_DENIED();
+            }
             try {
                 String userEmail = user.getEmail();
                 if (userEmail != null && !userEmail.equals("")) {
@@ -332,9 +338,23 @@ public class UserResource {
     @Produces(MediaType.APPLICATION_JSON)
     public Response updateUserDetails(User user) {
         return SecurityContext.get().getCurrentUser().map(u -> {
+            if (user.getId() == null) {
+                return Response.ERROR("error.user.not.found");
+            }
+            // Users may update their own details; other users' details only an admin may update
+            boolean self = user.getId().equals(u.getId());
+            if (!self && !u.isSuperAdmin() && !this.userDAO.isOrgAdmin(u)) {
+                logger.warn("Failed to update details of user {}: not allowed for user {}", user.getId(), u.getLogin());
+                return Response.PERMISSION_DENIED();
+            }
             User dbUser = userDAO.getUserDetails(user.getId());
             if (dbUser == null) {
                 return Response.ERROR("error.user.not.found");
+            }
+            // The stored account is checked, so an org-admin can't change a super-admin's email
+            if (!self && !this.userDAO.isRoleAssignmentAllowed(dbUser)) {
+                logger.warn("Failed to update details of user {}: not allowed for user {}", user.getId(), u.getLogin());
+                return Response.PERMISSION_DENIED();
             }
             if (user.getEmail() == null || user.getEmail().trim().equals("")) {
                 dbUser.setEmail("");
@@ -350,6 +370,11 @@ public class UserResource {
             dbUser.setName(user.getName());
             try {
                 userDAO.updateUserMainDetails(dbUser);
+                // Secrets of the account must not be returned to the client
+                dbUser.setPassword(null);
+                dbUser.setAuthToken(null);
+                dbUser.setPasswordResetToken(null);
+                dbUser.setTwoFactorSecret(null);
                 return Response.OK("success.operation.completed", dbUser);
             } catch (Exception e) {
                 e.printStackTrace();
@@ -435,6 +460,11 @@ public class UserResource {
             }
             if (u.getCustomerId() != user.getCustomerId() && !u.getUserRole().isSuperAdmin()) {
                 logger.warn("Failed to impersonate as user {}: belongs to another customer {}", id, u.getCustomerId());
+                return Response.PERMISSION_DENIED();
+            }
+            // Only a super-admin may impersonate a super-admin (an org-admin of the master customer must not)
+            if (user.getUserRole().isSuperAdmin() && !u.getUserRole().isSuperAdmin()) {
+                logger.warn("Failed to impersonate as user {}: super-admin can be impersonated by super-admin only", id);
                 return Response.PERMISSION_DENIED();
             }
 

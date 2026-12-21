@@ -28,7 +28,7 @@
     <artifactId>push</artifactId>
 
     <packaging>jar</packaging>
-    <version>0.1.0</version>
+    <version>0.1.1</version>
     <name>Push Messaging Plugin for MDM Server</name>
 
     <parent>

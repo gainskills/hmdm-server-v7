@@ -1,5 +1,5 @@
 import { inject, signal, WritableSignal } from '@angular/core';
-import { Observable, take, tap } from 'rxjs';
+import { forkJoin, Observable, of, take, tap } from 'rxjs';
 import {
   ConfigurationService,
   TLinkConfigurationsToAppRequest,
@@ -24,9 +24,9 @@ export class ApplicationConfigFacadeService {
     this.loadConfigurations(applicationId);
   }
 
-  initVersionConfigurations(versionId: number) {
+  initVersionConfigurations(versionId: number, autoUpdateFromApplicationId?: number) {
     console.log('versionId', versionId);
-    this.loadVersionConfigurations(versionId);
+    this.loadVersionConfigurations(versionId, autoUpdateFromApplicationId);
   }
 
   updateConfiguration(configId: number, updates: Partial<TAppConfigurationDTO>): void {
@@ -125,18 +125,33 @@ export class ApplicationConfigFacadeService {
       });
   }
 
-  private loadVersionConfigurations(versionId: number): void {
+  private loadVersionConfigurations(versionId: number, autoUpdateFromApplicationId?: number): void {
     this._loading.set(true);
     this._error.set(null);
 
-    this.configService
-      .getConfigurationsPerVersion(versionId)
+    // With "Auto update", the application's current links tell where it is installed
+    const appConfigs$ = autoUpdateFromApplicationId
+      ? this.configService.getConfigurationsPerApp(autoUpdateFromApplicationId)
+      : of([] as TAppConfigurationDTO[]);
+
+    forkJoin([this.configService.getConfigurationsPerVersion(versionId), appConfigs$])
       .pipe(take(1))
       .subscribe({
-        next: (configs) => {
+        next: ([configs, appConfigs]) => {
           console.log('Loaded version configurations:', configs);
 
-          this._configurations.set(configs);
+          const installedConfigIds = new Set(
+            appConfigs.filter((c) => c.action === 1).map((c) => c.configurationId),
+          );
+          this._configurations.set(
+            configs.map((config) =>
+              installedConfigIds.has(config.configurationId)
+                ? // Auto update: install the new version where the application is installed
+                  { ...config, action: 1, remove: false, notify: true }
+                : // Unlinked configurations come with no action: show them as "Do not install"
+                  { ...config, action: config.action ?? 0 },
+            ),
+          );
           this._loading.set(false);
         },
         error: (error: any) => {

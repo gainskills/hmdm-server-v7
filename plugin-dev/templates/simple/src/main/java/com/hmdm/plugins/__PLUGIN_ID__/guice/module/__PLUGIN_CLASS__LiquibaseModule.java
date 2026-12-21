@@ -1,0 +1,54 @@
+/*
+ *
+ * Headwind MDM: Open Source Android MDM Software
+ * https://h-mdm.com
+ *
+ * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *       http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ */
+
+package com.hmdm.plugins.__PLUGIN_ID__.guice.module;
+
+
+import com.hmdm.guice.module.AbstractLiquibaseModule;
+
+import jakarta.servlet.ServletContext;
+
+/**
+ * <p>A module used for initializing and managing the state of the database tables related to <code>__PLUGIN_CLASS__</code>
+ * plugin.</p>
+ */
+public class __PLUGIN_CLASS__LiquibaseModule extends AbstractLiquibaseModule {
+
+    /**
+     * <p>Constructs new <code>__PLUGIN_CLASS__LiquibaseModule</code> instance. This implementation does nothing.</p>
+     */
+    public __PLUGIN_CLASS__LiquibaseModule(ServletContext context) {
+        super(context);
+    }
+
+    /**
+     * <p>Gets the path to the DB change log to be used by this module.</p>
+     *
+     * <p>Plugins MUST override this method to provide the path to specific Db change log.</p>
+     *
+     * @return a path to resource with Db change log.
+     */
+    @Override
+    protected String getChangeLogResourcePath() {
+        return "classpath:liquibase/__PLUGIN_ID__.changelog.xml";
+    }
+
+}

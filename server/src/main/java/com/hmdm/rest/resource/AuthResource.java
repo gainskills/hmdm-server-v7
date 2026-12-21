@@ -149,7 +149,12 @@ public class AuthResource {
                 this.customerDAO.recordLastLoginTime(user.getCustomerId(), System.currentTimeMillis());
             });
 
-            IHmdmSession userSession = sessionProvider.getOrCreateSession(req, resp, false);
+            // Prevent session fixation: drop the session sent by the client and issue a new session ID
+            IHmdmSession oldSession = sessionProvider.getSession(req);
+            if (oldSession != null) {
+                oldSession.invalidate();
+            }
+            IHmdmSession userSession = sessionProvider.getOrCreateSession(req, resp, true);
             userSession.setUser(user);
 
             Settings settings = settingsDAO.getSettings(user.getCustomerId());

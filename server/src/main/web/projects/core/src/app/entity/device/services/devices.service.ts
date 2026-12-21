@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { THttpPageableResponse } from 'hmdm-ui-kit';
 import { map, Observable } from 'rxjs';
 import { THttpResponse } from '../../../shared/types/http-response.type';
+import { TAppSettingsDTO } from '../../configuration/types/app-settings-dto.type';
 import { TConfigurationBulkRequest } from '../types/configuration-bulk-request.type';
 import { TDeviceDTO } from '../types/device-dto.type';
 import { TGroupBulkRequest } from '../types/group-bulk-request.type';
@@ -30,6 +31,12 @@ export class DevicesService {
     );
   }
 
+  getDeviceByNumber(number: string): Observable<THttpResponse<{ oldNumber?: string | null }>> {
+    return this.httpClient.get<THttpResponse<{ oldNumber?: string | null }>>(
+      `rest/private/devices/number/${encodeURIComponent(number)}`,
+    );
+  }
+
   createDevice(body: TDeviceDTO): Observable<THttpResponse<null>> {
     return this.httpClient.put<THttpResponse<null>>(`rest/private/devices`, body);
   }
@@ -52,5 +59,18 @@ export class DevicesService {
 
   configurationBulk(body: TConfigurationBulkRequest): Observable<THttpResponse<null>> {
     return this.httpClient.put<THttpResponse<null>>(`rest/private/devices`, body);
+  }
+
+  getApplicationSettings(id: number): Observable<THttpResponse<TAppSettingsDTO[]>> {
+    return this.httpClient.get<THttpResponse<TAppSettingsDTO[]>>(
+      `rest/private/devices/${id}/applicationSettings`,
+    );
+  }
+
+  saveApplicationSettings(id: number, settings: TAppSettingsDTO[]): Observable<THttpResponse<null>> {
+    return this.httpClient.post<THttpResponse<null>>(
+      `rest/private/devices/${id}/applicationSettings`,
+      settings,
+    );
   }
 }

@@ -66,7 +66,7 @@ public class UserDAO extends AbstractDAO<User> {
 
     @Transactional
     public void updatePassword(User user ) {
-        updateRecord(user, this.mapper::updatePassword, SecurityException::onUserAccessViolation);
+        updateRecord(user, this.mapper::findById, this.mapper::updatePassword, SecurityException::onUserAccessViolation);
     }
 
     @Transactional
@@ -107,7 +107,7 @@ public class UserDAO extends AbstractDAO<User> {
     }
 
     public void updateUserMainDetails(User user, boolean updateAccess) {
-        updateRecord(user, u -> {
+        updateRecord(user, this.mapper::findById, u -> {
             this.mapper.updateUserMainDetails(u);
             if (updateAccess) {
                 this.mapper.removeDeviceGroupsAccessByUserId(u.getCustomerId(), u.getId());
@@ -149,6 +149,33 @@ public class UserDAO extends AbstractDAO<User> {
 
     public boolean isOrgAdmin(User user) {
         return user.getUserRole().getId() == this.orgAdminRoleId;
+    }
+
+    /**
+     * <p>Checks if the current user may save the specified user account with its role. A super-admin may do anything;
+     * other users may only assign roles available to non-super-admins and may not modify a super-admin account.</p>
+     *
+     * @param user a user account to be saved (usually received from the client).
+     * @return <code>true</code> if saving is allowed; <code>false</code> otherwise.
+     */
+    public boolean isRoleAssignmentAllowed(User user) {
+        if (SecurityContext.get().isSuperAdmin()) {
+            return true;
+        }
+        // The role is verified by ID against the roles from the database, not by the role data from the client
+        UserRole role = user.getUserRole();
+        if (role == null || role.getId() == null ||
+                mapper.findAllUserRoles(false).stream().noneMatch(r -> role.getId().equals(r.getId()) && !r.isSuperAdmin())) {
+            return false;
+        }
+        // A super-admin account can't be modified by other users
+        if (user.getId() != null) {
+            User dbUser = mapper.findById(user.getId());
+            if (dbUser != null && dbUser.getUserRole() != null && dbUser.getUserRole().isSuperAdmin()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public List<UserRole> findAllUserRoles() {

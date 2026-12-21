@@ -56,6 +56,9 @@ public class DbSessionProvider implements IHmdmSessionProvider {
         if (getSessionId(request) == null || forceNew) {
             Cookie cookie = new Cookie(COOKIE_NAME, sessionId);
             cookie.setPath("/");
+            // Not readable by scripts; sent over HTTPS only when the request came over HTTPS
+            cookie.setHttpOnly(true);
+            cookie.setSecure(request.isSecure());
             response.addCookie(cookie);
         }
         final String sessionIdFinal = sessionId;
@@ -75,6 +78,9 @@ public class DbSessionProvider implements IHmdmSessionProvider {
         Cookie cookie = new Cookie(COOKIE_NAME, "");
         cookie.setPath("/");
         cookie.setMaxAge(0);
+        // Same flags as the session cookie, so the browser replaces it
+        cookie.setHttpOnly(true);
+        cookie.setSecure(request.isSecure());
         response.addCookie(cookie);
     }
 

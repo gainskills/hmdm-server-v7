@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
-import { FormGroup, NonNullableFormBuilder } from '@angular/forms';
+import { FormGroup, NonNullableFormBuilder, Validators } from '@angular/forms';
+import { CUSTOM_SIZE_MAX, CUSTOM_SIZE_MIN } from '../const/icon-size-options.const';
 import { TConfigurationDesignForm } from '../types/configuration-design-form.type';
 
 @Injectable({
@@ -15,6 +16,10 @@ export class ConfigurationDesignFormConfig {
       textColor: this.fb.control(null),
       backgroundImageUrl: this.fb.control(null),
       iconSize: this.fb.control(null),
+      // Custom sizes in percent, used if the size is CUSTOM
+      iconSizeCustom: this.fb.control(null, [Validators.min(CUSTOM_SIZE_MIN), Validators.max(CUSTOM_SIZE_MAX)]),
+      fontSize: this.fb.control(null),
+      fontSizeCustom: this.fb.control(null, [Validators.min(CUSTOM_SIZE_MIN), Validators.max(CUSTOM_SIZE_MAX)]),
       desktopHeader: this.fb.control(null),
       desktopHeaderTemplate: this.fb.control(null),
       orientation: this.fb.control(null),

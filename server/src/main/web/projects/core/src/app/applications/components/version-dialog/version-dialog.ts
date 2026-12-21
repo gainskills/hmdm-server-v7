@@ -73,7 +73,8 @@ export class VersionDialog extends DialogBase implements OnInit {
           next: (response) => {
             result = response;
             this.saving.set(false);
-            this.dialogRef.close(result);
+            // The caller pre-fills the configurations dialog from the "Auto update" flag
+            this.dialogRef.close({ version: result, autoUpdate: formData.autoUpdate });
           },
           error: (error: any) => {
             this.saving.set(false);
@@ -99,6 +100,11 @@ export class VersionDialog extends DialogBase implements OnInit {
       return true;
     }
 
+    // Saving before the upload finishes would create a version without the file
+    if (this.versionForm.isUploadPending()) {
+      return true;
+    }
+
     return !this.versionForm?.isFormValid();
   }
 
@@ -115,6 +121,10 @@ export class VersionDialog extends DialogBase implements OnInit {
       const serverPath = this.versionForm.getUploadedFileServerPath();
       if (serverPath) {
         request.filePath = serverPath;
+        const versionCode = this.versionForm.getAPKDetails()?.fileDetails?.versionCode;
+        if (versionCode) {
+          request.versionCode = versionCode;
+        }
       }
     } else if (formData.url) {
       request.url = formData.url;

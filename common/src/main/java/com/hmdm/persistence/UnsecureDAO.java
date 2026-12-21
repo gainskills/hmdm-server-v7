@@ -153,6 +153,12 @@ public class UnsecureDAO {
         }
     }
 
+    public void setPasswordRecoveryTokenUnsecure(User user, String token, long ts) {
+        userMapper.setPasswordRecoveryToken(user.getId(), token, ts);
+        user.setPasswordResetToken(token);
+        user.setPasswordResetTime(ts);
+    }
+
     public void setUserNewPasswordUnsecure(User user ) {
         userMapper.setNewPassword(user);
     }
@@ -500,6 +506,9 @@ public class UnsecureDAO {
                 customerSettings.setDesktopHeader(masterSettings.getDesktopHeader());
                 customerSettings.setDesktopHeaderTemplate(masterSettings.getDesktopHeaderTemplate());
                 customerSettings.setIconSize(masterSettings.getIconSize());
+                customerSettings.setIconSizeCustom(masterSettings.getIconSizeCustom());
+                customerSettings.setFontSize(masterSettings.getFontSize());
+                customerSettings.setFontSizeCustom(masterSettings.getFontSizeCustom());
                 customerSettings.setTextColor(masterSettings.getTextColor());
                 customerSettings.setCustomerId(customer.getId());
 

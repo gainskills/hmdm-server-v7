@@ -8,12 +8,14 @@ import { ApplicationConfigDialog } from '../components/application-config-dialog
 import { EditVersionDialog } from '../components/edit-version-dialog/edit-version-dialog';
 import { VersionDialog } from '../components/version-dialog/version-dialog';
 import { VersionFacadeService } from './version-facade.service';
+import { ApplicationFacadeService } from './application-facade.service';
 
 @Injectable()
 export class VersionDialogService {
   private readonly dialog: MatDialog = inject(MatDialog);
   private readonly versionService = inject(ApplicationService);
   private readonly versionFacadeService = inject(VersionFacadeService);
+  private readonly applicationFacadeService = inject(ApplicationFacadeService);
 
   openAddVersionDialog(applicationId: number): void {
     this.dialog
@@ -23,8 +25,15 @@ export class VersionDialogService {
       })
       .afterClosed()
       .pipe(take(1), filter(Boolean))
-      .subscribe(() => {
+      .subscribe((result: { version: TVersionDTO; autoUpdate: boolean }) => {
         this.versionFacadeService.initLast();
+        this.applicationFacadeService.markForReload();
+        // As in v5: always let the user choose configurations for the new version;
+        // "Auto update" pre-selects "Install" where the application is installed
+        this.openConfigurationDialog(
+          result.version.id,
+          result.autoUpdate ? applicationId : undefined,
+        );
       });
   }
 
@@ -42,6 +51,7 @@ export class VersionDialogService {
       )
       .subscribe(() => {
         this.versionFacadeService.initLast();
+        this.applicationFacadeService.markForReload();
       });
   }
 
@@ -66,12 +76,14 @@ export class VersionDialogService {
       )
       .subscribe(() => {
         this.versionFacadeService.initLast();
+        this.applicationFacadeService.markForReload();
       });
   }
 
-  openConfigurationDialog(versionId: number): void {
+  // autoUpdateFromApplicationId: copy "Install" from the application's current configuration links
+  openConfigurationDialog(versionId: number, autoUpdateFromApplicationId?: number): void {
     this.dialog
-      .open(ApplicationConfigDialog, { data: { versionId } })
+      .open(ApplicationConfigDialog, { data: { versionId, autoUpdateFromApplicationId } })
       .afterClosed()
       .pipe(take(1), filter(Boolean))
       .subscribe(() => {

@@ -1,0 +1,30 @@
+@if (status() !== 'idle') {
+  <div class="upload-status">
+    @if (status() === 'uploading') {
+      @if (progress()) {
+        <mat-progress-bar mode="determinate" [value]="progress()"></mat-progress-bar>
+        <span class="upload-status__label">{{ progress() }}%</span>
+      } @else {
+        <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+      }
+    }
+    @if (status() === 'processing') {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+      <span class="upload-status__label">
+        {{ 'form.application.file.processing' | translate }}
+      </span>
+    }
+    @if (status() === 'success') {
+      <span class="upload-status__success">
+        <mat-icon>check</mat-icon>
+        {{ 'success.file.uploaded' | translate }}
+      </span>
+    }
+    @if (status() === 'error') {
+      <span class="upload-status__error">
+        <mat-icon>error</mat-icon>
+        {{ 'error.file.upload' | translate }}
+      </span>
+    }
+  </div>
+}

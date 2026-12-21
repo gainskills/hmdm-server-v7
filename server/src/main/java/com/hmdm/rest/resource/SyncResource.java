@@ -640,8 +640,18 @@ public class SyncResource {
     public Response saveApplicationSettings(@PathParam("deviceId")
                                             @Parameter(description = "An identifier of device within MDM server")
                                                         String deviceNumber,
-                                            List<SyncApplicationSetting> applicationSettings) {
+                                            List<SyncApplicationSetting> applicationSettings,
+                                            @Context HttpServletRequest request) {
         logger.debug("/public/sync/applicationSettings/{} --> {}", deviceNumber, applicationSettings);
+
+        // The device applies these settings, so they are accepted only from the device itself
+        // (same signature as for the configuration request)
+        if (secureEnrollment) {
+            if (!CryptoUtil.checkRequestSignature(request.getHeader(HEADER_ENROLLMENT_SIGNATURE), hashSecret + deviceNumber)) {
+                logger.warn("Rejecting application settings from device {}: signature mismatch", deviceNumber);
+                return Response.PERMISSION_DENIED();
+            }
+        }
 
         try {
             Device dbDevice = this.unsecureDAO.getDeviceByNumber(deviceNumber);

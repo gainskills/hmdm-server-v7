@@ -40,6 +40,10 @@ public interface UserMapper {
 
     User findByPasswordResetToken(@Param("token") String token);
 
+    // A new password recovery token sent by email, with the time of issue (recovery tokens expire)
+    @Update({"UPDATE users SET passwordResetToken=#{token}, passwordResetTime=#{ts} WHERE id=#{id}"})
+    void setPasswordRecoveryToken(@Param("id") int id, @Param("token") String token, @Param("ts") long ts);
+
     User findById(@Param("userId") Integer userId);
 
     List<User> findAll(@Param("customerId") Integer customerId);

@@ -1,0 +1,22 @@
+{
+  "breadcrumb.plugin.__PLUGIN_ID__.main": "__PLUGIN_NAME__",
+
+  "plugin.__PLUGIN_ID__.localization.key.name": "__PLUGIN_NAME__",
+  "plugin.__PLUGIN_ID__.title": "__PLUGIN_NAME__",
+  "plugin.__PLUGIN_ID__.description": "__PLUGIN_DESCRIPTION__",
+
+  "permission.plugin___PLUGIN_ID___access": "Sử dụng __PLUGIN_NAME__",
+@@IF_SETTINGS_PERMISSION@@
+  "permission.plugin___PLUGIN_ID___settings_access": "Cấu hình __PLUGIN_NAME__",
+@@END_SETTINGS_PERMISSION@@
+@@IF_SETTINGS@@
+
+  "plugin.__PLUGIN_ID__.settings.table": "Để lưu trữ cài đặt riêng của plugin, hãy tạo bảng 'plugin___PLUGIN_ID___settings'.",
+  "plugin.__PLUGIN_ID__.settings.application.settings": "Các cài đặt cấp cấu hình được gửi đến thiết bị có thể được lưu dưới dạng 'Cài đặt ứng dụng'.",
+@@END_SETTINGS@@
+
+@@IF_DEVICE_ACTION@@
+  "plugin.__PLUGIN_ID__.functions.device.action": "Đã yêu cầu một thao tác cho thiết bị '{{deviceNumber}}'.",
+@@END_DEVICE_ACTION@@
+  "plugin.__PLUGIN_ID__.functions.stub": "Đây là plugin mẫu. Hãy triển khai các thao tác cần thiết tại đây."
+}

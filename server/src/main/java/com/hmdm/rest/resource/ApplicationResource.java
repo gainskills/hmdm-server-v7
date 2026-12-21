@@ -116,7 +116,9 @@ public class ApplicationResource {
                     SecurityContext.get().getCurrentUserName());
             return Response.PERMISSION_DENIED();
         }
-        return Response.OK(this.applicationDAO.getAllApplications());
+        List<Application> applications = this.applicationDAO.getAllApplications();
+        this.applicationDAO.setApplicationSizes(applications);
+        return Response.OK(applications);
     }
 
  // =================================================================================================================
@@ -139,7 +141,9 @@ public class ApplicationResource {
                     SecurityContext.get().getCurrentUserName());
             return Response.PERMISSION_DENIED();
         }
-        return Response.OK(this.applicationDAO.getAllApplicationsByValue(value));
+        List<Application> applications = this.applicationDAO.getAllApplicationsByValue(value);
+        this.applicationDAO.setApplicationSizes(applications);
+        return Response.OK(applications);
     }
 
     // =================================================================================================================
@@ -186,7 +190,9 @@ public class ApplicationResource {
             return Response.PERMISSION_DENIED();
         }
         try {
-            return Response.OK(this.applicationDAO.getApplicationVersions(id));
+            List<ApplicationVersion> versions = this.applicationDAO.getApplicationVersions(id);
+            this.applicationDAO.setApplicationVersionSizes(versions);
+            return Response.OK(versions);
         } catch (Exception e) {
             logger.error("Failed to retrieve the versions for application #{}", id, e);
             return Response.INTERNAL_ERROR();
@@ -367,6 +373,10 @@ public class ApplicationResource {
         } catch (CommonAppAccessException e) {
             logger.error("Failed to create or update application version", e);
             return Response.COMMON_APPLICATION_ACCESS_PROHIBITED();
+        } catch (SecurityException e) {
+            // Version or application of another customer
+            logger.error("Failed to create or update application version", e);
+            return Response.PERMISSION_DENIED();
         } catch (FileExistsException e) {
             logger.error("Failed to create or update application version", e);
             return Response.FILE_EXISTS();
@@ -536,9 +546,9 @@ public class ApplicationResource {
         try {
             User user = SecurityContext.get().getCurrentUser().get();
             if (!user.isAllConfigAvailable()) {
-                // Remove all configurations unavailable to user
+                // Remove all configurations unavailable to user (noneMatch: findFirst() is never null, nothing was removed)
                 request.getConfigurations().removeIf(c ->
-                        user.getConfigurations().stream().filter(uc -> uc.getId() == c.getConfigurationId()).findFirst() == null);
+                        user.getConfigurations().stream().noneMatch(uc -> uc.getId() == c.getConfigurationId()));
             }
             Integer _masterCustomer = unsecureDAO.getMasterCustomerId();
             final int masterCustomer = _masterCustomer != null ? _masterCustomer : 0;
@@ -586,9 +596,9 @@ public class ApplicationResource {
         try {
             User user = SecurityContext.get().getCurrentUser().get();
             if (!user.isAllConfigAvailable()) {
-                // Remove all configurations unavailable to user
+                // Remove all configurations unavailable to user (noneMatch: findFirst() is never null, nothing was removed)
                 request.getConfigurations().removeIf(c ->
-                        user.getConfigurations().stream().filter(uc -> uc.getId() == c.getConfigurationId()).findFirst() == null);
+                        user.getConfigurations().stream().noneMatch(uc -> uc.getId() == c.getConfigurationId()));
             }
             logger.info("Application version configurations updated by user " +
                     SecurityContext.get().getCurrentUserName());
@@ -600,6 +610,10 @@ public class ApplicationResource {
             }
 
             return Response.OK();
+        } catch (SecurityException e) {
+            // Version or configuration of another customer, or a configuration not available to the user
+            logger.error("Rejected update of application version configurations", e);
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
             logger.error("Unexpected error when updating application configurations", e);
             return Response.INTERNAL_ERROR();

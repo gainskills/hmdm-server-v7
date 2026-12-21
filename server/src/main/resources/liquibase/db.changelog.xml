@@ -2659,4 +2659,64 @@
         </rollback>
     </changeSet>
 
+    <changeSet id="17.11.26-20:11" author="max77" context="common">
+        <comment>Restore the edit_device_desc permission description overwritten by the init script</comment>
+        <sql>
+            UPDATE permissions SET description='Can edit the device description'
+            WHERE name='edit_device_desc' AND description='Access to image removal (image plugin)';
+        </sql>
+        <rollback>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="26.11.26-18:00" author="max77" context="common">
+        <comment>Random QR code keys: cryptographically random default (PostgreSQL 13+), and new keys instead of
+            the public keys of the initial data, so devices can't be enrolled with them</comment>
+        <createProcedure>
+            DO
+            $$
+            BEGIN
+            -- gen_random_uuid() is cryptographically random, but exists only since PostgreSQL 13
+            IF current_setting('server_version_num')::INT &gt;= 130000 THEN
+            EXECUTE 'ALTER TABLE configurations ALTER COLUMN qrCodeKey SET DEFAULT REPLACE(gen_random_uuid()::TEXT, ''-'', '''')';
+            END IF;
+            -- The keys of the initial data are the same on every install
+            UPDATE configurations SET qrCodeKey = DEFAULT WHERE qrCodeKey IN ('6fb9c8dc81483173a0c0e9f8b2e46be1', '8e6ca072ddb926a1af61578dfa9fc334', '350e0fb7fc3f4b7fe61cac75fd43818f', '63cf7b3acae2a2cbd6242274667050f2', '62f0f78bd0e593125ed976f6e2350dcb');
+            END
+            $$;
+        </createProcedure>
+        <rollback>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="26.11.26-21:00" author="max77" context="common">
+        <comment>Time of issuing a password recovery token by email: recovery tokens expire</comment>
+        <sql>
+            ALTER TABLE users ADD COLUMN passwordResetTime BIGINT;
+        </sql>
+        <rollback>
+            ALTER TABLE users DROP COLUMN passwordResetTime;
+        </rollback>
+    </changeSet>
+
+    <changeSet id="15.12.26-12:00" author="max77" context="common">
+        <comment>Custom icon size and font size in design settings</comment>
+        <sql>
+            ALTER TABLE settings ADD COLUMN iconSizeCustom INT;
+            ALTER TABLE settings ADD COLUMN fontSize TEXT NOT NULL DEFAULT 'SMALL';
+            ALTER TABLE settings ADD COLUMN fontSizeCustom INT;
+            ALTER TABLE configurations ADD COLUMN iconSizeCustom INT;
+            ALTER TABLE configurations ADD COLUMN fontSize TEXT NOT NULL DEFAULT 'SMALL';
+            ALTER TABLE configurations ADD COLUMN fontSizeCustom INT;
+        </sql>
+        <rollback>
+            ALTER TABLE configurations DROP COLUMN fontSizeCustom;
+            ALTER TABLE configurations DROP COLUMN fontSize;
+            ALTER TABLE configurations DROP COLUMN iconSizeCustom;
+            ALTER TABLE settings DROP COLUMN fontSizeCustom;
+            ALTER TABLE settings DROP COLUMN fontSize;
+            ALTER TABLE settings DROP COLUMN iconSizeCustom;
+        </rollback>
+    </changeSet>
+
 </databaseChangeLog>

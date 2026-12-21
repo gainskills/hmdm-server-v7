@@ -105,4 +105,9 @@ public interface ConfigurationFileMapper {
 
     @Delete("DELETE FROM configurationFiles WHERE id = #{id}")
     void deleteConfigurationFile(@Param("id") Integer fileId);
+
+    // The link ID comes from the client: only links to configurations of the specified customer are deleted
+    @Delete("DELETE FROM configurationFiles WHERE id = #{id} " +
+            "AND configurationId IN (SELECT id FROM configurations WHERE customerId = #{customerId})")
+    void deleteCustomerConfigurationFile(@Param("id") Integer fileId, @Param("customerId") int customerId);
 }

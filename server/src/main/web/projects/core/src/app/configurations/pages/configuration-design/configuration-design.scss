@@ -21,6 +21,20 @@
     max-width: 100%;
   }
 
+  // A size selector with an optional custom size field to the right
+  &-size {
+    display: flex;
+    gap: 16px;
+
+    > hmdm-selector {
+      flex: 1;
+    }
+  }
+
+  &-size-custom {
+    width: 120px;
+  }
+
   @media (min-width: 816px) {
     &-double {
       grid-template-columns: repeat(2, 1fr);

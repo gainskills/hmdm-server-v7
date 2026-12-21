@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<Context>
+<Context crossContext="true">
     <!-- database configurations -->
     <Parameter name="JDBC.driver"   value="org.postgresql.Driver"/>
     <Parameter name="JDBC.url"      value="jdbc:postgresql://_SQL_HOST_:_SQL_PORT_/_SQL_BASE_"/>
@@ -42,6 +42,13 @@
 
     <!-- Configuration for logging plugin, do not change this -->
     <Parameter name="plugin.devicelog.persistence.config.class" value="com.hmdm.plugins.devicelog.persistence.postgres.DeviceLogPostgresPersistenceConfiguration"/>
+
+    <!-- Session storage class (available options: Native, Db, default: Native)
+    Native is a Tomcat native session storage, which might be faster but won't work in plugins
+    delivered as WAR files. If third party plugins are used, set this parameter to Db
+    (Notice: letter case matters!)
+    -->
+    <Parameter name="session.class" value="Db"/>
 
     <!-- Don't change this -->
     <Parameter name="role.orgadmin.id" value="2"/>

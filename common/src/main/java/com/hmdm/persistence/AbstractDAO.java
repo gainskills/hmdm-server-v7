@@ -164,16 +164,33 @@ public abstract class AbstractDAO<T extends CustomerData> {
      * <p>Updates the specified record. Verifies that current user is granted access to specified record. If so then
      * uses the specified logic for updating or deleting the specified record in persistent store. Otherwise a security
      * exception is thrown.</p>
+     *
+     * <p>The specified record usually comes from the client, so its customer ID can't be trusted. The record stored
+     * in the database is looked up by ID, and both the stored and the specified record must belong to the customer
+     * of the current user (unless the current user is a super-admin).</p>
      * 
      * @param record a record to be updated.
+     * @param findByIdLogic a logic to be used for finding the stored record by ID.
      * @param recordUpdateLogic a logic to be used for updating the record.
      * @param exceptionProvider a provider for exception to be thrown in case the access to specified record is denied.
      */
     protected void updateRecord(T record,
+                                Function<Integer, T> findByIdLogic,
                                 Consumer<T> recordUpdateLogic,
                                 Function<T, SecurityException> exceptionProvider) {
+        // Mappers update by ID only, so the stored record decides which customer is affected
+        if (record.getId() == null) {
+            // Exception providers expect an ID, so a record without one gets a generic exception
+            throw SecurityException.onCustomerDataAccessViolation(record.getCustomerId(), 0, "unsaved");
+        }
+        final T storedRecord = findByIdLogic.apply(record.getId());
+        if (storedRecord == null || !record.getId().equals(storedRecord.getId())) {
+            throw exceptionProvider.apply(record);
+        }
         SecurityContext.get().getCurrentUser()
-                .filter(u -> u.isSuperAdmin() || u.getCustomerId() == record.getCustomerId())
+                // The submitted customer ID is checked too, so a record can't be moved to another customer
+                .filter(u -> u.isSuperAdmin() ||
+                        (u.getCustomerId() == storedRecord.getCustomerId() && u.getCustomerId() == record.getCustomerId()))
                 .map(u -> {
                     recordUpdateLogic.accept(record);
                     return 1;
@@ -188,7 +205,7 @@ public abstract class AbstractDAO<T extends CustomerData> {
      * @param findByIdLogic a logic to be used for finding the required record by ID.
      * @param recordUpdateLogic a logic to be used for updating the record.
      * @param exceptionProvider a provider for exception to be thrown in case the access to specified record is denied.
-     * @see #updateRecord(CustomerData, Consumer, Function)
+     * @see #updateRecord(CustomerData, Function, Consumer, Function)
      */
     public void updateById(Integer id,
                            Function<Integer, T> findByIdLogic,
@@ -197,7 +214,8 @@ public abstract class AbstractDAO<T extends CustomerData> {
         
         Optional<T> byId = Optional.ofNullable(findByIdLogic.apply(id));
         byId.ifPresent(record -> {
-            updateRecord(record, recordUpdateLogic, exceptionProvider);
+            // The record is already loaded from the database
+            updateRecord(record, recordId -> record, recordUpdateLogic, exceptionProvider);
         });
     }
 }

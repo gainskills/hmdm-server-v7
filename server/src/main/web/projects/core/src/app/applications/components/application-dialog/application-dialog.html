@@ -17,6 +17,6 @@
     dialog-actions
     (cancel)="onCancel()"
     (save)="onSave()"
-    [isSaveDisabled]="isSaving()"
+    [isSaveDisabled]="isSaving() || uploadPending()"
   ></hmdm-dialog-common-buttons>
 </hmdm-dialog-template>

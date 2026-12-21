@@ -285,6 +285,10 @@ public class DeviceResource {
 
                 return Response.OK();
             }
+        } catch (SecurityException e) {
+            // Configuration of another customer, or a device outside of the user's groups
+            log.error("Rejected saving/creating device", e);
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
             log.error("Unexpected error when saving/creating device", e);
             return Response.ERROR();
@@ -407,7 +411,7 @@ public class DeviceResource {
     // =================================================================================================================
     @Operation(
             summary = "Save device application settings",
-            description = "Save application settings set at device level"
+            description = "Save application settings set at device level and notify the device"
     )
     @POST
     @Path("/{id}/applicationSettings")
@@ -416,8 +420,17 @@ public class DeviceResource {
                                                   @Parameter(description = "Device ID", schema = @Schema(type = "integer"))
                                                       Integer id,
                                                   List<ApplicationSetting> applicationSettings) {
+        final boolean canEditDevices = SecurityContext.get().hasPermission("edit_devices");
+
+        if (!canEditDevices) {
+            log.error("Unauthorized attempt to save device application settings",
+                    SecurityException.onCustomerDataAccessViolation(id, "device"));
+            return Response.PERMISSION_DENIED();
+        }
         try {
             this.deviceDAO.saveDeviceApplicationSettings(id, applicationSettings);
+            // Let the device reload its configuration with the new settings
+            this.pushService.notifyDeviceOnSettingUpdate(id);
             return Response.OK();
         } catch (Exception e) {
             log.error("Failed to save the application settings for device #{}", id, e);
@@ -434,6 +447,13 @@ public class DeviceResource {
     @Path("/{id}/applicationSettings/notify")
     @Produces(MediaType.APPLICATION_JSON)
     public Response notifyDevicesOnUpdate(@PathParam("id") Integer id) {
+        final boolean canEditDevices = SecurityContext.get().hasPermission("edit_devices");
+
+        if (!canEditDevices) {
+            log.error("Unauthorized attempt to notify device on application settings update",
+                    SecurityException.onCustomerDataAccessViolation(id, "device"));
+            return Response.PERMISSION_DENIED();
+        }
         try {
             this.pushService.notifyDeviceOnApplicationSettingUpdate(id);
             return Response.OK();

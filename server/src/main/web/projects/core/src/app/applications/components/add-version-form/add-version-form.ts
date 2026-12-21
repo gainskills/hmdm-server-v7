@@ -1,10 +1,11 @@
-import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
+import { Component, DestroyRef, inject, signal, OnInit, OnDestroy } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 import { Subject, takeUntil } from 'rxjs';
 import {
   Checkbox,
   FileInputComponent,
-  Selector,
+  // Selector, // Native code field is hidden in the template
   TextInputComponent,
   TranslatePipe,
 } from 'hmdm-ui-kit';
@@ -13,6 +14,11 @@ import { APPLICATION_ARCHITECTURE_OPTIONS } from '../../const/application-archit
 import { TVersionFormValue } from '../../types/version-form.type';
 import { ApplicationService } from '../../../entity/application/services/application.service';
 import { TFileUploadResult } from '../../../entity/application/types/file-upload-result.type';
+import { SnackBarService } from '../../../shared/services/snack-bar.service';
+// Upload progress UI and state handling shared with ApkForm
+import { UploadStatusComponent } from '../../../shared/components/upload-status/upload-status';
+import { TUploadStatus } from '../../../shared/types/upload-status.type';
+import { trackUploadProgress } from '../../../shared/utils/track-upload-progress';
 
 @Component({
   selector: 'core-add-version-form',
@@ -21,28 +27,32 @@ import { TFileUploadResult } from '../../../entity/application/types/file-upload
   imports: [
     ReactiveFormsModule,
     TextInputComponent,
-    Selector,
+    // Selector, // Native code field is hidden in the template
     FileInputComponent,
     Checkbox,
     TranslatePipe,
+    UploadStatusComponent,
   ],
 })
 export class AddVersionForm implements OnInit {
   private readonly versionFormConfig = inject(VersionFormConfig);
   private readonly applicationService = inject(ApplicationService);
+  private readonly snackBarService = inject(SnackBarService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly destroy$ = new Subject<void>();
+  // Cancels the running upload when the file is replaced or cleared
+  private readonly uploadAbort$ = new Subject<void>();
 
   formGroup = this.versionFormConfig.getFormGroup();
 
   architectureOptions = APPLICATION_ARCHITECTURE_OPTIONS;
 
-  uploadProgress = signal(0);
-  uploading = signal(false);
+  uploadProgress = signal<number | null>(null);
+  uploadStatus = signal<TUploadStatus>('idle');
   fileSelected = signal(false);
   fileName = signal<string | null>(null);
   uploadedFileServerPath = signal<string | null>(null);
   apkDetails = signal<TFileUploadResult | null>(null);
-  uploadError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.formGroup
@@ -69,51 +79,59 @@ export class AddVersionForm implements OnInit {
     return this.formGroup.valid;
   }
 
+  // A file is chosen but not uploaded yet: the version can't be saved
+  isUploadPending(): boolean {
+    return !!this.formGroup.controls.file.value && !this.uploadedFileServerPath();
+  }
+
   onFileSelected(file: File): void {
+    this.uploadAbort$.next();
     this.fileSelected.set(true);
     this.fileName.set(file.name);
-    this.uploading.set(true);
-    this.uploadError.set(null);
+    this.uploadedFileServerPath.set(null);
+    this.apkDetails.set(null);
+    this.uploadStatus.set('uploading');
+    this.uploadProgress.set(0);
 
     this.formGroup.patchValue({ url: '' });
 
-    this.applicationService.uploadFile(file).subscribe({
-      next: (uploadResult) => {
-        this.uploading.set(false);
-        this.uploadProgress.set(100);
-        this.uploadedFileServerPath.set(uploadResult.serverPath);
-        this.apkDetails.set(uploadResult);
+    // Upload with progress events so the user sees how far a large APK has got
+    this.applicationService
+      .uploadFileWithProgress(file)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        takeUntil(this.uploadAbort$),
+        trackUploadProgress<TFileUploadResult>(this.uploadStatus, this.uploadProgress),
+      )
+      .subscribe({
+        next: (uploadResult) => {
+          this.uploadStatus.set('success');
+          this.uploadedFileServerPath.set(uploadResult.serverPath);
+          this.apkDetails.set(uploadResult);
 
-        if (uploadResult.fileDetails) {
-          this.formGroup.patchValue({
-            version: uploadResult.fileDetails.version,
-            arch: uploadResult.fileDetails.arch || '',
-          });
-        }
-      },
-      error: (error) => {
-        console.error('File upload failed:', error);
-        this.uploading.set(false);
-        this.uploadProgress.set(0);
-        this.uploadError.set('Upload failed. Please try again.');
-        this.onFileCleared();
-      },
-    });
+          if (uploadResult.fileDetails) {
+            this.formGroup.patchValue({
+              version: uploadResult.fileDetails.version,
+              arch: uploadResult.fileDetails.arch || '',
+            });
+          }
+        },
+        error: (error) => {
+          // Keep the error visible; Save stays disabled until another file is uploaded
+          this.uploadStatus.set('error');
+          this.snackBarService.error(error?.message || 'error.size.limit.exceeded');
+        },
+      });
   }
 
   onFileCleared(): void {
+    this.uploadAbort$.next();
     this.fileSelected.set(false);
     this.fileName.set(null);
     this.uploadedFileServerPath.set(null);
     this.apkDetails.set(null);
-    this.uploadProgress.set(0);
-    this.uploading.set(false);
-    this.uploadError.set(null);
-  }
-
-  onUploadProgress(progress: number): void {
-    this.uploadProgress.set(progress);
-    this.uploading.set(progress > 0 && progress < 100);
+    this.uploadProgress.set(null);
+    this.uploadStatus.set('idle');
   }
 
   getUploadedFileServerPath(): string | null {

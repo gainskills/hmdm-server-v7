@@ -23,6 +23,7 @@ package com.hmdm.persistence.domain;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.hmdm.rest.json.LookupItem;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -44,6 +45,8 @@ public class User implements CustomerData, Serializable {
     private String email;
     @Schema(description = "A name of a user")
     private String name;
+    // Secrets are accepted in requests (e.g. password reset token) but never returned in responses
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Schema(description = "A password of a user (Salted SHA1 hash)")
     private transient String password;
     @Schema(hidden = true)
@@ -57,12 +60,21 @@ public class User implements CustomerData, Serializable {
     @Schema(description = "Is password reset required")
     private boolean passwordReset = false;
     @Schema(description = "Authentication token")
+    // Never returned in responses
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String authToken;
     @Schema(description = "Password reset token")
+    // Never returned in responses
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String passwordResetToken;
+    // Time of issuing the password recovery token by email (recovery tokens expire), not returned in responses
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private Long passwordResetTime;
     @Schema(description = "Third party authentication data")
     private String authData;
     @Schema(description = "Two-factor authentication secret")
+    // Never returned in responses
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String twoFactorSecret;
     @Schema(description = "Is two factor authentication accepted by the user")
     private boolean twoFactorAccepted;
@@ -233,6 +245,14 @@ public class User implements CustomerData, Serializable {
 
     public void setPasswordResetToken(String passwordResetToken) {
         this.passwordResetToken = passwordResetToken;
+    }
+
+    public Long getPasswordResetTime() {
+        return passwordResetTime;
+    }
+
+    public void setPasswordResetTime(Long passwordResetTime) {
+        this.passwordResetTime = passwordResetTime;
     }
 
     public String getAuthData() {

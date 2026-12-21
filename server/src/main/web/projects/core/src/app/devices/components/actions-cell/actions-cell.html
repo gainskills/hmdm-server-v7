@@ -28,6 +28,10 @@
   </button>
 
   <mat-menu #menu="matMenu">
+    <button mat-menu-item (click)="onAppSettingsClick()" *hmdmHasPermission="'edit_devices'">
+      <mat-icon>tune</mat-icon>
+      <span>{{ 'button.app.settings' | translate }}</span>
+    </button>
     @for (plugin of plugins; track plugin.id) {
       <button
         mat-menu-item

@@ -1,0 +1,14 @@
+<mat-card class="card">
+  <mat-card-header>
+    <mat-card-title>{{ 'plugin.__PLUGIN_ID__.title' | translate }}</mat-card-title>
+  </mat-card-header>
+
+  <mat-card-content>
+<!-- @@IF_DEVICE_ACTION@@ -->
+    @if (deviceNumber) {
+      <p>{{ 'plugin.__PLUGIN_ID__.functions.device.action' | translate: { deviceNumber: deviceNumber } }}</p>
+    }
+<!-- @@END_DEVICE_ACTION@@ -->
+    <p>{{ 'plugin.__PLUGIN_ID__.functions.stub' | translate }}</p>
+  </mat-card-content>
+</mat-card>

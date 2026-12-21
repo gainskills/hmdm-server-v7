@@ -7,7 +7,9 @@
     "!/**/*__*",
     "!/**/*__*/**",
     "!/web-admin",
-    "!/web-admin/**"
+    "!/web-admin/**",
+    "!/api-docs",
+    "!/api-docs/**"
   ],
   "assetGroups": [
     {

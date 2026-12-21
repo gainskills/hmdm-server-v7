@@ -38,6 +38,7 @@ import com.hmdm.service.DeviceApplicationsStatus;
 import com.hmdm.service.DeviceConfigFilesStatus;
 import org.apache.commons.math3.stat.descriptive.summary.Sum;
 import org.mybatis.guice.transactional.Transactional;
+import com.hmdm.persistence.mapper.ConfigurationMapper;
 import com.hmdm.persistence.mapper.DeviceMapper;
 import com.hmdm.security.SecurityContext;
 import com.hmdm.security.SecurityException;
@@ -45,6 +46,7 @@ import com.hmdm.security.SecurityException;
 @Singleton
 public class DeviceDAO extends AbstractDAO<Device> {
     private final DeviceMapper mapper;
+    private final ConfigurationMapper configurationMapper;
     private final ApplicationSettingDAO applicationSettingDAO;
 
     private final Set<DeviceListHook> deviceListHooks;
@@ -52,9 +54,11 @@ public class DeviceDAO extends AbstractDAO<Device> {
     private final int fastSearchChars;
 
     @Inject
-    public DeviceDAO(DeviceMapper mapper, ApplicationSettingDAO applicationSettingDAO, Injector injector,
+    public DeviceDAO(DeviceMapper mapper, ConfigurationMapper configurationMapper,
+                     ApplicationSettingDAO applicationSettingDAO, Injector injector,
                      EventService eventService, @Named("device.fast.search.chars") int fastSearchChars) {
         this.mapper = mapper;
+        this.configurationMapper = configurationMapper;
         this.applicationSettingDAO = applicationSettingDAO;
         this.eventService = eventService;
         this.fastSearchChars = fastSearchChars;
@@ -153,8 +157,7 @@ public class DeviceDAO extends AbstractDAO<Device> {
     }
 
     public List<ApplicationSetting> getDeviceApplicationSettings(int deviceId) {
-        final Device dbDevice
-                = getSingleRecord(() -> this.mapper.getDeviceById(deviceId), SecurityException::onDeviceAccessViolation);
+        final Device dbDevice = getDeviceById(deviceId);
         if (dbDevice != null) {
             final List<ApplicationSetting> deviceAppSettings
                     = this.applicationSettingDAO.getApplicationSettingsByDeviceId(dbDevice.getId());
@@ -167,7 +170,7 @@ public class DeviceDAO extends AbstractDAO<Device> {
     public void removeDeviceById(Integer id) {
         updateById(
                 id,
-                this.mapper::getDeviceById,
+                this::getDeviceByIdWithGroupCheck,
                 device -> this.mapper.removeDevice(device.getId()),
                 SecurityException::onDeviceAccessViolation
         );
@@ -176,23 +179,29 @@ public class DeviceDAO extends AbstractDAO<Device> {
     public void updateDeviceConfiguration(Integer deviceId, Integer configurationId) {
         updateById(
                 deviceId,
-                this.mapper::getDeviceById,
-                device -> this.mapper.updateDeviceConfiguration(device.getId(), configurationId),
+                this::getDeviceByIdWithGroupCheck,
+                device -> {
+                    // The configuration comes from the client and must belong to the device's customer
+                    checkConfigurationOwner(configurationId, device.getCustomerId());
+                    this.mapper.updateDeviceConfiguration(device.getId(), configurationId);
+                },
                 SecurityException::onDeviceAccessViolation
         );
     }
 
     public Device getDeviceByNumber(String number) {
-        return getSingleRecord(() -> this.mapper.getDeviceByNumber(number), SecurityException::onDeviceAccessViolation);
+        return checkDeviceGroupAccess(getSingleRecord(() -> this.mapper.getDeviceByNumber(number), SecurityException::onDeviceAccessViolation));
     }
 
     public Device getDeviceByNumberIgnoreCase(String number) {
-        return getSingleRecord(() -> this.mapper.getDeviceByNumberIgnoreCase(number), SecurityException::onDeviceAccessViolation);
+        return checkDeviceGroupAccess(getSingleRecord(() -> this.mapper.getDeviceByNumberIgnoreCase(number), SecurityException::onDeviceAccessViolation));
     }
 
     @Transactional
     public void insertDevice(Device device) {
         insertRecord(device, d -> {
+            // The configuration comes from the client and must belong to the current customer
+            checkConfigurationOwner(d.getConfigurationId(), d.getCustomerId());
             d.updateFastSearch(fastSearchChars);
             this.mapper.insertDevice(d);
             if (d.getGroups() != null && !d.getGroups().isEmpty()) {
@@ -213,8 +222,11 @@ public class DeviceDAO extends AbstractDAO<Device> {
      */
     @Transactional
     public void updateDevice(Device device) {
-        updateById(device.getId(), this.mapper::getDeviceById, dbDevice -> {
+        updateById(device.getId(), this::getDeviceByIdWithGroupCheck, dbDevice -> {
             device.setCustomerId(dbDevice.getCustomerId());
+            // The configuration comes from the client and must belong to the device's customer;
+            // otherwise the device would sync the configuration of another customer
+            checkConfigurationOwner(device.getConfigurationId(), device.getCustomerId());
             device.updateFastSearch(fastSearchChars);
 
             final Integer currentUserId = SecurityContext.get().getCurrentUser().get().getId();
@@ -230,7 +242,55 @@ public class DeviceDAO extends AbstractDAO<Device> {
     }
 
     public Device getDeviceById(Integer deviceId) {
-        return getSingleRecord(() -> this.mapper.getDeviceById(deviceId), SecurityException::onDeviceAccessViolation);
+        return checkDeviceGroupAccess(getSingleRecord(() -> this.mapper.getDeviceById(deviceId), SecurityException::onDeviceAccessViolation));
+    }
+
+    /**
+     * <p>Checks that a configuration assigned to a device belongs to the device's customer.</p>
+     *
+     * @param configurationId an ID of the configuration (<code>null</code> is not checked).
+     * @param customerId an ID of the device's customer.
+     * @throws SecurityException if the configuration doesn't exist or belongs to another customer.
+     */
+    void checkConfigurationOwner(Integer configurationId, int customerId) {
+        if (configurationId == null) {
+            return;
+        }
+        Configuration configuration = this.configurationMapper.getConfigurationById(configurationId);
+        if (configuration == null || configuration.getCustomerId() != customerId) {
+            throw SecurityException.onConfigurationAccessViolation(configurationId);
+        }
+    }
+
+    /**
+     * <p>Loads the device by ID for update or deletion, checking the device group restrictions of the current user.
+     * The customer is checked by <code>updateById</code>.</p>
+     */
+    private Device getDeviceByIdWithGroupCheck(Integer deviceId) {
+        return checkDeviceGroupAccess(this.mapper.getDeviceById(deviceId));
+    }
+
+    /**
+     * <p>Checks that the current user may access the device with respect to device group restrictions: a user
+     * restricted to some device groups may only access devices of those groups (list queries apply the same rule).</p>
+     *
+     * @param device a device to check (may be <code>null</code>).
+     * @return the same device.
+     * @throws SecurityException if the device is not in any of the groups available to the current user.
+     */
+    Device checkDeviceGroupAccess(Device device) {
+        if (device == null) {
+            return null;
+        }
+        boolean allowed = SecurityContext.get().getCurrentUser()
+                .map(u -> u.isSuperAdmin() || u.isAllDevicesAvailable() ||
+                        this.mapper.isDeviceInUserGroups(u.getId(), device.getId()))
+                // No user in the context: the customer check is done by getSingleRecord / updateById
+                .orElse(true);
+        if (!allowed) {
+            throw SecurityException.onDeviceAccessViolation(device);
+        }
+        return device;
     }
 
     /**
@@ -268,7 +328,10 @@ public class DeviceDAO extends AbstractDAO<Device> {
         final Device dbDevice = getDeviceById(deviceId);
         if (dbDevice != null) {
             this.mapper.deleteDeviceApplicationSettings(dbDevice.getId());
-            this.mapper.insertDeviceApplicationSettings(dbDevice.getId(), applicationSettings);
+            // An empty list would produce "INSERT ... VALUES" with no rows
+            if (applicationSettings != null && !applicationSettings.isEmpty()) {
+                this.mapper.insertDeviceApplicationSettings(dbDevice.getId(), applicationSettings);
+            }
         }
     }
 
@@ -283,7 +346,7 @@ public class DeviceDAO extends AbstractDAO<Device> {
     public void updateDeviceDescription(Integer deviceId, String newDeviceDescription) {
         updateById(
                 deviceId,
-                this.mapper::getDeviceById,
+                this::getDeviceByIdWithGroupCheck,
                 device -> this.mapper.updateDeviceDescription(deviceId, newDeviceDescription),
                 SecurityException::onDeviceAccessViolation
         );

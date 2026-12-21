@@ -56,6 +56,8 @@ export type TConfigurationDTO = {
   wifiSecurityType: string | null;
   encryptDevice: boolean;
   qrParameters: string;
+  adminExtras: string | null;
+  launcherUrl: string | null;
   mobileEnrollment: boolean;
   kioskHome: boolean;
   kioskRecents: boolean;
@@ -70,6 +72,9 @@ export type TConfigurationDTO = {
   textColor: string | null;
   backgroundImageUrl: string | null;
   iconSize: string | null;
+  iconSizeCustom: number | null;
+  fontSize: string | null;
+  fontSizeCustom: number | null;
   desktopHeader: string | null;
   desktopHeaderTemplate: string | null;
   displayStatus: boolean;

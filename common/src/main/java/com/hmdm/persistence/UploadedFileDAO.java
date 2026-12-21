@@ -96,7 +96,7 @@ public class UploadedFileDAO extends AbstractDAO<UploadedFile> {
     }
 
     public void update(UploadedFile file) {
-        updateRecord(file, this.fileMapper::update, SecurityException::onUploadedFileAccessViolation);
+        updateRecord(file, this.fileMapper::findById, this.fileMapper::update, SecurityException::onUploadedFileAccessViolation);
     }
 
     public UploadedFile getById(Integer id) {
@@ -139,8 +139,10 @@ public class UploadedFileDAO extends AbstractDAO<UploadedFile> {
                 .stream()
                 .filter(c -> c.getId() != null && !c.isUpload())
                 .collect(Collectors.toList());
+        // Link IDs come from the client: delete only links of the current customer's configurations
+        final int customerId = SecurityContext.get().getCurrentUser().get().getCustomerId();
         noUploadLinks.forEach(link -> {
-            configurationFileMapper.deleteConfigurationFile(link.getId());
+            configurationFileMapper.deleteCustomerConfigurationFile(link.getId(), customerId);
         });
 
         final List<FileConfigurationLink> newUploadLinks = linkList

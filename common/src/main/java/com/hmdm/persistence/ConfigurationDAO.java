@@ -24,7 +24,7 @@ package com.hmdm.persistence;
 import com.google.inject.Inject;
 
 import java.io.IOException;
-import java.net.URL;
+import java.io.InputStream;
 import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
 import java.util.List;
@@ -42,6 +42,7 @@ import com.hmdm.persistence.domain.ConfigurationApplicationParameters;
 import com.hmdm.persistence.mapper.ConfigurationMapper;
 import com.hmdm.security.SecurityException;
 import com.hmdm.util.CryptoUtil;
+import com.hmdm.util.FileUtil;
 import org.mybatis.guice.transactional.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -122,6 +123,7 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
     public void updateConfiguration(Configuration config) {
         updateRecord(
                 config,
+                this.mapper::getConfigurationById,
                 configuration -> {
                     this.mapper.updateConfiguration(configuration);
                     this.mapper.removeConfigurationApplicationsById(configuration.getId());
@@ -167,8 +169,10 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
                                         if (legacyFile != null && file.getExternalUrl().equals(legacyFile.getExternalUrl())) {
                                             file.setChecksum(legacyFile.getChecksum());
                                         } else {
-                                            final String checksum = CryptoUtil.calculateChecksum(new URL(file.getExternalUrl()).openStream());
-                                            file.setChecksum(checksum);
+                                            // The URL comes from the client: http(s) only, with timeouts (SSRF)
+                                            try (InputStream in = FileUtil.openHttpUrl(file.getExternalUrl())) {
+                                                file.setChecksum(CryptoUtil.calculateChecksum(in));
+                                            }
                                         }
                                     } catch (NoSuchAlgorithmException | IOException e) {
                                         log.error("Failed to calculate checksum for content URL: {}", file.getExternalUrl(), e);

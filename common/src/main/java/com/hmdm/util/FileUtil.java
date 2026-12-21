@@ -26,6 +26,7 @@ import com.hmdm.persistence.domain.Customer;
 
 import java.io.*;
 import java.net.URL;
+import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -53,6 +54,31 @@ public final class FileUtil {
 
     public static File createTempFile(String fileName) throws IOException {
         return File.createTempFile(fileName + TEMP_FILE_DELIMITER, ".temp");
+    }
+
+    /**
+     * <p>Checks if the specified path from the client refers to a file uploaded by {@link #createTempFile(String)}:
+     * an existing file directly in the temp directory, named with the delimiter and the ".temp" suffix. The real path
+     * is checked, so <code>..</code> and symbolic links can't lead to other files.</p>
+     *
+     * @param tmpFilePath a path to the uploaded temp file.
+     * @param tmpDir the temp directory.
+     * @return <code>true</code> if the path refers to an uploaded temp file; <code>false</code> otherwise.
+     */
+    public static boolean isUploadedTmpFile(String tmpFilePath, String tmpDir) {
+        if (tmpFilePath == null || tmpDir == null) {
+            return false;
+        }
+        try {
+            java.nio.file.Path file = new File(tmpFilePath).toPath().toRealPath();
+            java.nio.file.Path dir = new File(tmpDir).toPath().toRealPath();
+            String name = file.getFileName().toString();
+            return dir.equals(file.getParent()) && java.nio.file.Files.isRegularFile(file) &&
+                    name.contains(TEMP_FILE_DELIMITER) && name.endsWith(".temp");
+        } catch (IOException e) {
+            // The file doesn't exist
+            return false;
+        }
     }
 
     public static void writeToFile(InputStream uploadedInputStream, String uploadedFileLocation) {
@@ -208,6 +234,26 @@ public final class FileUtil {
         }
         bis.close();
         fos.close();
+    }
+
+    /**
+     * <p>Opens a stream to an URL supplied by a user: only http and https are allowed (no file:, jar:, ftp: etc.),
+     * with connect and read timeouts.</p>
+     *
+     * @param externalUrl an URL to open.
+     * @return a stream with the URL content (to be closed by the caller).
+     * @throws IOException if the URL is invalid, uses another protocol or can't be read.
+     */
+    public static InputStream openHttpUrl(String externalUrl) throws IOException {
+        URL url = new URL(externalUrl);
+        String protocol = url.getProtocol();
+        if (!"http".equalsIgnoreCase(protocol) && !"https".equalsIgnoreCase(protocol)) {
+            throw new IOException("Unsupported URL protocol: " + protocol);
+        }
+        URLConnection connection = url.openConnection();
+        connection.setConnectTimeout(10000);
+        connection.setReadTimeout(30000);
+        return connection.getInputStream();
     }
 
     public static boolean isSafePath(String path) {

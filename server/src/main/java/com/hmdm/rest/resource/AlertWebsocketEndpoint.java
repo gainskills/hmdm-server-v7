@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.function.Supplier;
 
 @ServerEndpoint(
         value = "/ws/alerts",
@@ -37,6 +38,8 @@ public class AlertWebsocketEndpoint {
 
     private static final String HTTP_SESSION_ATTR = "httpSession";
     private static final String DB_SESSION_ATTR = "dbSession";
+    // How often an open subscription is checked again (logout, password change, lost permission)
+    private static final long RECHECK_INTERVAL_MS = 60 * 1000;
 
     private final IHmdmSessionProvider sessionProvider;
     private final UnsecureDAO unsecureDAO;
@@ -64,25 +67,27 @@ public class AlertWebsocketEndpoint {
     public void onOpen(Session wsSession, EndpointConfig config) {
         HttpSession httpSession = (HttpSession)config.getUserProperties().get(HTTP_SESSION_ATTR);
         String dbSessionId = (String)config.getUserProperties().get(DB_SESSION_ATTR);
-        IHmdmSession hmdmSession = null;
         logger.debug("Websocket client connected: " + wsSession.getId());
 
+        // The session is looked up again on every check, so a logout ends the subscription
+        Supplier<IHmdmSession> sessionLookup = null;
         if (sessionProvider instanceof NativeSessionProvider) {
             if (httpSession != null) {
-                hmdmSession = ((NativeSessionProvider)sessionProvider).getSession(httpSession);
+                NativeSessionProvider nativeProvider = (NativeSessionProvider) sessionProvider;
+                sessionLookup = () -> nativeProvider.getSession(httpSession);
             }
         } else if (sessionProvider instanceof DbSessionProvider) {
             if (dbSessionId != null) {
-                hmdmSession = ((DbSessionProvider)sessionProvider).getSession(dbSessionId);
+                DbSessionProvider dbProvider = (DbSessionProvider) sessionProvider;
+                sessionLookup = () -> dbProvider.getSession(dbSessionId);
             }
         } else {
             logger.error("Unsupported sessionProvider type: " + sessionProvider.getClass());
         }
 
-        if (hmdmSession != null) {
-            // Re-read user from the database to avoid cookie penetration
-            User user = unsecureDAO.findById(hmdmSession.getUser().getId());
-            SessionData sessionData = new SessionData(user, unsecureDAO);
+        User user = sessionLookup != null ? getAuthorizedUser(sessionLookup, unsecureDAO) : null;
+        if (user != null) {
+            SessionData sessionData = new SessionData(user, unsecureDAO, sessionLookup);
             sessionMap.put(wsSession, sessionData);
         } else {
             try {
@@ -94,6 +99,35 @@ public class AlertWebsocketEndpoint {
             } catch (IOException e) {
                 e.printStackTrace();
             }
+        }
+    }
+
+    /**
+     * <p>Checks the session like <code>AuthFilter</code> does and requires the <code>alerts</code> permission.</p>
+     *
+     * @return the user re-read from the database, or <code>null</code> if the session may not receive alerts
+     *         (no session, 2FA pending, password reset, auth token changed by logout / password change, no permission).
+     */
+    private static User getAuthorizedUser(Supplier<IHmdmSession> sessionLookup, UnsecureDAO unsecureDAO) {
+        try {
+            IHmdmSession hmdmSession = sessionLookup.get();
+            if (hmdmSession == null || hmdmSession.getUser() == null || hmdmSession.isTwoFactorNeeded()) {
+                return null;
+            }
+            User sessionUser = hmdmSession.getUser();
+            // Re-read user from the database to avoid cookie penetration
+            User user = unsecureDAO.findById(sessionUser.getId());
+            if (user == null || user.isPasswordReset() || user.getAuthToken() == null ||
+                    !user.getAuthToken().equals(sessionUser.getAuthToken())) {
+                return null;
+            }
+            boolean canViewAlerts = user.getUserRole() != null && (user.getUserRole().isSuperAdmin() ||
+                    (user.getUserRole().getPermissions() != null && user.getUserRole().getPermissions().stream()
+                            .anyMatch(p -> "alerts".equalsIgnoreCase(p.getName()))));
+            return canViewAlerts ? user : null;
+        } catch (RuntimeException e) {
+            // E.g. an invalidated HTTP session
+            return null;
         }
     }
 
@@ -149,7 +183,23 @@ public class AlertWebsocketEndpoint {
     private static void broadcast(Alert alert) throws Exception {
         String json = objectMapper.writeValueAsString(alert);
 
+        long now = System.currentTimeMillis();
         sessionMap.forEach((session, data) -> {
+            // Check the subscription again from time to time: logout, password change or lost permission end it
+            if (now - data.lastCheck > RECHECK_INTERVAL_MS) {
+                User user = getAuthorizedUser(data.sessionLookup, data.unsecureDAO);
+                if (user == null) {
+                    sessionMap.remove(session);
+                    try {
+                        session.close(new CloseReason(CloseReason.CloseCodes.VIOLATED_POLICY, "Unauthorized"));
+                    } catch (IOException e) {
+                        logger.debug("Failed to close websocket session {}", session.getId(), e);
+                    }
+                    return;
+                }
+                data.user = user;
+                data.lastCheck = now;
+            }
             if (data.user.getCustomerId() == alert.getCustomerId() &&
                     data.user.getAlertLevel() <= alert.getLevel() &&
                     (data.user.isAllDevicesAvailable() ||
@@ -215,10 +265,15 @@ public class AlertWebsocketEndpoint {
     private static class SessionData {
         public User user;
         public UnsecureDAO unsecureDAO;
+        // Looks up the HTTP session for re-checks, and the time of the last check
+        public Supplier<IHmdmSession> sessionLookup;
+        public long lastCheck;
         public SessionData() {}
-        public SessionData(User user, UnsecureDAO unsecureDAO) {
+        public SessionData(User user, UnsecureDAO unsecureDAO, Supplier<IHmdmSession> sessionLookup) {
             this.user = user;
             this.unsecureDAO = unsecureDAO;
+            this.sessionLookup = sessionLookup;
+            this.lastCheck = System.currentTimeMillis();
         }
     }
 }

@@ -92,6 +92,15 @@ public class UpdateResource {
 
     }
 
+    /**
+     * <p>Checks if the current user may manage updates: a super-admin, or a user with the <code>settings</code>
+     * permission in single-customer mode (the same rule as for the Updates page in the web panel).</p>
+     */
+    private boolean isUpdateAllowed() {
+        return SecurityContext.get().isSuperAdmin() ||
+                (unsecureDAO.isSingleCustomer() && SecurityContext.get().hasPermission("settings"));
+    }
+
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Path("/check")
@@ -99,7 +108,7 @@ public class UpdateResource {
 
         String manifestStr = null;
         try {
-            if (!unsecureDAO.isSingleCustomer() && !SecurityContext.get().isSuperAdmin()) {
+            if (!isUpdateAllowed()) {
                 throw new SecurityException("Only superadmin can check for updates");
             }
 
@@ -138,6 +147,11 @@ public class UpdateResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     public Response downloadUpdates(UpdateRequest request) {
+        // Updates rewrite server files and configurations, so the same access as for checking is required
+        if (!isUpdateAllowed()) {
+            logger.warn("Unauthorized attempt to download updates by user {}", SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
 
         String webVersion = "";
 

@@ -35,6 +35,11 @@ public class InternalIPFilter implements Filter {
 
     BaseIPFilter filter;
 
+    /**
+     * <p>Headers added by reverse proxies.</p>
+     */
+    private static final String[] FORWARDING_HEADERS = {"X-Real-IP", "X-Forwarded-For", "Forwarded"};
+
     public InternalIPFilter() {
     }
 
@@ -50,10 +55,28 @@ public class InternalIPFilter implements Filter {
     }
 
     public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain filterChain) throws IOException, ServletException {
+        // The internal API is called directly (internal.url). A request with forwarding headers came through a reverse
+        // proxy, i.e. from outside: the proxy's local address or a spoofed X-Real-IP must not pass the whitelist
+        if (isForwarded((HttpServletRequest) servletRequest)) {
+            ((HttpServletResponse)servletResponse).sendError(403);
+            return;
+        }
         if (filter != null && !filter.match((HttpServletRequest) servletRequest)) {
             ((HttpServletResponse)servletResponse).sendError(403);
             return;
         }
         filterChain.doFilter(servletRequest, servletResponse);
+    }
+
+    /**
+     * <p>Checks if the request came through a reverse proxy (has any forwarding header).</p>
+     */
+    static boolean isForwarded(HttpServletRequest request) {
+        for (String header : FORWARDING_HEADERS) {
+            if (request.getHeader(header) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 }

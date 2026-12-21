@@ -59,6 +59,9 @@ public class PasswordResetResource {
     private UnsecureDAO unsecureDAO;
     private EmailService emailService;
 
+    // A password recovery link sent by email is valid for 24 hours
+    private static final long RECOVERY_TOKEN_TTL_MS = 24 * 3600 * 1000L;
+
     /**
      * <p>A constructor required by Swagger.</p>
      */
@@ -92,7 +95,7 @@ public class PasswordResetResource {
     public Response getSettings(@PathParam("token") @Parameter(description = "Password reset token") String token) {
         try {
             User user = unsecureDAO.findByPasswordResetToken(token);
-            if (user == null) {
+            if (user == null || isRecoveryTokenExpired(user)) {
                 return Response.ERROR("error.user.not.found");
             }
 
@@ -123,11 +126,13 @@ public class PasswordResetResource {
     public Response updatePassword(User newData) {
         try {
             User user = unsecureDAO.findByPasswordResetToken(newData.getPasswordResetToken());
-            if (user == null) {
+            if (user == null || isRecoveryTokenExpired(user)) {
                 return Response.ERROR("error.user.not.found");
             }
 
             user.setNewPassword(PasswordUtil.getHashFromMd5(newData.getNewPassword()));
+            // New auth token: sessions and JWTs issued with the old password become invalid
+            user.setAuthToken(PasswordUtil.generateToken());
             user.setPasswordReset(false);
             user.setPasswordResetToken(null);
             unsecureDAO.setUserNewPasswordUnsecure(user);
@@ -189,11 +194,8 @@ public class PasswordResetResource {
                 return Response.OK();
             }
 
-            if (user.getPasswordResetToken() == null || user.getPasswordResetToken().equals("")) {
-                user.setPasswordResetToken(PasswordUtil.generateToken());
-                user.setNewPassword(user.getPassword());
-                unsecureDAO.setUserNewPasswordUnsecure(user);
-            }
+            // A new token for every request (not reused), its time of issue starts the expiry period
+            unsecureDAO.setPasswordRecoveryTokenUnsecure(user, PasswordUtil.generateToken(), System.currentTimeMillis());
 
             Customer customer = unsecureDAO.getCustomerByIdUnsecure(user.getCustomerId());
             String language = customer == null ? "" : customer.getLanguage();
@@ -211,5 +213,17 @@ public class PasswordResetResource {
             logger.error("Unexpected error when requesting the password recovery for user " + username, e);
             return Response.INTERNAL_ERROR();
         }
+    }
+
+    /**
+     * <p>A token sent by email for password recovery expires; a token of a reset required by the admin (passwordReset
+     * flag, given to the user after login with the old password) doesn't.</p>
+     */
+    private static boolean isRecoveryTokenExpired(User user) {
+        if (user.isPasswordReset()) {
+            return false;
+        }
+        return user.getPasswordResetTime() == null ||
+                user.getPasswordResetTime() + RECOVERY_TOKEN_TTL_MS < System.currentTimeMillis();
     }
 }

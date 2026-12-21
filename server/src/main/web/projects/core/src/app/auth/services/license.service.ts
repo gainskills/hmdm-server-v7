@@ -23,7 +23,8 @@ export class LicenseService {
   }
 
   private getLicenseUrlByPlugin(plugin: string): string {
-    return `rest/private/plugin-${plugin}/license`;
+    // The plugin prefix works for plugins built as JAR (served by the core) and as WAR (separate context)
+    return `plugins/${plugin}/rest/private/plugin-${plugin}/license`;
   }
 
   private fetchPluginLicenseKey(): Observable<THttpResponse<TPluginLicenseKey>> {

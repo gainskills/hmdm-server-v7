@@ -182,6 +182,12 @@ public class Configuration implements CustomerData, Serializable {
     private String backgroundImageUrl;
     @Schema(description = "A size of the icons to use when running MDM application")
     private IconSize iconSize = SMALL;
+    @Schema(description = "A custom size of the icons in percent (if iconSize is CUSTOM)")
+    private Integer iconSizeCustom;
+    @Schema(description = "A size of the font to use when running MDM application")
+    private FontSize fontSize = FontSize.SMALL;
+    @Schema(description = "A custom size of the font in percent (if fontSize is CUSTOM)")
+    private Integer fontSizeCustom;
     @Schema(description = "A type of desktop header to use when running MDM application")
     private DesktopHeader desktopHeader = NO_HEADER;
     @Schema(description = "Desktop header template")
@@ -301,6 +307,30 @@ public class Configuration implements CustomerData, Serializable {
 
     public void setIconSize(IconSize iconSize) {
         this.iconSize = iconSize;
+    }
+
+    public Integer getIconSizeCustom() {
+        return iconSizeCustom;
+    }
+
+    public void setIconSizeCustom(Integer iconSizeCustom) {
+        this.iconSizeCustom = iconSizeCustom;
+    }
+
+    public FontSize getFontSize() {
+        return fontSize;
+    }
+
+    public void setFontSize(FontSize fontSize) {
+        this.fontSize = fontSize;
+    }
+
+    public Integer getFontSizeCustom() {
+        return fontSizeCustom;
+    }
+
+    public void setFontSizeCustom(Integer fontSizeCustom) {
+        this.fontSizeCustom = fontSizeCustom;
     }
 
     public DesktopHeader getDesktopHeader() {
@@ -942,6 +972,9 @@ public class Configuration implements CustomerData, Serializable {
         copy.setTextColor(getTextColor());
         copy.setBackgroundImageUrl(getBackgroundImageUrl());
         copy.setIconSize(getIconSize());
+        copy.setIconSizeCustom(getIconSizeCustom());
+        copy.setFontSize(getFontSize());
+        copy.setFontSizeCustom(getFontSizeCustom());
         copy.setDesktopHeader(getDesktopHeader());
         copy.setDesktopHeaderTemplate(getDesktopHeaderTemplate());
         copy.setDisplayStatus(isDisplayStatus());

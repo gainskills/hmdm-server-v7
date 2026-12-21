@@ -75,6 +75,9 @@ public interface ConfigurationMapper {
             "textColor=#{textColor}, " +
             "backgroundImageUrl=#{backgroundImageUrl}, " +
             "iconSize=#{iconSize}, " +
+            "iconSizeCustom=#{iconSizeCustom}, " +
+            "fontSize=#{fontSize}, " +
+            "fontSizeCustom=#{fontSizeCustom}, " +
             "desktopHeader=#{desktopHeader}, " +
             "desktopHeaderTemplate=#{desktopHeaderTemplate}, " +
             "displayStatus=#{displayStatus}, " +

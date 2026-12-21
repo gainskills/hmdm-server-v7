@@ -46,12 +46,15 @@ export class ApplicationDialogService {
   openAddApplicationDialog(): void {
     const dialogRef = this.dialog.open(ApplicationDialog, { minWidth: '600px' });
     const instance = dialogRef.componentInstance;
+    // "Auto update" of the last save, used if the APK is saved as a new version
+    let autoUpdate = false;
 
     instance.saveTrigger$
       .pipe(
         takeUntil(dialogRef.beforeClosed()),
         switchMap((data) => {
           instance.isSaving.set(true);
+          autoUpdate = data.type === EApplicationType.APP && !!data.autoUpdate;
           return this.resolveAndSave(data, true).pipe(
             catchError(() => of<TSaveResult>({ outcome: 'cancelled' })),
             finalize(() => instance.isSaving.set(false)),
@@ -75,9 +78,16 @@ export class ApplicationDialogService {
           this.openSystemAppMessageDialog();
         }
 
-        const applicationId = 'applicationId' in res ? res.applicationId : res.id;
-        const versionId = 'applicationId' in res ? res.id : res.usedVersionId;
-        this.openSelectConfigurationDialog(applicationId, versionId);
+        if ('applicationId' in res) {
+          // A new version of an existing app: as in v5, choose configurations for this version
+          // (the application dialog would show and save the links of the previous version)
+          this.openSelectVersionConfigurationDialog(
+            res.id,
+            autoUpdate ? res.applicationId : undefined,
+          );
+        } else {
+          this.openSelectConfigurationDialog(res.id, res.usedVersionId);
+        }
       });
   }
 
@@ -136,8 +146,16 @@ export class ApplicationDialogService {
           return this.applicationService.createApplication(data).pipe(map(saved));
         }
 
-        // Single match and version is new → silently add a new version
-        if (duplicates.length === 1 && !appData.versionExists) {
+        // Single match, same name and a newer version → silently add a new version.
+        // Otherwise (existing or older version, renamed app) ask the user.
+        const existing = duplicates[0];
+        const versionCode = appData.versionCode ?? 0;
+        if (
+          duplicates.length === 1 &&
+          !appData.versionExists &&
+          existing.versionCode <= versionCode &&
+          existing.name === appData.name
+        ) {
           return this.applicationService
             .createApplicationVersion({
               applicationId: duplicates[0].id,
@@ -152,6 +170,7 @@ export class ApplicationDialogService {
               runAfterInstall: appData.runAfterInstall,
               showIcon: appData.showIcon,
               system: appData.system,
+              useKiosk: appData.useKiosk,
               autoUpdateDisplayed: true,
             })
             .pipe(map(saved));
@@ -191,6 +210,7 @@ export class ApplicationDialogService {
                     runAfterInstall: appData.runAfterInstall,
                     showIcon: appData.showIcon,
                     system: appData.system,
+                    useKiosk: appData.useKiosk,
                     autoUpdateDisplayed: true,
                   })
                   .pipe(map(saved));
@@ -207,6 +227,20 @@ export class ApplicationDialogService {
   openSelectConfigurationDialog(applicationId: number, versionId?: number): void {
     this.dialog
       .open(ApplicationConfigDialog, { data: { applicationId, versionId } })
+      .afterClosed()
+      .pipe(take(1), filter(Boolean))
+      .subscribe(() => {
+        this.applicationFacadeService.searchApplications();
+      });
+  }
+
+  // autoUpdateFromApplicationId: pre-select "Install" where the application is installed
+  private openSelectVersionConfigurationDialog(
+    versionId: number,
+    autoUpdateFromApplicationId?: number,
+  ): void {
+    this.dialog
+      .open(ApplicationConfigDialog, { data: { versionId, autoUpdateFromApplicationId } })
       .afterClosed()
       .pipe(take(1), filter(Boolean))
       .subscribe(() => {

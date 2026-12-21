@@ -1,4 +1,12 @@
-import { Component, inject, OnInit, signal, viewChild, WritableSignal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+  WritableSignal,
+} from '@angular/core';
 import {
   DialogBase,
   DialogCommonButtons,
@@ -37,6 +45,8 @@ export class ApplicationDialog extends DialogBase implements OnInit {
   isSaving: WritableSignal<boolean> = signal(false);
   nameError: WritableSignal<string | null> = signal(null);
   initialValue: TApplicationDTO | null = this.dialogData || null;
+  // Saving before the upload finishes would create the application without the file
+  uploadPending = computed(() => this.applicationForm()?.uploadPending() ?? false);
 
   ngOnInit(): void {
     this.settingsFacadeService.fetchStorageLimit().subscribe();

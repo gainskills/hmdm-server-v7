@@ -29,13 +29,17 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import jakarta.inject.Singleton;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.ws.rs.core.Context;
 import com.hmdm.notification.persistence.NotificationDAO;
 import com.hmdm.notification.persistence.domain.PushMessage;
 import com.hmdm.notification.rest.json.PlainPushMessage;
 import com.hmdm.persistence.UnsecureDAO;
 import com.hmdm.persistence.domain.Device;
 import com.hmdm.rest.json.Response;
+import com.hmdm.util.CryptoUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,6 +48,8 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -60,6 +66,10 @@ public class NotificationResource {
     private static final Logger log = LoggerFactory.getLogger(NotificationResource.class);
     private UnsecureDAO unsecureDAO;
     private NotificationDAO notificationDAO;
+    private boolean secureEnrollment;
+    private String hashSecret;
+
+    private static final String HEADER_SIGNATURE = "X-Request-Signature";
 
     /**
      * <p>A constructor required by Swagger.</p>
@@ -71,9 +81,13 @@ public class NotificationResource {
      * <p>Constructs new <code>NotificationResource</code> instance. This implementation does nothing.</p>
      */
     @Inject
-    public NotificationResource(UnsecureDAO unsecureDAO, NotificationDAO notificationDAO) {
+    public NotificationResource(UnsecureDAO unsecureDAO, NotificationDAO notificationDAO,
+                                @Named("secure.enrollment") boolean secureEnrollment,
+                                @Named("hash.secret") String hashSecret) {
         this.unsecureDAO = unsecureDAO;
         this.notificationDAO = notificationDAO;
+        this.secureEnrollment = secureEnrollment;
+        this.hashSecret = hashSecret;
     }
 
     // =================================================================================================================
@@ -95,8 +109,15 @@ public class NotificationResource {
     public Response getPushMessages(@PathParam("deviceNumber")
                                         @Parameter(description = "An identifier of device within MDM server",
                                                 required = true)
-                                                String deviceNumber) {
+                                                String deviceNumber,
+                                    @Context HttpServletRequest request) {
         log.debug("#getPushMessages: deviceNumber = {}", deviceNumber);
+        // Pending messages are marked delivered here, so only the device itself may fetch them
+        // (same signature as for long polling: SHA1 of the secret and the request path)
+        if (secureEnrollment && !isSignatureValid(request.getHeader(HEADER_SIGNATURE), request.getRequestURI(), hashSecret)) {
+            log.warn("Wrong or missing signature for push request from device {}", deviceNumber);
+            return Response.PERMISSION_DENIED();
+        }
         try {
             Device dbDevice = this.unsecureDAO.getDeviceByNumber(deviceNumber);
             if (dbDevice == null) {
@@ -118,4 +139,15 @@ public class NotificationResource {
         }
     }
 
+    /**
+     * <p>Checks the device signature: SHA1 of the secret and the decoded request path, as in
+     * <code>LongPollingServlet</code>.</p>
+     */
+    static boolean isSignatureValid(String signature, String requestUri, String hashSecret) {
+        if (signature == null || requestUri == null) {
+            return false;
+        }
+        String path = URLDecoder.decode(requestUri, StandardCharsets.UTF_8);
+        return CryptoUtil.checkRequestSignature(signature, hashSecret + path);
+    }
 }

@@ -70,6 +70,9 @@ public class SignupResource {
     private int customerSignupExpiryDays;
     private int customerSignupDeviceConfig;
 
+    // A signup link from the verification email is valid for 24 hours
+    private static final long SIGNUP_TOKEN_TTL_MS = 24 * 3600 * 1000L;
+
     /**
      * <p>A constructor required by Swagger.</p>
      */
@@ -148,6 +151,10 @@ public class SignupResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     public Response verifyEmail(PendingSignup signupData) {
+        // Signup must be enabled (it was checked by the deprecated canSignup only)
+        if (!isSignupEnabled()) {
+            return Response.PERMISSION_DENIED();
+        }
         signupData.setEmail(signupData.getEmail().toLowerCase());
         // Check email existence
         Customer dbCustomer = unsecureDAO.getCustomerByEmailUnsecure(signupData.getEmail());
@@ -189,8 +196,11 @@ public class SignupResource {
     @Path("/verifyToken/{token}")
     @Produces(MediaType.APPLICATION_JSON)
     public Response verifyToken(@PathParam("token") @Parameter(description = "Customer's token") String token) {
+        if (!isSignupEnabled()) {
+            return Response.PERMISSION_DENIED();
+        }
         PendingSignup signup = pendingSignupDAO.getByToken(token);
-        if (signup == null) {
+        if (signup == null || isExpired(signup)) {
             return Response.OBJECT_NOT_FOUND_ERROR();
         }
         return Response.OK(signup);
@@ -207,14 +217,21 @@ public class SignupResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     public Response complete(SignupCompleteRequest data) {
+        if (!isSignupEnabled()) {
+            return Response.PERMISSION_DENIED();
+        }
         try {
             Customer dbCustomer = unsecureDAO.getCustomerByNameUnsecure(data.getName());
             if (dbCustomer != null) {
                 return Response.DUPLICATE_ENTITY("error.duplicate.customer.name");
             }
+            // The customer name becomes the admin login: logins are case-insensitive (e.g. "Admin" vs "admin")
+            if (unsecureDAO.findByLogin(data.getName().trim()) != null) {
+                return Response.DUPLICATE_ENTITY("error.duplicate.customer.name");
+            }
 
             PendingSignup signup = pendingSignupDAO.getByToken(data.getToken());
-            if (signup == null) {
+            if (signup == null || isExpired(signup)) {
                 return Response.OBJECT_NOT_FOUND_ERROR();
             }
 
@@ -275,6 +292,15 @@ public class SignupResource {
             e.printStackTrace();
             return Response.INTERNAL_ERROR();
         }
+    }
+
+    private boolean isSignupEnabled() {
+        return emailService.isConfigured() && customerSignup;
+    }
+
+    private static boolean isExpired(PendingSignup signup) {
+        return signup.getSignupTime() == null ||
+                signup.getSignupTime() + SIGNUP_TOKEN_TTL_MS < System.currentTimeMillis();
     }
 
     private int parseInt(String parameter, int defaultValue) {

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A zip archive for Tomcat: the plugin WAR file and its context configuration -->
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 https://maven.apache.org/xsd/assembly-2.2.0.xsd">
+    <id>war-zip</id>
+    <formats>
+        <format>zip</format>
+    </formats>
+    <includeBaseDirectory>false</includeBaseDirectory>
+    <files>
+        <file>
+            <source>${project.build.directory}/${project.build.finalName}.war</source>
+            <outputDirectory>webapps</outputDirectory>
+            <destName>plugins#${project.artifactId}.war</destName>
+        </file>
+        <file>
+            <source>conf/context.xml</source>
+            <outputDirectory>conf/Catalina/localhost</outputDirectory>
+            <destName>plugins#${project.artifactId}.xml</destName>
+        </file>
+    </files>
+</assembly>

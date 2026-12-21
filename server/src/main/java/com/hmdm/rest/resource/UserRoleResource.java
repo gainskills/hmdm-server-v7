@@ -122,6 +122,12 @@ public class UserRoleResource {
                     SecurityContext.get().getCurrentUserName());
             return Response.PERMISSION_DENIED();
         }
+        // Protected roles and super-admin-only permissions
+        if (!userRoleDAO.isUpdateAllowed(userRole)) {
+            log.error("Unauthorized attempt to update user role {} by user {}", userRole.getId(),
+                    SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
 
         UserRole dbUserRole = this.userRoleDAO.findByName(userRole.getName());
         if (dbUserRole != null && !dbUserRole.getId().equals(userRole.getId())) {

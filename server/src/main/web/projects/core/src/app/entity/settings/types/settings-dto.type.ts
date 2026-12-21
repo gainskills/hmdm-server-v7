@@ -4,6 +4,9 @@ export type TSettingsDTO = {
   textColor: string;
   backgroundImageUrl: string | null;
   iconSize: string;
+  iconSizeCustom: number | null;
+  fontSize: string;
+  fontSizeCustom: number | null;
   desktopHeader: string;
   desktopHeaderTemplate: string;
   customerId: number;

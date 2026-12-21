@@ -19,6 +19,7 @@ export class ApkFormConfig {
       url: this.fb.control('', { validators: [patternMessageValidator(REGEX.apkUrl, 'apkUrl')] }),
       version: this.fb.control('', { validators: [Validators.required] }),
       file: this.fb.control<File | null>(null),
+      autoUpdate: this.fb.control(false),
     });
   }
 }

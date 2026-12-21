@@ -55,9 +55,9 @@ public abstract class AbstractPersistenceModule extends MyBatisModule {
      * <p>Initializes this module.</p>
      *
      * <ul>
-     *     <li>Binds the constants with names starting with "JDBC" to values set in context</li>
+     *     <li>Binds the constants with names starting with "JDBC" or "mybatis.pooled." to values set in context</li>
      *     <li>Configures the SQL session factory to use conection pool and JDBC transaction strategy</li>
-     *     <li>Sets database connection poll size to 30</li>
+     *     <li>Sets database connection poll size to 30 unless mybatis.pooled.maximumActiveConnections is set in context</li>
      *     <li>Register the mapper classes and aliases for domain objects</li>
      * </ul>
      *
@@ -72,12 +72,17 @@ public abstract class AbstractPersistenceModule extends MyBatisModule {
 
         while(params.hasMoreElements()) {
             String paramName = params.nextElement().toString();
-            if (paramName.startsWith("JDBC") && this.context.getInitParameter(paramName) != null) {
+            // Pass JDBC settings and MyBatis pool settings (mybatis.pooled.*) from the context
+            if ((paramName.startsWith("JDBC") || paramName.startsWith("mybatis.pooled."))
+                    && this.context.getInitParameter(paramName) != null) {
                 this.bindConstant().annotatedWith(Names.named(paramName)).to(this.context.getInitParameter(paramName));
             }
         }
 
-        this.bindConstant().annotatedWith(Names.named("mybatis.pooled.maximumActiveConnections")).to(30);
+        // Default pool size, unless it is set in the context
+        if (this.context.getInitParameter("mybatis.pooled.maximumActiveConnections") == null) {
+            this.bindConstant().annotatedWith(Names.named("mybatis.pooled.maximumActiveConnections")).to(30);
+        }
         this.environmentId("production");
         this.bindDataSourceProviderType(PooledDataSourceProvider.class);
         this.bindTransactionFactoryType(JdbcTransactionFactory.class);

@@ -4,6 +4,7 @@ export type TAppSettingsDTO = {
   name: string;
   type?: string;
   value: string;
+  comment?: string;
   lastUpdate: number;
   readonly?: boolean;
   extRefId?: number;

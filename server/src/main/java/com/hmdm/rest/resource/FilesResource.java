@@ -58,6 +58,7 @@ import java.util.Date;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -243,8 +244,9 @@ public class FilesResource {
             uploadedFile.setFilePath("");
         }
         String tmpdir = System.getProperty("java.io.tmpdir");
+        // Only an uploaded temp file may be moved: startsWith(tmpdir) could be bypassed with ".."
         if (!FileUtil.isSafePath(uploadedFile.getFilePath()) ||
-            !uploadedFile.getTmpPath().startsWith(tmpdir)) {
+            !FileUtil.isUploadedTmpFile(uploadedFile.getTmpPath(), tmpdir)) {
             logger.error("Attempt to create a file with unsafe path: " + uploadedFile.getFilePath() +
                     " tmp path: " + uploadedFile.getTmpPath());
             return Response.PERMISSION_DENIED();
@@ -312,9 +314,20 @@ public class FilesResource {
     private Response updateFileInternal(UploadedFile uploadedFile) {
         return SecurityContext.get().getCurrentUser().map(u -> {
             Customer customer = customerDAO.findById(u.getCustomerId());
+            // getById refuses another customer's file; the client doesn't send customerId,
+            // so the stored one is used for the ownership check in updateRecord
+            UploadedFile dbFile = uploadedFileDAO.getById(uploadedFile.getId());
+            if (dbFile == null) {
+                return Response.ERROR("error.file.save");
+            }
+            uploadedFile.setCustomerId(dbFile.getCustomerId());
             if (!uploadedFile.isExternal()) {
-                UploadedFile dbFile = uploadedFileDAO.getById(uploadedFile.getId());
                 if (!StringUtil.isEmpty(uploadedFile.getTmpPath())) {
+                    // Only an uploaded temp file may replace the content; checked before the old file is deleted
+                    if (!FileUtil.isUploadedTmpFile(uploadedFile.getTmpPath(), System.getProperty("java.io.tmpdir"))) {
+                        logger.error("Attempt to update a file with unsafe tmp path: " + uploadedFile.getTmpPath());
+                        return Response.PERMISSION_DENIED();
+                    }
                     // Renew the file content - remove the old file and overwrite with the new content
                     FileUtil.deleteFile(customer, filesDirectory, dbFile.getFilePath());
                     File movedFile = FileUtil.moveFile(customer, filesDirectory, dbFile.getSubdir(),
@@ -475,11 +488,11 @@ public class FilesResource {
         try {
             User user = SecurityContext.get().getCurrentUser().get();
             if (!user.isAllConfigAvailable()) {
-                // Remove all configurations unavailable to user
+                // Remove all configurations unavailable to user (noneMatch: findFirst() is never null, nothing was removed)
                 request.getConfigurations().removeIf(c ->
                         user.getConfigurations()
                                 .stream()
-                                .filter(uc -> uc.getId() == c.getConfigurationId()).findFirst() == null);
+                                .noneMatch(uc -> uc.getId() == c.getConfigurationId()));
             }
             // Avoid access to objects of another customer
             request.getConfigurations().removeIf(c -> {
@@ -621,6 +634,19 @@ public class FilesResource {
                     result.setExists(version != null && (!version.isSplit() || !StringUtil.isEmpty(version.getUrlArm64())));
                 }
 
+                // #29561: saving the version replaces a file with the same name, which breaks another version
+                // using it (e.g. a rollback). Replacing is allowed only for the file of the same package and version
+                // (re-upload of a broken file)
+                Customer customer = customerDAO.findById(SecurityContext.get().getCurrentCustomerId().get());
+                String customerDir = customer.getFilesDir() != null ? customer.getFilesDir() : "";
+                File existingFile = new File(new File(this.filesDirectory, customerDir), adjustedFileName);
+                if (existingFile.exists() && !isVersionFile(version, adjustedFileName)) {
+                    uploadFile.delete();
+                    logger.warn("APK file {} already exists and does not belong to {} version {}",
+                            adjustedFileName, apkFileDetails.getPkg(), apkFileDetails.getVersion());
+                    return Response.ERROR("error.file.name.used");
+                }
+
                 final List<Application> dbAppsByPkg = this.applicationDAO.findByPackageId(apkFileDetails.getPkg());
                 if (!dbAppsByPkg.isEmpty()) {
                     final Application dbApp = dbAppsByPkg.get(0);
@@ -644,6 +670,16 @@ public class FilesResource {
             logger.error("Unexpected error when handling file upload", e);
             return Response.ERROR();
         }
+    }
+
+    // Checks whether the file (by name) is referenced by any URL of the application version (#29561)
+    private static boolean isVersionFile(ApplicationVersion version, String fileName) {
+        if (version == null) {
+            return false;
+        }
+        String suffix = "/" + fileName;
+        return Stream.of(version.getUrl(), version.getUrlArmeabi(), version.getUrlArm64())
+                .anyMatch(url -> url != null && url.endsWith(suffix));
     }
 
     // =================================================================================================================
