@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -62,7 +62,7 @@ public class HMDMLogger implements Logger {
 
     /**
      * Return the name of this <code>Logger</code> instance.
-     * @return name of this logger instance 
+     * @return name of this logger instance
      */
     @Override
     public String getName() {
@@ -328,7 +328,7 @@ public class HMDMLogger implements Logger {
      *
      * @param marker The marker data to take into consideration
      * @return True if this Logger is enabled for the DEBUG level,
-     *         false otherwise. 
+     *         false otherwise.
      */
     @Override
     public boolean isDebugEnabled(Marker marker) {
@@ -480,7 +480,7 @@ public class HMDMLogger implements Logger {
      * data is also taken into consideration.
      *
      * @param marker The marker data to take into consideration
-     * @return true if this logger is warn enabled, false otherwise 
+     * @return true if this logger is warn enabled, false otherwise
      */
     @Override
     public boolean isInfoEnabled(Marker marker) {

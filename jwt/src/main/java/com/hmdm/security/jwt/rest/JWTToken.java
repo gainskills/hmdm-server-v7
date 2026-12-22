@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,7 +30,7 @@ import java.io.Serializable;
 public class JWTToken implements Serializable {
 
     private static final long serialVersionUID = -2577292299714311437L;
-    
+
     @Schema(description = "A token value", name = "id_token")
     private String idToken;
 

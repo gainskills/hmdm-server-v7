@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -229,7 +229,7 @@ public class DeviceInfoExportService {
         valueExtractors.put("gpsAlt", doubleValueExtractorFactory.apply(DeviceDynamicInfoRecord::getGpsAlt));
         valueExtractors.put("gpsSpeed", doubleValueExtractorFactory.apply(DeviceDynamicInfoRecord::getGpsSpeed));
         valueExtractors.put("gpsCourse", doubleValueExtractorFactory.apply(DeviceDynamicInfoRecord::getGpsCourse));
-        
+
         valueExtractors.put("mobile1Rssi", integerValueExtractorFactory.apply(DeviceDynamicInfoRecord::getMobile1Rssi));
         valueExtractors.put("mobile1Carrier", stringValueExtractorFactory.apply(DeviceDynamicInfoRecord::getMobile1Carrier));
         valueExtractors.put("mobile1DataEnabled", booleanValueExtractorFactory.apply(DeviceDynamicInfoRecord::getMobile1DataEnabled));

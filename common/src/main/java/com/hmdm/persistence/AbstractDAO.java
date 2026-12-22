@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -168,7 +168,7 @@ public abstract class AbstractDAO<T extends CustomerData> {
      * <p>The specified record usually comes from the client, so its customer ID can't be trusted. The record stored
      * in the database is looked up by ID, and both the stored and the specified record must belong to the customer
      * of the current user (unless the current user is a super-admin).</p>
-     * 
+     *
      * @param record a record to be updated.
      * @param findByIdLogic a logic to be used for finding the stored record by ID.
      * @param recordUpdateLogic a logic to be used for updating the record.
@@ -211,7 +211,7 @@ public abstract class AbstractDAO<T extends CustomerData> {
                            Function<Integer, T> findByIdLogic,
                            Consumer<T> recordUpdateLogic,
                            Function<T, SecurityException> exceptionProvider) {
-        
+
         Optional<T> byId = Optional.ofNullable(findByIdLogic.apply(id));
         byId.ifPresent(record -> {
             // The record is already loaded from the database

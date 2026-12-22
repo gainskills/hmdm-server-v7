@@ -5,7 +5,7 @@
   ~ Headwind MDM: Open Source Android MDM Software
   ~ https://h-mdm.com
   ~
-  ~ Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+  ~ Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
   ~
   ~ Licensed under the Apache License, Version 2.0 (the "License");
   ~ you may not use this file except in compliance with the License.
@@ -340,7 +340,7 @@
               filesDir TEXT NOT NULL,
               master BOOLEAN NOT NULL DEFAULT false
             );
-            
+
             ALTER TABLE customers ADD CONSTRAINT customer_name_key UNIQUE (name);
             ALTER TABLE customers ADD CONSTRAINT customer_filesdir_key UNIQUE (filesDir);
         </sql>
@@ -505,7 +505,7 @@
             DROP TABLE permissions;
         </rollback>
     </changeSet>
-                                                                                            
+
     <changeSet id="01.02.19-14:25" author="isv" context="common">
         <comment>Initial set of roles and permissions</comment>
         <sql>
@@ -979,7 +979,7 @@
 
             -- 15. Set he name of the application based on the name of the most recent version
             UPDATE applications SET name = (SELECT name FROM applicationVersionsTemp WHERE applicationVersionsTemp.id = applications.latestVersion);
-            
+
         </sql>
         <rollback>
         </rollback>
