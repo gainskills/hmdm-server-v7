@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -74,6 +74,11 @@ public class IconResource {
     @Produces(MediaType.APPLICATION_JSON)
     @Consumes(MediaType.APPLICATION_JSON)
     public Response createIcon(Icon icon) {
+        if (!SecurityContext.get().hasPermission("settings")) {
+            logger.error("Unauthorized attempt to create or update icon by user " +
+                    SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
         try {
             final Icon newIcon = icon.getId() == null ?
                         iconDAO.insertIcon(icon) :

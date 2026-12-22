@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,6 +28,8 @@ import java.io.*;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 
 /**
  * <p>An utility class for managing the files on local file system.</p>
@@ -41,6 +43,20 @@ public final class FileUtil {
      * <p>Constructs new <code>FileUtil</code> instance. This implementation does nothing.</p>
      */
     private FileUtil() {
+    }
+
+    /** Returns an existing regular file within the storage root, resolving symlinks and relative segments. */
+    public static File resolveDownloadFile(String directory, String path) throws IOException {
+        if (directory == null || directory.isEmpty() || path == null || path.isEmpty()) return null;
+        try {
+            Path base = Path.of(directory).toFile().getCanonicalFile().toPath();
+            Path relative = Path.of(path);
+            if (relative.isAbsolute()) return null;
+            File file = base.resolve(relative).toFile().getCanonicalFile();
+            return file.toPath().startsWith(base) && file.isFile() ? file : null;
+        } catch (InvalidPathException invalid) {
+            return null;
+        }
     }
 
     public static String adjustFileName(String fileName) {
@@ -81,19 +97,10 @@ public final class FileUtil {
         }
     }
 
-    public static void writeToFile(InputStream uploadedInputStream, String uploadedFileLocation) {
+    /** Copies the upload, leaving ownership of the input stream with the caller. */
+    public static void writeToFile(InputStream uploadedInputStream, String uploadedFileLocation) throws IOException {
         try (FileOutputStream out = new FileOutputStream(new File(uploadedFileLocation))) {
-            byte[] bytes = new byte[1024];
-
-            int read;
-            while((read = uploadedInputStream.read(bytes)) != -1) {
-                out.write(bytes, 0, read);
-            }
-
-            out.flush();
-
-        } catch (IOException e) {
-            e.printStackTrace();
+            uploadedInputStream.transferTo(out);
         }
     }
 
@@ -157,10 +164,8 @@ public final class FileUtil {
         } else {
             // Try to copy and delete because rename can fail due to different file systems
             // For example, on Tomcat 9 renaming from /tmp to /var/lib/tomcat9/work will fail due to sandbox restrictions
-            try {
-                FileInputStream inputStream = new FileInputStream(localFile);
+            try (FileInputStream inputStream = new FileInputStream(localFile)) {
                 writeToFile(inputStream, file.getAbsolutePath());
-                inputStream.close();
                 localFile.delete();
                 return file;
             } catch (Exception e) {
@@ -209,31 +214,21 @@ public final class FileUtil {
     }
 
     public static String downloadTextFile(URL url) throws IOException {
-        BufferedInputStream bis = new BufferedInputStream(url.openStream());
-        StringBuffer stringBuffer = new StringBuffer();
-        byte[] buffer = new byte[1024];
-        int count=0;
-        while((count = bis.read(buffer,0,1024)) != -1) {
-            stringBuffer.append(new String(buffer, StandardCharsets.UTF_8));
+        try (InputStream input = url.openStream()) {
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
-        bis.close();
-        return stringBuffer.toString();
     }
 
     public static void downloadFile(URL url, String directory, String name) throws IOException {
-        BufferedInputStream bis = new BufferedInputStream(url.openStream());
-        File file = new File(directory, name);
-        if (file.exists()) {
-            file.delete();
+        try (InputStream input = url.openStream()) {
+            File file = new File(directory, name);
+            if (file.exists()) {
+                file.delete();
+            }
+            try (OutputStream output = new FileOutputStream(file)) {
+                input.transferTo(output);
+            }
         }
-        FileOutputStream fos = new FileOutputStream(file);
-        byte[] buffer = new byte[1024];
-        int count=0;
-        while((count = bis.read(buffer,0,1024)) != -1) {
-            fos.write(buffer, 0, count);
-        }
-        bis.close();
-        fos.close();
     }
 
     /**

@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -61,6 +61,7 @@ public class DeviceInfoRestModule extends AbstractPluginRestModule {
     protected List<String> getPublicResources() {
         return Arrays.asList(
                 "/rest/plugins/deviceinfo/deviceinfo/public/*", // For backward compatibility
+                "/rest/plugins/deviceinfo/deviceinfo-plugin-settings/*", // Legacy device settings route
                 "/rest/public/plugin-deviceinfo/*"
         );
     }

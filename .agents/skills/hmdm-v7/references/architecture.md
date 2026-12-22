@@ -1,0 +1,40 @@
+# Headwind MDM v7 architecture
+
+### Target OS & Runtime stack
+
+Ubuntu 24.04 LTS+ (Linux servers; macOS Bash 3.2+ for local dev), Java 21+ (`<release>21</release>`), Tomcat 10.1+ (Jakarta EE 10 / Servlet 6.0+), Guice 7+, Jersey 3+ (HK2 bridge aligned to Jersey's HK2 minor), MyBatis 3.5+, PostgreSQL + Liquibase 4.33+, JJWT 0.13+, SLF4J 2+ + Logback 1.5+ (`log4j-to-slf4j`, `jcl-over-slf4j`), ActiveMQ Artemis 2+ + HiveMQ MQTT Client 1.3+, Angular 20+ Native Federation (`@angular-architects/native-federation`).
+
+## Maven reactor modules (`pom.xml`)
+
+- `common/` — shared domain models, DAOs, MyBatis mappers, Guice modules, auth/session/security filters, utilities.
+- `jwt/` — JJWT `TokenProvider`, `JWTFilter`, `JWTAuthResource`.
+- `notification/` — `PushService`, MQTT (`PushSenderMqtt`, `MqttThrottledSender`, `NotificationMqttTaskModule`, `DeviceMqttUrl`), HTTP/long-polling (`PushSenderPolling`, `LongPollingServlet`, `NotificationResource`).
+- `ui-library/` — builds shared Angular `hmdm-ui-kit` library (`server/src/main/web/projects/hmdm-ui-kit`).
+- `plugins/{audit,deviceinfo,devicelog,messaging,push,xtra}/` — built-in plugins supporting both embedded JAR (in `server` WAR) and standalone WAR (`AbstractPluginInitializer`).
+- `server/` — main WAR (`server/target/launcher.war`) + Angular core app (`server/src/main/web/projects/core`).
+- `plugin-dev/` — plugin scaffolding templates and license keygen.
+
+### Packaging split
+
+Most runtime dependencies are `provided` and copied to `target/shared-libs/` (deployed into `$TOMCAT_HOME/lib/`). `server/target/launcher.war` stays thin and bundles internal modules, plugins, and `guice-servlet` (which **must remain per-WAR** so each WAR owns its own Guice filter pipeline).
+
+### External binary artifacts
+
+`com.hmdm.plugin:platform` (`0.1.0+`) and commercial plugins (e.g., `twofactor`, `photo`, `devicelocations`, `openvpn`, `knox`, `urlfilter`, `apuppet`) live outside this repo and compile against `common/` and `notification/`. Never break their binary or behavioral contracts without verification.
+
+## Source layout
+
+In each Java module, start in `src/main/java`. Trace requests from `rest/*Resource.java` and `rest/json` through `persistence/*DAO.java` to the MyBatis mapper and its XML. Check bindings in `guice/module`, migrations in `src/main/resources/liquibase` and tests in `src/test/java`. Angular projects live under `src/main/web/projects`. Inspect generated artifacts for packaging checks. Edit the source that produces them.
+
+### Keep binary-compatibility shims
+
+Retain `@Deprecated LiquibaseJARResourceAccessor` (used by `platform`) and `@Deprecated default ApplicationMapper.isApplicationVersionUsedInConfigurations(Integer)` until external plugins drop them.
+
+The external `com.hmdm.plugin:platform:0.1.0` JAR is declared in `server/pom.xml`. Its compiled `PluginPlatformLiquibaseResourceAccessor.openStreams` instantiates `com.hmdm.guice.LiquibaseJARResourceAccessor`. Run `PluginIndexMigrationTest` when changing resource loading and verify the packaged dependency before retiring the shim.
+
+## Keep `target/shared-libs/` clean
+
+- Exclude `jakarta.servlet`, `jakarta.websocket` (provided by Tomcat), compile-only `org.projectlombok` and static-analysis annotation JARs, and `commons-logging` (replaced by `jcl-over-slf4j`).
+- Use Jakarta EE 10 `jakarta.mail:jakarta.mail-api` (`2.1+`) + `org.eclipse.angus:angus-mail` (`2.0+`) (never mix Jakarta EE 9 `com.sun.mail:jakarta.mail` with `jakarta.activation-api:2.1+`).
+- Keep `guice-bridge` aligned to Jersey's HK2 minor version and keep `opencsv` `provided` in `plugins/deviceinfo/pom.xml` aligned with Liquibase's version.
+- Keep standalone plugin Liquibase changelogs self-contained per plugin JAR (do not depend on shared SQL files outside the plugin JAR).

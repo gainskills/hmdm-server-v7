@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,95 +21,42 @@
 
 package com.hmdm.plugins.__PLUGIN_ID__.guice;
 
-import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Module;
-import com.google.inject.Stage;
-import com.google.inject.servlet.GuiceServletContextListener;
-
-import java.io.PrintWriter;
-import java.io.StringWriter;
-import java.util.LinkedList;
+import com.hmdm.guice.AbstractPluginInitializer;
+import com.hmdm.guice.module.ConfigureModule;
+import com.hmdm.guice.module.PersistenceModule;
+import com.hmdm.plugin.guice.module.PluginPlatformPersistenceModule;
+import com.hmdm.plugins.__PLUGIN_ID__.guice.module.__PLUGIN_CLASS__LiquibaseModule;
+import com.hmdm.plugins.__PLUGIN_ID__.guice.module.__PLUGIN_CLASS__PersistenceModule;
+import com.hmdm.plugins.__PLUGIN_ID__.guice.module.__PLUGIN_CLASS__RestModule;
+import com.hmdm.plugins.__PLUGIN_ID__.guice.module.__PLUGIN_CLASS__TaskModule;
+import jakarta.servlet.ServletContext;
 import java.util.List;
 
-import com.hmdm.guice.module.PersistenceModule;
-import com.hmdm.guice.module.ConfigureModule;
-import com.hmdm.plugin.guice.module.PluginPlatformPersistenceModule;
-import com.hmdm.plugins.__PLUGIN_ID__.guice.module.*;
-import jakarta.servlet.ServletContext;
-import jakarta.servlet.ServletContextEvent;
+public final class Initializer extends AbstractPluginInitializer {
 
-public final class Initializer extends GuiceServletContextListener {
-    private ServletContext context;
-    private ServletContext coreContext;
-    private Injector injector;
-
-    public Initializer() {
+    @Override
+    protected String getPluginName() {
+        return "__PLUGIN_ID_UPPER__";
     }
 
-    protected Injector getInjector() {
-        boolean success = false;
-
-        final StringWriter errorOut = new StringWriter();
-        PrintWriter errorWriter = new PrintWriter(errorOut);
-        try {
-            this.injector = Guice.createInjector(Stage.PRODUCTION, this.getModules());
-            success = true;
-        } catch (Exception e){
-            System.err.println("[HMDM-__PLUGIN_ID_UPPER__-INITIALIZER]: Unexpected error during injector initialization: " + e);
-            e.printStackTrace();
-            e.printStackTrace(errorWriter);
-        }
-        if (success) {
-            System.out.println("[HMDM-__PLUGIN_ID_UPPER__-INITIALIZER]: Application initialization was successful");
-            onInitializationCompletion(null);
-        } else {
-            System.out.println("[HMDM-__PLUGIN_ID_UPPER__-INITIALIZER]: Application initialization has failed");
-            onInitializationCompletion(errorOut);
-        }
-        return injector;
+    @Override
+    protected List<Module> getModules(ServletContext context, ServletContext coreContext) {
+        return List.of(
+                // Core modules
+                new ConfigureModule(coreContext),
+                new PersistenceModule(coreContext),
+                new PluginPlatformPersistenceModule(coreContext),
+                // Own modules
+                new __PLUGIN_CLASS__PersistenceModule(coreContext),
+                new __PLUGIN_CLASS__LiquibaseModule(coreContext),
+                new __PLUGIN_CLASS__RestModule()
+        );
     }
 
-    /**
-     * <p>Signals on application initialization completion.</p>
-     */
-    private void onInitializationCompletion(StringWriter errorOut) {
-    }
-
-    public void contextInitialized(ServletContextEvent servletContextEvent) {
-        this.context = servletContextEvent.getServletContext();
-        this.coreContext = this.context.getContext("/");
-
-        String log4jConfig = coreContext.getInitParameter("log4j.config");
-        if (log4jConfig != null && !log4jConfig.isEmpty()) {
-            System.out.println("[HMDM-__PLUGIN_ID_UPPER__-LOGGING] : Using log4j configuration from: " + log4jConfig);
-            System.setProperty("log4j.configuration", log4jConfig);
-            System.setProperty("log4j.ignoreTCL", "true");
-        } else {
-            System.out.println("[HMDM-__PLUGIN_ID_UPPER__-LOGGING] Using log4j configuration from build");
-        }
-
-        super.contextInitialized(servletContextEvent);
-
-        initTasks();
-    }
-
-    private List<Module> getModules() {
-        List<Module> modules = new LinkedList<>();
-        // Core modules
-        modules.add(new ConfigureModule(this.coreContext));
-        modules.add(new PersistenceModule(this.coreContext));
-        modules.add(new PluginPlatformPersistenceModule(this.coreContext));
-
-        // Own modules
-        modules.add(new __PLUGIN_CLASS__PersistenceModule(this.coreContext));
-        modules.add(new __PLUGIN_CLASS__LiquibaseModule(this.coreContext));
-        modules.add(new __PLUGIN_CLASS__RestModule());
-        return modules;
-    }
-
-    private void initTasks() {
-        final __PLUGIN_CLASS__TaskModule __PLUGIN_ID__TaskModule = this.injector.getInstance(__PLUGIN_CLASS__TaskModule.class);
-        __PLUGIN_ID__TaskModule.init();
+    @Override
+    protected void initTasks(Injector injector) {
+        injector.getInstance(__PLUGIN_CLASS__TaskModule.class).init();
     }
 }

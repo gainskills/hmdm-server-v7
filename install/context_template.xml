@@ -59,24 +59,29 @@
 
     <Parameter name="initialization.completion.signal.file" value="_INSTALL_FLAG_"/>
 
-    <Parameter name="log4j.config" value="file://_BASE_DIRECTORY_/log4j-hmdm.xml"/>
+    <Parameter name="logback.config" value="file://_BASE_DIRECTORY_/logback-hmdm.xml"/>
 
     <Parameter name="aapt.command" value="aapt"/>
 
     <!-- MQTT notification service parameters -->
     
-    <!-- If Headwind MDM uses an embedded MQTT broker, this parameter is a
-    local address to which the server binds to listen on port 31000
-    (MQTT for Push notifications), for example, demo.h-mdm.com:31000
-    If an external MQTT server is used, this is the address of this MQTT server
-    -->
-    <Parameter name="mqtt.server.uri" value="_BASE_DOMAIN_:31000"/>
+    <!-- Legacy host:port stays server-only. A full tcp:// or ssl:// URI is
+         also sent to devices unless mqtt.device.uri overrides it. -->
+    <Parameter name="mqtt.server.uri" value="_MQTT_SERVER_URI_"/>
+    <Parameter name="mqtt.device.uri" value="_MQTT_DEVICE_URI_"/>
+    <Parameter name="mqtt.admin.password" value="_MQTT_ADMIN_PASSWORD_"/>
+    <Parameter name="mqtt.bind.host" value="_MQTT_BIND_HOST_"/>
+    <Parameter name="mqtt.ca.path" value="_MQTT_CA_PATH_"/>
+    <Parameter name="ssl.pem.key.path" value="_SSL_PEM_KEY_PATH_"/>
+    <Parameter name="ssl.pem.cert.path" value="_SSL_PEM_CERT_PATH_"/>
+    <Parameter name="ssl.pem.config.path" value="_SSL_PEM_CONFIG_PATH_"/>
+    <Parameter name="send.stats" value="true"/>
 
     <!-- Fast device search by last characters, here's the length -->
     <Parameter name="device.fast.search.chars" value="5"/>
 
-    <!-- Set to 1 if an external MQTT server must be used (ActiveMQ Classic is recommended) -->
-    <Parameter name="mqtt.external" value="0"/>
+    <!-- Set to 1 to use an external MQTT broker (e.g. Mosquitto with disk persistence; see install/mosquitto/) -->
+    <Parameter name="mqtt.external" value="_MQTT_EXTERNAL_"/>
 
     <!-- Optional tag for the MQTT client (required if multiple Tomcat nodes are running) -->
     <!-- <Parameter name="mqtt.client.tag" value="1"/> -->

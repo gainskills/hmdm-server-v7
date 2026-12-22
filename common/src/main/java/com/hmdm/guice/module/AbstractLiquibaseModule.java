@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -70,10 +70,13 @@ public abstract class AbstractLiquibaseModule extends AbstractModule {
     protected final void configure() {
         try (Connection connection = this.getConnection()) {
             Database database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(connection));
-            Liquibase liquibase = new Liquibase(getChangeLogResourcePath(), getResourceAccessor(), database);
-            String usageScenario = this.context.getInitParameter("usage.scenario");
-            String contexts = getContexts(usageScenario);
-            liquibase.update(contexts);
+            // Platform and plugin JARs still return classpath: paths. Liquibase 4.33 expects relative names.
+            String path = getChangeLogResourcePath().replaceFirst("^classpath:/*", "");
+            try (Liquibase liquibase = new Liquibase(path, getResourceAccessor(), database)) {
+                String usageScenario = this.context.getInitParameter("usage.scenario");
+                String contexts = getContexts(usageScenario);
+                liquibase.update(new liquibase.Contexts(contexts));
+            }
         } catch (LiquibaseException | SQLException e) {
             log.error(e.getMessage(), e);
             throw new RuntimeException(e);

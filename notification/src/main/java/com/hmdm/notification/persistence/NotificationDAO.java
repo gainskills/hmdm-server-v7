@@ -95,6 +95,19 @@ public class NotificationDAO {
         return message.getId();
     }
 
+    /** Restore claimed rows under their original status IDs. Only live commands lack a stored ID. */
+    @Transactional
+    public void requeue(List<PushMessage> messages) {
+        var persisted = messages.stream()
+                .filter(message -> message.getId() != null)
+                .collect(Collectors.groupingBy(PushMessage::getDeviceId,
+                        Collectors.mapping(PushMessage::getId, Collectors.toList())));
+        persisted.forEach((deviceId, ids) -> notificationMapper.restorePending(deviceId, ids.toArray(Integer[]::new)));
+        for (PushMessage message : messages) {
+            if (message.getId() == null) send(message);
+        }
+    }
+
     /**
      * <p>Gets the current status of delivery for the specified message.</p>
      *

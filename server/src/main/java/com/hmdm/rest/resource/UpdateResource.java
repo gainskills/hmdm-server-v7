@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -60,6 +60,7 @@ public class UpdateResource {
     private ApplicationDAO applicationDAO;
     private UnsecureDAO unsecureDAO;
     private StatsSender statsSender;
+    private boolean sendStatsEnabled = true;
     private APKFileAnalyzer apkFileAnalyzer;
 
     private static final Logger logger = LoggerFactory.getLogger(UpdateResource.class);
@@ -71,6 +72,7 @@ public class UpdateResource {
     @Inject
     public UpdateResource(@Named("files.directory") String filesDirectory,
                           @Named("base.url") String baseUrl,
+                          @Named("send.stats") boolean sendStatsEnabled,
                           ApplicationDAO applicationDAO,
                           UnsecureDAO unsecureDAO,
                           StatsSender statsSender,
@@ -80,6 +82,7 @@ public class UpdateResource {
         this.applicationDAO = applicationDAO;
         this.unsecureDAO = unsecureDAO;
         this.statsSender = statsSender;
+        this.sendStatsEnabled = sendStatsEnabled;
         this.apkFileAnalyzer = apkFileAnalyzer;
         try {
             URL url = new URL(baseUrl);
@@ -104,7 +107,7 @@ public class UpdateResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Path("/check")
-    public Response checkUpdates() {
+    public Response checkUpdates(@QueryParam("includeDefaults") boolean includeDefaults) {
 
         String manifestStr = null;
         try {
@@ -135,12 +138,60 @@ public class UpdateResource {
                 }
             }
 
+            if (includeDefaults) {
+                return Response.OK(Map.of("updates", allUpdates, "sendStatsEnabled", sendStatsEnabled));
+            }
             return Response.OK(allUpdates);
 
         } catch (Exception e) {
             e.printStackTrace();
             return Response.ERROR();
         }
+    }
+
+    private java.util.Map<String, String> loadAuthoritativeManifestUrls() throws IOException {
+        URL manifestUrl = new URL(UpdateSettings.MANIFEST_URL.replace("CUSTOMER_DOMAIN", customerDomain));
+        String manifestStr = FileUtil.downloadTextFile(manifestUrl);
+        JSONArray array = new JSONArray(manifestStr);
+        java.util.Map<String, String> allowed = new java.util.HashMap<>();
+        for (int i = 0; i < array.length(); i++) {
+            UpdateEntry entry = new UpdateEntry(array.getJSONObject(i));
+            if (entry.getPkg() == null || entry.getUrl() == null) {
+                continue;
+            }
+            if (UpdateEntry.WEB_PKG.equals(entry.getPkg())) {
+                processWebAppEntry(entry);
+            } else if (UpdateEntry.LAUNCHER_PKG.equals(entry.getPkg())) {
+                processLauncherAppEntry(entry);
+            }
+            if (!entry.isUpdateDisabled() && entry.getUrl() != null) {
+                allowed.put(entry.getPkg() + "\0" + (entry.getVersion() != null ? entry.getVersion() : ""), entry.getUrl());
+                allowed.putIfAbsent(entry.getPkg(), entry.getUrl());
+            }
+        }
+        return allowed;
+    }
+
+    private static int effectivePort(URL url) {
+        return url.getPort() != -1 ? url.getPort() : url.getDefaultPort();
+    }
+
+    private static boolean sameOrigin(URL a, URL b) {
+        return a.getProtocol().equalsIgnoreCase(b.getProtocol())
+                && a.getHost().equalsIgnoreCase(b.getHost())
+                && effectivePort(a) == effectivePort(b);
+    }
+
+    private File resolveTargetInFilesDir(String rawName) throws IOException {
+        if (rawName == null || rawName.isBlank() || rawName.contains("/") || rawName.contains("\\") || rawName.contains("..")) {
+            throw new IOException("Unsafe update file name: " + rawName);
+        }
+        java.nio.file.Path root = java.nio.file.Path.of(filesDirectory).toRealPath();
+        java.nio.file.Path target = root.resolve(rawName).normalize();
+        if (!target.startsWith(root) || target.equals(root)) {
+            throw new IOException("Update target escapes files directory: " + rawName);
+        }
+        return target.toFile();
     }
 
     @POST
@@ -153,6 +204,18 @@ public class UpdateResource {
             return Response.PERMISSION_DENIED();
         }
 
+        boolean needsDownload = request.getUpdates() != null && request.getUpdates().stream()
+                .anyMatch(app -> app.isOutdated() && !app.isUpdateDisabled() && !app.isDownloaded());
+        java.util.Map<String, String> manifestUrls = java.util.Collections.emptyMap();
+        if (needsDownload) {
+            try {
+                manifestUrls = loadAuthoritativeManifestUrls();
+            } catch (Exception e) {
+                logger.error("Failed to fetch authoritative update manifest before downloading updates", e);
+                return Response.ERROR();
+            }
+        }
+
         String webVersion = "";
 
         for (UpdateEntry app : request.getUpdates()) {
@@ -163,6 +226,16 @@ public class UpdateResource {
                 continue;
             }
             if (!app.isDownloaded()) {
+                String authoritativeUrl = manifestUrls.get(app.getPkg() + "\0" + (app.getVersion() != null ? app.getVersion() : ""));
+                if (authoritativeUrl == null) {
+                    authoritativeUrl = manifestUrls.get(app.getPkg());
+                }
+                if (authoritativeUrl == null || !authoritativeUrl.equals(app.getUrl())) {
+                    logger.warn("Rejecting untrusted update URL {} for package {}", app.getUrl(), app.getPkg());
+                    app.setUpdateDisabled(true);
+                    app.setUpdateDisableReason(UpdateEntry.DISABLED_DOWNLOAD);
+                    continue;
+                }
                 if (app.getPkg().equals(UpdateEntry.WEB_PKG)) {
                     if (!downloadWebApp(app)) {
                         app.setUpdateDisabled(true);
@@ -184,7 +257,7 @@ public class UpdateResource {
             }
         }
 
-        if (request.isSendStats()) {
+        if (sendStatsEnabled && request.isSendStats()) {
             statsSender.sendStats(UpdateSettings.STAT_URL, protocol, customerDomain, webVersion);
         }
 
@@ -196,28 +269,63 @@ public class UpdateResource {
         InputStream inputStream = null;
         HttpURLConnection conn = null;
         try {
-            URL url = new URL(app.getUrl());
-            conn = (HttpURLConnection) url.openConnection();
-            conn.setReadTimeout(30000);
-            conn.setConnectTimeout(30000);
-            conn.setUseCaches(false);
-            conn.setAllowUserInteraction(false);
-            conn.setRequestMethod("GET");
+            URL initialUrl = new URL(app.getUrl());
+            URL currentUrl = initialUrl;
+            String fileName = getFileNameFromUrl(app.getUrl());
+            if (!fileName.endsWith(".war")) {
+                logger.warn("Refusing non-WAR web update filename: {}", fileName);
+                return false;
+            }
+            File file = resolveTargetInFilesDir(fileName);
 
-            if (UpdateSettings.WEB_UPDATE_USERNAME != null && UpdateSettings.WEB_UPDATE_PASSWORD != null) {
-                String userCredentials = UpdateSettings.WEB_UPDATE_USERNAME + ":" + UpdateSettings.WEB_UPDATE_PASSWORD;
-                String basicAuth = "Basic " + new String(Base64.getEncoder().encodeToString(userCredentials.getBytes()));
-                conn.setRequestProperty("Authorization", basicAuth);
+            final int maxRedirects = 5;
+            for (int redirects = 0; redirects <= maxRedirects; redirects++) {
+                if (!"http".equalsIgnoreCase(currentUrl.getProtocol()) && !"https".equalsIgnoreCase(currentUrl.getProtocol())) {
+                    logger.warn("Unsupported update URL protocol: {}", currentUrl.getProtocol());
+                    return false;
+                }
+                conn = (HttpURLConnection) currentUrl.openConnection();
+                conn.setInstanceFollowRedirects(false);
+                conn.setReadTimeout(30000);
+                conn.setConnectTimeout(30000);
+                conn.setUseCaches(false);
+                conn.setAllowUserInteraction(false);
+                conn.setRequestMethod("GET");
+
+                if (sameOrigin(initialUrl, currentUrl)
+                        && UpdateSettings.WEB_UPDATE_USERNAME != null && UpdateSettings.WEB_UPDATE_PASSWORD != null) {
+                    String userCredentials = UpdateSettings.WEB_UPDATE_USERNAME + ":" + UpdateSettings.WEB_UPDATE_PASSWORD;
+                    String basicAuth = "Basic " + Base64.getEncoder().encodeToString(userCredentials.getBytes(StandardCharsets.UTF_8));
+                    conn.setRequestProperty("Authorization", basicAuth);
+                }
+
+                int status = conn.getResponseCode();
+                if (status == HttpURLConnection.HTTP_MOVED_PERM || status == HttpURLConnection.HTTP_MOVED_TEMP
+                        || status == HttpURLConnection.HTTP_SEE_OTHER || status == 307 || status == 308) {
+                    String location = conn.getHeaderField("Location");
+                    conn.disconnect();
+                    conn = null;
+                    if (location == null || location.isBlank() || redirects == maxRedirects) {
+                        logger.warn("Web update download redirect failed (status={}, location={})", status, location);
+                        return false;
+                    }
+                    currentUrl = new URL(currentUrl, location);
+                    continue;
+                }
+                if (status != HttpURLConnection.HTTP_OK) {
+                    logger.warn("Web update download returned HTTP {} for {}", status, currentUrl);
+                    return false;
+                }
+                break;
             }
 
-            File file = new File(filesDirectory, getFileNameFromUrl(app.getUrl()));
             inputStream = conn.getInputStream();
-            FileUtil.writeToFile(conn.getInputStream(), file.getAbsolutePath());
+            FileUtil.writeToFile(inputStream, file.getAbsolutePath());
 
-            createWebManifest(app);
+            createWebManifest(file);
 
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("Failed to download web app update from {}", app.getUrl(), e);
             return false;
         } finally {
             if (conn != null) {
@@ -257,7 +365,9 @@ public class UpdateResource {
 
             // We download to the temp file to reuse the existing Application management API
             File tempFile = FileUtil.createTempFile(FileUtil.adjustFileName(name));
-            FileUtil.writeToFile(new URL(app.getUrl()).openStream(), tempFile.getAbsolutePath());
+            try (InputStream apkStream = FileUtil.openHttpUrl(app.getUrl())) {
+                FileUtil.writeToFile(apkStream, tempFile.getAbsolutePath());
+            }
 
             APKFileDetails fileDetails = apkFileAnalyzer.analyzeFile(tempFile.getAbsolutePath());
 
@@ -269,15 +379,14 @@ public class UpdateResource {
             applicationDAO.insertApplicationVersion(version);
 
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("Failed to download APK update from {}", app.getUrl(), e);
             return false;
         }
 
         return true;
     }
 
-    private void createWebManifest(UpdateEntry app) throws IOException {
-        File appFile = new File(filesDirectory, getFileNameFromUrl(app.getUrl()));
+    private void createWebManifest(File appFile) throws IOException {
         File manifestFile = new File(filesDirectory, WEB_MANIFEST_FILE_NAME);
         if (manifestFile.exists()) {
             manifestFile.delete();

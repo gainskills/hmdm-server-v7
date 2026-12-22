@@ -69,8 +69,14 @@ export const SIDE_MENU_TREE: TSideMenuNode[] = [
         route: 'settings/general',
         icon: 'settings',
       },
-      ...(window as any)['__DYNPLUGINS__']
-        ?.filter((plugin: any) => plugin.hasSettingsPage)
+      {
+        name: 'tab.plugins',
+        route: 'settings/plugins',
+        icon: 'extension',
+        permission: 'plugins_customer_access_management',
+      },
+      ...((window as any).__DYNPLUGINS__ ?? [])
+        .filter((plugin: any) => plugin.hasSettingsPage)
         .map((plugin: any) => ({
           name: plugin.nameLocalizationKey,
           pluginName: plugin.identifier,
@@ -80,11 +86,11 @@ export const SIDE_MENU_TREE: TSideMenuNode[] = [
         })),
     ],
   },
-  (window as any)['__DYNPLUGINS__'] && {
+  {
     name: 'menu.functions',
     icon: 'functions',
     children: [
-      ...(window as any)['__DYNPLUGINS__']?.map((plugin: any) => ({
+      ...((window as any).__DYNPLUGINS__ ?? []).map((plugin: any) => ({
         name: plugin.nameLocalizationKey,
         pluginName: plugin.identifier,
         route: plugin.path,

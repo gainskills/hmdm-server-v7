@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,8 +34,9 @@ import java.util.List;
  */
 public interface ConfigurationFileMapper {
 
-    // Used only in the migration task from old to new method of storing configuration files
-    @Select("SELECT * FROM configurationFiles WHERE devicePath IS NOT NULL")
+    // Used only in the migration task from old to new method of storing configuration files.
+    // Modern rows with overrideDevicePath=true have fileId != NULL and filePath/externalUrl == NULL.
+    @Select("SELECT * FROM configurationFiles WHERE fileId IS NULL OR filePath IS NOT NULL OR externalUrl IS NOT NULL")
     @Deprecated
     List<ConfigurationFile> getOldStyleConfigurationFiles();
 

@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,6 +37,7 @@ import com.hmdm.rest.json.PaginatedData;
 import com.hmdm.rest.json.Response;
 import com.hmdm.security.SecurityContext;
 import com.hmdm.security.SecurityException;
+import com.hmdm.util.StringUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -138,6 +139,12 @@ public class MessagingResource {
     @Path("/search")
     @Produces(MediaType.APPLICATION_JSON)
     public Response getMessages(MessageFilter filter) {
+        if (!SecurityContext.get().hasPermission("plugin_messaging_send")
+                && !SecurityContext.get().hasPermission("plugin_messaging_delete")) {
+            logger.warn("Unauthorized attempt to search messages by user {}",
+                    SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
         try {
             List<Message> records = this.messagingDAO.findAll(filter);
             long count = this.messagingDAO.countAll(filter);
@@ -238,7 +245,8 @@ public class MessagingResource {
 
              PushMessage pushMessage = new PushMessage();
              pushMessage.setDeviceId(message.getDeviceId());
-             pushMessage.setPayload("{id:" + message.getId() + ",text:\"" + message.getMessage().trim().replace("\"", "\\\"") + "\"}");
+             pushMessage.setPayload("{\"id\":" + message.getId() + ",\"text\":\""
+                     + StringUtil.jsonEscape(message.getMessage().trim()) + "\"}");
              pushMessage.setMessageType("textMessage");
 
              this.pushService.send(pushMessage);

@@ -3,7 +3,9 @@ package com.hmdm.rest.resource;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.inject.Inject;
 import com.google.inject.Injector;
+import com.google.inject.Key;
 import com.google.inject.name.Named;
+import com.google.inject.name.Names;
 import com.hmdm.persistence.UnsecureDAO;
 import com.hmdm.persistence.domain.Alert;
 import com.hmdm.persistence.domain.User;
@@ -166,6 +168,7 @@ public class AlertWebsocketEndpoint {
     }
 
     public static void stop() {
+        AppInjectorProvider.setInjector(null);
         running = false;
 
         if (consumerThread != null) {
@@ -213,7 +216,7 @@ public class AlertWebsocketEndpoint {
 
     public static class AppInjectorProvider {
 
-        private static Injector injector;
+        private static volatile Injector injector;
 
         public static void setInjector(Injector injector) {
             AppInjectorProvider.injector = injector;
@@ -232,8 +235,54 @@ public class AlertWebsocketEndpoint {
                 throws InstantiationException {
 
             Injector injector = AppInjectorProvider.getInjector();
-
+            if (injector == null) {
+                throw new InstantiationException("Application is not initialized");
+            }
             return injector.getInstance(endpointClass);
+        }
+
+        @Override
+        public boolean checkOrigin(String originHeaderValue) {
+            if (originHeaderValue == null || originHeaderValue.isBlank()) {
+                return false;
+            }
+            Injector injector = AppInjectorProvider.getInjector();
+            if (injector == null) {
+                return false;
+            }
+            try {
+                String baseUrl = injector.getInstance(Key.get(String.class, Names.named("base.url")));
+                if (baseUrl == null || baseUrl.isBlank()) {
+                    return false;
+                }
+                java.net.URI base = java.net.URI.create(baseUrl.trim());
+                java.net.URI origin = java.net.URI.create(originHeaderValue.trim());
+                if (base.getScheme() == null || base.getHost() == null
+                        || origin.getScheme() == null || origin.getHost() == null) {
+                    return false;
+                }
+                int basePort = effectivePort(base);
+                int originPort = effectivePort(origin);
+                return base.getScheme().equalsIgnoreCase(origin.getScheme())
+                        && base.getHost().equalsIgnoreCase(origin.getHost())
+                        && basePort == originPort;
+            } catch (Exception e) {
+                logger.warn("Rejected WebSocket handshake from invalid origin: {}", originHeaderValue);
+                return false;
+            }
+        }
+
+        private static int effectivePort(java.net.URI uri) {
+            if (uri.getPort() != -1) {
+                return uri.getPort();
+            }
+            if ("https".equalsIgnoreCase(uri.getScheme())) {
+                return 443;
+            }
+            if ("http".equalsIgnoreCase(uri.getScheme())) {
+                return 80;
+            }
+            return -1;
         }
 
         @Override

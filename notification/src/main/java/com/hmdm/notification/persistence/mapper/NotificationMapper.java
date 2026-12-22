@@ -27,6 +27,7 @@ import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.SelectKey;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
@@ -43,7 +44,7 @@ public interface NotificationMapper {
             "INNER JOIN devices ON devices.id = pushMessages.deviceId " +
             "WHERE (devices.number = #{deviceNumber} OR devices.oldNumber = #{deviceNumber}) " +
             "AND pendingPushes.status = 0 " +
-            "ORDER BY pendingPushes.createTime ASC")
+            "ORDER BY pendingPushes.createTime ASC, pendingPushes.messageId FOR UPDATE OF pendingPushes")
     List<PushMessage> getPendingMessagesByNumber(@Param("deviceNumber") String deviceNumber);
 
     @Select("SELECT pushMessages.* " +
@@ -51,10 +52,18 @@ public interface NotificationMapper {
             "INNER JOIN pushMessages ON pushMessages.id = pendingPushes.messageId " +
             "WHERE pushMessages.deviceId = #{deviceId} " +
             "AND pendingPushes.status = 0 " +
-            "ORDER BY pendingPushes.createTime ASC")
+            "ORDER BY pendingPushes.createTime ASC, pendingPushes.messageId FOR UPDATE OF pendingPushes")
     List<PushMessage> getPendingMessagesById(@Param("deviceId") int deviceId);
 
     void markMessagesAsDelivered(@Param("messageIds") List<Integer> messageIds);
+
+    @Update("""
+            UPDATE pendingPushes p SET status = 0, sendTime = NULL
+            FROM pushMessages m
+            WHERE p.messageId = m.id AND m.deviceId = #{deviceId} AND p.status = 1
+              AND p.messageId = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
+            """)
+    void restorePending(@Param("deviceId") int deviceId, @Param("ids") Integer[] ids);
 
     @Insert("INSERT INTO pushMessages (messageType, deviceId, payload) " +
             "VALUES (#{messageType}, #{deviceId}, #{payload})")

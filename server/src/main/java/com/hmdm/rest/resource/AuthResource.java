@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -149,18 +149,11 @@ public class AuthResource {
                 this.customerDAO.recordLastLoginTime(user.getCustomerId(), System.currentTimeMillis());
             });
 
-            // Prevent session fixation: drop the session sent by the client and issue a new session ID
-            IHmdmSession oldSession = sessionProvider.getSession(req);
-            if (oldSession != null) {
-                oldSession.invalidate();
-            }
-            IHmdmSession userSession = sessionProvider.getOrCreateSession(req, resp, true);
-            userSession.setUser(user);
-
             Settings settings = settingsDAO.getSettings(user.getCustomerId());
+            boolean twoFactorNeeded = false;
             if (settings != null) {
                 if (settings.isTwoFactor()) {
-                    userSession.setTwoFactorNeeded(true);
+                    twoFactorNeeded = true;
                     user.setTwoFactor(true);
                 }
                 user.setIdleLogout(settings.getIdleLogout());
@@ -173,6 +166,19 @@ public class AuthResource {
             }
 
             user.setPassword(null);
+            user.setNewPassword(null);
+
+            // Prevent session fixation: drop the session sent by the client and issue a new session ID.
+            // Persist user only after authToken and twoFactor flags are finalized.
+            IHmdmSession oldSession = sessionProvider.getSession(req);
+            if (oldSession != null) {
+                oldSession.invalidate();
+            }
+            IHmdmSession userSession = sessionProvider.getOrCreateSession(req, resp, true);
+            if (twoFactorNeeded) {
+                userSession.setTwoFactorNeeded(true);
+            }
+            userSession.setUser(user);
 
             user.setSingleCustomer(userDAO.isSingleCustomer());
 

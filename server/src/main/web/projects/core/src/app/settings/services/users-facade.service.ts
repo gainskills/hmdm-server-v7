@@ -63,8 +63,8 @@ export class UsersFacadeService {
 
   createUser(value: TUserFormValue): Observable<TUserDTO> {
     return forkJoin({
-      newPassword: this.authService.preparePassword(value.newPassword),
-      confirmModal: this.authService.preparePassword(value.confirm),
+      newPassword: this.authService.hashPasswordMd5(value.newPassword),
+      confirmModal: this.authService.hashPasswordMd5(value.confirm),
     }).pipe(
       take(1),
       map(({ newPassword, confirmModal }) => {
@@ -126,8 +126,8 @@ export class UsersFacadeService {
 
   private updateUserWithPassword(user: TUserDTO, value: TUserFormValue): Observable<TUserDTO> {
     return forkJoin({
-      newPassword: this.authService.preparePassword(value.newPassword),
-      confirmModal: this.authService.preparePassword(value.confirm),
+      newPassword: this.authService.hashPasswordMd5(value.newPassword),
+      confirmModal: this.authService.hashPasswordMd5(value.confirm),
     }).pipe(
       take(1),
       map(({ newPassword, confirmModal }) => {

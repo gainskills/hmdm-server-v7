@@ -55,21 +55,26 @@
 
     <Parameter name="aapt.command" value="${aapt.command}"/>
 
-    <Parameter name="log4j.config" value="${log4j.config}"/>
+    <Parameter name="logback.config" value="${logback.config}"/>
 
     <Parameter name="plugin.photo.enable.places" value="${plugin.photo.enable.places}"/>
 
-    <!-- If Headwind MDM uses an embedded MQTT broker, this parameter is a
-    local address to which the server binds to listen on port 31000
-    (MQTT for Push notifications), for example, demo.h-mdm.com:31000
-    If an external MQTT server is used, this is the address of this MQTT server
-    -->
+    <!-- Legacy host:port stays server-only. A full tcp:// or ssl:// URI is
+         also sent to devices unless mqtt.device.uri overrides it. -->
     <Parameter name="mqtt.server.uri" value="${mqtt.server.uri}"/>
+    <Parameter name="mqtt.device.uri" value="${mqtt.device.uri}"/>
+    <Parameter name="mqtt.admin.password" value="${mqtt.admin.password}"/>
+    <Parameter name="mqtt.bind.host" value="${mqtt.bind.host}"/>
+    <Parameter name="mqtt.ca.path" value="${mqtt.ca.path}"/>
+    <Parameter name="ssl.pem.key.path" value="${ssl.pem.key.path}"/>
+    <Parameter name="ssl.pem.cert.path" value="${ssl.pem.cert.path}"/>
+    <Parameter name="ssl.pem.config.path" value="${ssl.pem.config.path}"/>
+    <Parameter name="send.stats" value="${send.stats}"/>
 
     <!-- Fast device search by last characters, here's the length -->
     <Parameter name="device.fast.search.chars" value="${device.fast.search.chars}"/>
 
-    <!-- Set to 1 if an external MQTT server must be used (ActiveMQ Classic is recommended) -->
+    <!-- Set to 1 to use an external MQTT broker (e.g. Mosquitto with disk persistence; see install/mosquitto/) -->
     <Parameter name="mqtt.external" value="${mqtt.external}"/>
 
     <!-- Optional tag for the MQTT client (required if multiple Tomcat nodes are running) -->

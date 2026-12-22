@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -141,17 +141,18 @@ public class CryptoUtil {
     }
 
     public static boolean checkRequestSignature(String signature, String value) {
-        if (signature == null) {
+        if (signature == null || value == null) {
             return false;
         }
         try {
             String goodSignature = CryptoUtil.getSHA1String(value);
-            if (!signature.equalsIgnoreCase(goodSignature)) {
-                return false;
-            }
+            return MessageDigest.isEqual(
+                    signature.toUpperCase(java.util.Locale.ROOT).getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    goodSignature.toUpperCase(java.util.Locale.ROOT).getBytes(java.nio.charset.StandardCharsets.UTF_8)
+            );
         } catch (Exception e) {
+            return false;
         }
-        return true;
     }
 
     public static String randomHexString(int length) {

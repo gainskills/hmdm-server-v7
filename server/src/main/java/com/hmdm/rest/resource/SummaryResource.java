@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,8 +24,10 @@ package com.hmdm.rest.resource;
 import com.hmdm.persistence.DeviceDAO;
 import com.hmdm.persistence.domain.DeviceSummaryRequest;
 import com.hmdm.persistence.domain.SummaryConfigItem;
+import com.hmdm.persistence.domain.User;
 import com.hmdm.rest.json.Response;
 import com.hmdm.rest.json.SummaryResponse;
+import com.hmdm.security.SecurityContext;
 import com.hmdm.service.DeviceApplicationsStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -92,7 +94,8 @@ public class SummaryResource {
             return Response.INTERNAL_ERROR();
         }
 
-        summaryResponse.setDevicesTotal(deviceDAO.getTotalDevicesCount());
+        User currentUser = SecurityContext.get().getCurrentUser().orElse(null);
+        summaryResponse.setDevicesTotal(deviceDAO.getTotalDevicesCount(currentUser, null, null, null, null, null, null));
         summaryResponse.setDevicesEnrolled(deviceDAO.countEnrolled(0l));
         summaryResponse.setDevicesEnrolledLastMonth(deviceDAO.countEnrolled(
                 System.currentTimeMillis() - 30 * 86400 * 1000l));
@@ -107,9 +110,9 @@ public class SummaryResource {
             summaryResponse.getTopConfigs().add(summaryConfigItem.getName());
         };
 
-        // Offline devices
+        // Offline devices (> 4 hours since last update; 1-4 hours are Idle)
         long now = System.currentTimeMillis();
-        condition.setMaxOnlineTime(now - 3600*1000l);
+        condition.setMaxOnlineTime(now - 3600*4000l);
         List<SummaryConfigItem> offline = deviceDAO.getSummaryByConfig(condition, topConfigs);
         summaryResponse.setStatusOfflineByConfig(new LinkedList<>());
         for (SummaryConfigItem item : offline) {

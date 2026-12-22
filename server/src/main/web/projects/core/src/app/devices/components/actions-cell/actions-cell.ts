@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -7,10 +7,11 @@ import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { BaseCellRenderer } from 'hmdm-ui-kit';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { AuthService } from '../../../shared/services/auth.service';
+import { PluginsStateService } from '../../../shared/services/plugins-state.service';
 import { QrFacadeService } from '../../../shared/services/qr-facade.service';
 import { DevicesTableService } from '../../services/devices-table.service';
 import { TDevice } from '../../types/device.type';
-import { TServerPlugin } from '../../../../main';
 
 @Component({
   selector: 'core-actions-cell',
@@ -29,10 +30,18 @@ export class ActionsCell extends BaseCellRenderer<TDevice, null> {
   private readonly deviceTableService = inject(DevicesTableService);
   private readonly qrFacadeService = inject(QrFacadeService);
   private readonly router = inject(Router);
+  private readonly authService = inject(AuthService);
+  private readonly pluginsState = inject(PluginsStateService);
 
-  plugins =
-    (window as any)['__DYNPLUGINS__'].filter((plugin: TServerPlugin) => plugin.enabledForDevice) ||
-    [];
+  readonly plugins = computed(() =>
+    this.pluginsState.availableDevicePlugins().filter(
+      (plugin) =>
+        (!plugin.functionsPermission ||
+          this.authService.hasPermission(plugin.functionsPermission)) &&
+        (!plugin.deviceFunctionsPermission ||
+          this.authService.hasPermission(plugin.deviceFunctionsPermission)),
+    ),
+  );
 
   onDeleteClick(): void {
     this.deviceTableService.openDeleteConfirmDialog(this.params().data);

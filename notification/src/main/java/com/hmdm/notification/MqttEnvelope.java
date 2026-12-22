@@ -1,31 +1,27 @@
 package com.hmdm.notification;
 
-import org.eclipse.paho.client.mqttv3.MqttMessage;
+import com.hivemq.client.mqtt.datatypes.MqttQos;
 
 public class MqttEnvelope {
-    private String address;
-    private MqttMessage message;
+    private final String address;
+    private final byte[] payload;
+    private final MqttQos qos;
 
-    public MqttEnvelope() {}
-
-    public MqttEnvelope(String address, MqttMessage message) {
+    public MqttEnvelope(String address, byte[] payload, MqttQos qos) {
         this.address = address;
-        this.message = message;
+        this.payload = payload;
+        this.qos = qos;
     }
 
-    public MqttMessage getMessage() {
-        return message;
+    public byte[] getPayload() {
+        return payload;
     }
 
-    public void setMessage(MqttMessage message) {
-        this.message = message;
+    public MqttQos getQos() {
+        return qos;
     }
 
     public String getAddress() {
         return address;
-    }
-
-    public void setAddress(String address) {
-        this.address = address;
     }
 }

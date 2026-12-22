@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -125,6 +125,9 @@ public class PasswordResetResource {
     @Produces(MediaType.APPLICATION_JSON)
     public Response updatePassword(User newData) {
         try {
+            if (newData == null || newData.getNewPassword() == null || newData.getNewPassword().trim().isEmpty()) {
+                return Response.ERROR("error.password.empty");
+            }
             User user = unsecureDAO.findByPasswordResetToken(newData.getPasswordResetToken());
             if (user == null || isRecoveryTokenExpired(user)) {
                 return Response.ERROR("error.user.not.found");
@@ -136,6 +139,8 @@ public class PasswordResetResource {
             user.setPasswordReset(false);
             user.setPasswordResetToken(null);
             unsecureDAO.setUserNewPasswordUnsecure(user);
+            user.setPassword(null);
+            user.setNewPassword(null);
             return Response.OK(user);
         } catch (Exception e) {
             logger.error("Unexpected error when resetting the user password", e);

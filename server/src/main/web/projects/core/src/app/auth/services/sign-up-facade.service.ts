@@ -39,7 +39,7 @@ export class SignUpFacadeService {
     description: string,
     password: string,
   ): Observable<void> {
-    return this.authService.preparePassword(password).pipe(
+    return this.authService.hashPasswordMd5(password).pipe(
       switchMap((hashedPassword) =>
         this.signupService.complete({
           token,

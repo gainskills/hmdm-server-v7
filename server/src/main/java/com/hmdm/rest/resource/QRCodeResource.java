@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -43,6 +43,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.hmdm.persistence.UnsecureDAO;
 import com.hmdm.util.CryptoUtil;
+import com.hmdm.util.FileUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.GET;
@@ -359,12 +360,15 @@ public class QRCodeResource {
 
         URL url = new URL(apkUrl);
         if (apkUrl.startsWith(baseUrlForQrCode + "/files/")) {
-            // Local URL, use the file system
+            // Local URL, use the file system with canonical containment
             String urlPath = url.getPath();
             int index = urlPath.indexOf("/files/", 0) + "/files/".length();
             String path = urlPath.substring(index);
-            File file = new File(String.format("%s/%s", this.filesDirectory, path));
-            if (file.exists()) {
+            if (path.startsWith("/")) {
+                path = path.substring(1);
+            }
+            File file = FileUtil.resolveDownloadFile(this.filesDirectory, path);
+            if (file != null) {
                 try (InputStream input = new FileInputStream(file)) {
                     while ((count = input.read(buffer)) > 0) {
                         digest.update(buffer, 0, count);
@@ -374,8 +378,8 @@ public class QRCodeResource {
                 throw new FileNotFoundException();
             }
         } else {
-            // Remote URL, use HTTP
-            try (BufferedInputStream bis = new BufferedInputStream(url.openStream())) {
+            // Remote URL, restrict to HTTP/HTTPS with timeouts
+            try (BufferedInputStream bis = new BufferedInputStream(FileUtil.openHttpUrl(apkUrl))) {
                 while ((count = bis.read(buffer)) > 0) {
                     digest.update(buffer, 0, count);
                 }

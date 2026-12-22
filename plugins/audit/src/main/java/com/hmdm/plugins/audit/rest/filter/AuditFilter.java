@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -68,6 +68,7 @@ public class AuditFilter implements Filter {
      * <p>A DAO to be used for inserting audit log records into database.</p>
      */
     private final AuditDAO auditDAO;
+    private final com.hmdm.persistence.UnsecureDAO unsecureDAO;
 
     /**
      * <p>Interface to instantiate the user storage session.</p>
@@ -100,10 +101,12 @@ public class AuditFilter implements Filter {
     @Inject
     public AuditFilter(AuditDAO auditDAO, BackgroundTaskRunnerService backgroundTaskRunnerService,
                        PluginStatusCache pluginStatusCache,
+                       com.hmdm.persistence.UnsecureDAO unsecureDAO,
                        @Named("session.class") IHmdmSessionProvider sessionProvider,
                        @Named("proxy.addresses") String proxyIps,
                        @Named("proxy.ip.header") String ipHeader) {
         this.auditDAO = auditDAO;
+        this.unsecureDAO = unsecureDAO;
         this.sessionProvider = sessionProvider;
         this.backgroundTaskRunnerService = backgroundTaskRunnerService;
         this.pluginStatusCache = pluginStatusCache;
@@ -155,17 +158,31 @@ public class AuditFilter implements Filter {
             } else {
                 chain.doFilter(request, response);
             }
-        } catch (Exception e) {
-            e.printStackTrace();
         } finally {
             if (needAudit && resourceAuditor != null) {
-                IHmdmSession session = sessionProvider.getSession((HttpServletRequest) request);
-                AuditLogRecord logRecord = resourceAuditor.getAuditLogRecord(session != null ? session.getUser() : null);
-                if (logRecord != null) {
-                    auditLogger.info(logRecord.toLogString());
-                    this.backgroundTaskRunnerService.submitTask(new Task(logRecord));
+                try {
+                    IHmdmSession session = sessionProvider.getSession((HttpServletRequest) request);
+                    com.hmdm.persistence.domain.User sessionUser = session != null ? session.getUser() : null;
+                    AuditLogRecord logRecord = resourceAuditor.getAuditLogRecord(sessionUser);
+                    if (logRecord != null) {
+                        if (logRecord.getCustomerId() == 0 && unsecureDAO != null) {
+                            com.hmdm.persistence.domain.User targetUser = logRecord.getLogin() != null
+                                    ? unsecureDAO.findByLoginOrEmail(logRecord.getLogin())
+                                    : null;
+                            if (targetUser != null) {
+                                logRecord.setCustomerId(targetUser.getCustomerId());
+                                logRecord.setUserId(targetUser.getId());
+                            } else if (unsecureDAO.isSingleCustomer()) {
+                                // Keep unknown-username login attempts visible in single-customer Audit UI without leaking across tenants.
+                                logRecord.setCustomerId(1);
+                            }
+                        }
+                        auditLogger.info(logRecord.toLogString());
+                        this.backgroundTaskRunnerService.submitTask(new Task(logRecord));
+                    }
+                } catch (Exception auditErr) {
+                    logger.error("Failed to record audit log entry for {}", requestURI, auditErr);
                 }
-
             }
         }
     }

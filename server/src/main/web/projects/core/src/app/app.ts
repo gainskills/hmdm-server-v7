@@ -5,6 +5,7 @@ import { RouterOutlet } from '@angular/router';
 import { provideNgxMask } from 'ngx-mask';
 import { catchError, finalize, of, switchMap, take } from 'rxjs';
 import { AuthService } from './shared/services/auth.service';
+import { AuthStateService } from './shared/services/auth-state.service';
 import { SettingsFacadeService } from './shared/services/settings-facade.service';
 import { VersionCheckerService } from './shared/services/version-checker.service';
 import { environment } from '../environments/environment';
@@ -18,6 +19,7 @@ import { environment } from '../environments/environment';
 })
 export class App implements OnInit {
   private authService: AuthService = inject(AuthService);
+  private readonly authStateService = inject(AuthStateService);
   private readonly settingsFacadeService = inject(SettingsFacadeService);
   private readonly versionCheckerService = inject(VersionCheckerService);
 
@@ -32,9 +34,16 @@ export class App implements OnInit {
       .getCurrentUser()
       .pipe(
         switchMap(() => this.authService.init()),
-        switchMap(() => this.settingsFacadeService.fetchSettings()),
-        switchMap(() => this.settingsFacadeService.fetchStorageLimit()),
-        catchError(() => of(void 0)),
+        switchMap(() => this.settingsFacadeService.fetchSettings().pipe(catchError(() => of(void 0)))),
+        switchMap(() =>
+          this.settingsFacadeService.fetchStorageLimit().pipe(catchError(() => of(void 0))),
+        ),
+        catchError(() => {
+          if (!this.authService.currentUser()) {
+            this.authStateService.isAuthenticated.next(false);
+          }
+          return of(void 0);
+        }),
         take(1),
         finalize(() => {
           this.isLoading.set(false);

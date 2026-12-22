@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,7 +46,6 @@ import org.glassfish.jersey.media.multipart.ContentDisposition;
 import org.glassfish.jersey.media.multipart.FormDataContentDisposition;
 import org.glassfish.jersey.media.multipart.FormDataParam;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLDecoder;
@@ -68,7 +67,6 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.StreamingOutput;
 
-import org.apache.poi.util.IOUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.hmdm.security.SecurityContext;
@@ -167,45 +165,49 @@ public class FilesResource {
                     SecurityContext.get().getCurrentUserName());
             return Response.PERMISSION_DENIED();
         }
-        if (!FileUtil.isSafePath(file.getFilePath())) {
-            logger.error("Attempt to remove a file with unsafe path! path: " + file.getFilePath());
-            return Response.PERMISSION_DENIED();
+        if (file == null || file.getId() == null) {
+            return Response.ERROR("error.file.deletion");
         }
 
         return SecurityContext.get().getCurrentUser().map(u -> {
             Customer customer = customerDAO.findById(u.getCustomerId());
+            UploadedFile dbFile = uploadedFileDAO.getById(file.getId());
+            if (dbFile == null) {
+                return Response.ERROR("error.file.deletion");
+            }
 
             // Check if file is not used
-            if (this.configurationFileDAO.isFileUsed(file.getId())) {
+            if (this.configurationFileDAO.isFileUsed(dbFile.getId())) {
                 return Response.FILE_USED();
-            } else if (this.iconDAO.isFileUsed(file.getId())) {
+            } else if (this.iconDAO.isFileUsed(dbFile.getId())) {
                 return Response.FILE_USED();
             }
 
-            if (!file.isExternal()) {
-                java.nio.file.Path filePath;
-                if (customer.getFilesDir() == null || customer.getFilesDir().isEmpty()) {
-                    filePath = Paths.get(this.filesDirectory, file.getFilePath());
-                } else {
-                    filePath = Paths.get(this.filesDirectory, customer.getFilesDir(), file.getFilePath());
-                }
+            if (!dbFile.isExternal()) {
+                String storedPath = dbFile.getFilePath();
+                String subdir = customer.getFilesDir();
+                File root = subdir == null || subdir.isEmpty() ? baseDirectory : new File(baseDirectory, subdir);
 
                 try {
-                    logger.info("File {} is removed by user {}", file.getFilePath(), SecurityContext.get().getCurrentUserName());
-                    uploadedFileDAO.remove(file.getId());
-                    if (filePath.toFile().exists() &&
-                            uploadedFileDAO.getByPath(customer.getId(), file.getFilePath()) == null) {
-                        Files.delete(filePath);
+                    String relativeStoredPath = storedPath != null ? storedPath.replaceFirst("^/+", "") : null;
+                    File resolved = (relativeStoredPath != null && !relativeStoredPath.isEmpty())
+                            ? FileUtil.resolveDownloadFile(root.getPath(), relativeStoredPath)
+                            : null;
+                    logger.info("File {} is removed by user {}", storedPath, SecurityContext.get().getCurrentUserName());
+                    uploadedFileDAO.remove(dbFile.getId());
+                    if (resolved != null && resolved.exists() &&
+                            uploadedFileDAO.getByPath(customer.getId(), storedPath) == null) {
+                        Files.delete(resolved.toPath());
                     }
                     return Response.OK();
                 } catch (IOException e) {
-                    e.printStackTrace();
+                    logger.error("Failed to remove file {}", storedPath, e);
                     return Response.ERROR("error.file.deletion");
                 }
             } else {
                 logger.info("External file {} ({}) is removed by user {}",
-                        file.getDescription(), file.getUrl(), SecurityContext.get().getCurrentUserName());
-                uploadedFileDAO.remove(file.getId());
+                        dbFile.getDescription(), dbFile.getExternalUrl(), SecurityContext.get().getCurrentUserName());
+                uploadedFileDAO.remove(dbFile.getId());
                 return Response.OK();
             }
         }).orElse(Response.PERMISSION_DENIED());
@@ -694,24 +696,42 @@ public class FilesResource {
             }
     )
     @GET
-    @Path("/{filePath}")
+    @Path("/{filePath: .+}")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
     public jakarta.ws.rs.core.Response downloadFile(@PathParam("filePath")
                                                     @Parameter(description = "A path to a file")
                                                         String filePath) throws Exception {
-        File file = new File(filePath + "/" + URLDecoder.decode(filePath, "UTF8"));
-        if (!file.exists()) {
+        SecurityContext context = SecurityContext.get();
+        if (context == null || !context.hasPermission("files")) {
+            return jakarta.ws.rs.core.Response.status(403).build();
+        }
+        Integer customerId = context.getCurrentCustomerId().orElse(null);
+        if (customerId == null || filePath == null || filePath.isEmpty() || filePath.indexOf(0) >= 0) {
+            return jakarta.ws.rs.core.Response.status(404).build();
+        }
+        UploadedFile upload = uploadedFileDAO.getByPath(customerId, filePath);
+        if (upload == null || upload.isExternal()) {
+            return jakarta.ws.rs.core.Response.status(404).build();
+        }
+
+        Customer customer = customerDAO.findById(customerId);
+        if (customer == null) {
+            return jakarta.ws.rs.core.Response.status(404).build();
+        }
+        String subdir = customer.getFilesDir();
+        File root = subdir == null || subdir.isEmpty() ? baseDirectory : new File(baseDirectory, subdir);
+        String relativeFilePath = filePath.replaceFirst("^/+", "");
+        File file = relativeFilePath.isEmpty() ? null : FileUtil.resolveDownloadFile(root.getPath(), relativeFilePath);
+        if (file == null) {
             return jakarta.ws.rs.core.Response.status(404).build();
         } else {
-            ContentDisposition contentDisposition = ContentDisposition.type("attachment").fileName(file.getName()).creationDate(new Date()).build();
-            return jakarta.ws.rs.core.Response.ok( ( StreamingOutput ) output -> {
-                try {
-                    InputStream input = new FileInputStream( file );
-                    IOUtils.copy(input, output);
-                    output.flush();
-                } catch ( Exception e ) { e.printStackTrace(); }
-            } ).header( "Content-Disposition", contentDisposition ).build();
-
+            ContentDisposition contentDisposition = ContentDisposition.type("attachment")
+                    .fileName(file.getName())
+                    .creationDate(new Date())
+                    .build();
+            return jakarta.ws.rs.core.Response.ok((StreamingOutput) output -> {
+                Files.copy(file.toPath(), output);
+            }).header("Content-Disposition", contentDisposition).build();
         }
     }
 

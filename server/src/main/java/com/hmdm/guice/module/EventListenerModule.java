@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,7 @@ import com.hmdm.persistence.ConfigurationUpdatedEventListener;
 import com.hmdm.persistence.DeviceInfoUpdatedEventListener;
 import com.hmdm.persistence.mapper.DeviceMapper;
 import com.hmdm.service.DeviceStatusService;
+import com.hmdm.util.BackgroundTaskRunnerService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -64,16 +65,20 @@ public class EventListenerModule {
 
         executorService.submit(() -> {
             List<Integer> deviceIds = this.deviceMapper.getAllDeviceIds();
-            deviceIds.forEach(deviceId -> {
+            for (Integer deviceId : deviceIds) {
+                if (executorService.isShutdown() || Thread.currentThread().isInterrupted()) return;
                 try {
                     this.deviceStatusService.recalcDeviceStatuses(deviceId);
                 } catch (Exception e) {
                     logger.warn("Failed to recalculate statuses for device: {}", deviceId, e);
                 }
-            });
+            }
         });
+    }
 
-        Runtime.getRuntime().addShutdownHook(new Thread(executorService::shutdown));
+    public void shutdown() {
+        executorService.shutdownNow();
+        BackgroundTaskRunnerService.shutdownExecutor(executorService);
     }
 
 }

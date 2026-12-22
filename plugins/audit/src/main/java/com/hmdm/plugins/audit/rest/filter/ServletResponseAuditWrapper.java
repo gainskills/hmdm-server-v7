@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,9 +37,9 @@ import java.io.PrintWriter;
 public class ServletResponseAuditWrapper extends HttpServletResponseWrapper {
 
     /**
-     * <p>A status set for the response.</p>
+     * <p>A status set for the response (defaults to HTTP 200 OK per Servlet spec).</p>
      */
-    private int status;
+    private int status = HttpServletResponse.SC_OK;
 
     /**
      * <p>An original response output stream.</p>
@@ -82,13 +82,6 @@ public class ServletResponseAuditWrapper extends HttpServletResponseWrapper {
     public void setStatus(int sc) {
         this.status = sc;
         super.setStatus(sc);
-    }
-
-    // Intercepted method.
-    @Override
-    public void setStatus(int sc, String sm) {
-        this.status = sc;
-        super.setStatus(sc, sm);
     }
 
     // Intercepted method.

@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,103 +21,49 @@
 
 package com.hmdm.plugins.push.guice;
 
-import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Module;
-import com.google.inject.Stage;
-import com.google.inject.servlet.GuiceServletContextListener;
-
-import java.io.PrintWriter;
-import java.io.StringWriter;
-import java.util.LinkedList;
-import java.util.List;
-
-import com.hmdm.guice.module.PersistenceModule;
+import com.hmdm.guice.AbstractPluginInitializer;
 import com.hmdm.guice.module.ConfigureModule;
+import com.hmdm.guice.module.PersistenceModule;
 import com.hmdm.notification.guice.module.NotificationEngineSelectorModule;
 import com.hmdm.notification.guice.module.NotificationMqttConfigModule;
 import com.hmdm.notification.guice.module.NotificationPersistenceModule;
 import com.hmdm.plugin.guice.module.PluginPlatformPersistenceModule;
-import com.hmdm.plugins.push.guice.module.*;
+import com.hmdm.plugins.push.guice.module.PushLiquibaseModule;
+import com.hmdm.plugins.push.guice.module.PushPersistenceModule;
+import com.hmdm.plugins.push.guice.module.PushRestModule;
+import com.hmdm.plugins.push.guice.module.PushTaskModule;
 import jakarta.servlet.ServletContext;
-import jakarta.servlet.ServletContextEvent;
+import java.util.List;
 
-public final class Initializer extends GuiceServletContextListener {
-    private ServletContext context;
-    private ServletContext coreContext;
-    private Injector injector;
+public final class Initializer extends AbstractPluginInitializer {
 
-    public Initializer() {
+    @Override
+    protected String getPluginName() {
+        return "PUSH";
     }
 
-    protected Injector getInjector() {
-        boolean success = false;
-
-        final StringWriter errorOut = new StringWriter();
-        PrintWriter errorWriter = new PrintWriter(errorOut);
-        try {
-            this.injector = Guice.createInjector(Stage.PRODUCTION, this.getModules());
-            success = true;
-        } catch (Exception e){
-            System.err.println("[HMDM-PUSH-INITIALIZER]: Unexpected error during injector initialization: " + e);
-            e.printStackTrace();
-            e.printStackTrace(errorWriter);
-        }
-        if (success) {
-            System.out.println("[HMDM-PUSH-INITIALIZER]: Application initialization was successful");
-            onInitializationCompletion(null);
-        } else {
-            System.out.println("[HMDM-PUSH-INITIALIZER]: Application initialization has failed");
-            onInitializationCompletion(errorOut);
-        }
-        return injector;
+    @Override
+    protected List<Module> getModules(ServletContext context, ServletContext coreContext) {
+        return List.of(
+                // Core modules
+                new ConfigureModule(coreContext),
+                new PersistenceModule(coreContext),
+                new PluginPlatformPersistenceModule(coreContext),
+                // Notification modules
+                new NotificationPersistenceModule(coreContext),
+                new NotificationEngineSelectorModule(),
+                new NotificationMqttConfigModule(coreContext),
+                // Own modules
+                new PushPersistenceModule(coreContext),
+                new PushLiquibaseModule(coreContext),
+                new PushRestModule()
+        );
     }
 
-    /**
-     * <p>Signals on application initialization completion.</p>
-     */
-    private void onInitializationCompletion(StringWriter errorOut) {
-    }
-
-    public void contextInitialized(ServletContextEvent servletContextEvent) {
-        this.context = servletContextEvent.getServletContext();
-        this.coreContext = this.context.getContext("/");
-
-        String log4jConfig = coreContext.getInitParameter("log4j.config");
-        if (log4jConfig != null && !log4jConfig.isEmpty()) {
-            System.out.println("[HMDM-PUSH-LOGGING] : Using log4j configuration from: " + log4jConfig);
-            System.setProperty("log4j.configuration", log4jConfig);
-            System.setProperty("log4j.ignoreTCL", "true");
-        } else {
-            System.out.println("[HMDM-PUSH-LOGGING] Using log4j configuration from build");
-        }
-
-        super.contextInitialized(servletContextEvent);
-
-        initTasks();
-    }
-
-    private List<Module> getModules() {
-        List<Module> modules = new LinkedList<>();
-        // Core modules
-        modules.add(new ConfigureModule(this.coreContext));
-        modules.add(new PersistenceModule(this.coreContext));
-        modules.add(new PluginPlatformPersistenceModule(this.coreContext));
-
-        // Notification modules
-        modules.add(new NotificationPersistenceModule(this.coreContext));
-        modules.add(new NotificationEngineSelectorModule());
-        modules.add(new NotificationMqttConfigModule(this.coreContext));
-
-        // Own modules
-        modules.add(new PushPersistenceModule(this.coreContext));
-        modules.add(new PushLiquibaseModule(this.coreContext));
-        modules.add(new PushRestModule());
-        return modules;
-    }
-
-    private void initTasks() {
-        final PushTaskModule pushTaskModule = this.injector.getInstance(PushTaskModule.class);
-        pushTaskModule.init();
+    @Override
+    protected void initTasks(Injector injector) {
+        injector.getInstance(PushTaskModule.class).init();
     }
 }

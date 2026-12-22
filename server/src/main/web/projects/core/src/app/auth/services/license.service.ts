@@ -46,6 +46,14 @@ export class LicenseService {
 
   getValidPluginLicenses(): Observable<Record<string, boolean>> {
     if (!this.validPluginLicenses$) {
+      if (this.pluginNames.length === 0) {
+        this.validPluginLicenses$ = of({}).pipe(
+          tap(res => this.pluginLicenses.set(res)),
+          shareReplay(1)
+        );
+        return this.validPluginLicenses$;
+      }
+
       const requests$ = this.pluginNames.map(plugin =>
         this.http.get<THttpResponse<TPluginLicenseKey>>(this.getLicenseUrlByPlugin(plugin)).pipe(
           map(v => ({ plugin, valid: !!v?.data?.valid })),

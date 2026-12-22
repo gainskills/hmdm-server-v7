@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -220,7 +220,10 @@ public class ApplicationResource {
             return Response.PERMISSION_DENIED();
         }
         try {
-            return Response.OK(this.applicationDAO.findById(id));
+            return Response.OK(this.applicationDAO.getApplicationById(id));
+        } catch (SecurityException e) {
+            logger.warn("Unauthorized access to application #{} by user {}", id, SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
             logger.error("Failed to retrieve the details for application #{}", id, e);
             return Response.INTERNAL_ERROR();

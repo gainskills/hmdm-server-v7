@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { forkJoin, map, switchMap, take } from 'rxjs';
+import { filter, forkJoin, map, switchMap, take } from 'rxjs';
 import { UserService } from '../../entity/user/services/user.service';
 import { TUpdateUserRequest } from '../../entity/user/types/update-user.request.type';
 import { AuthService } from '../../shared/services/auth.service';
@@ -44,11 +44,9 @@ export class ProfileFacadeService {
       return;
     }
 
-    console.log('value', value);
-
     forkJoin({
-      newPassword: this.authService.preparePassword(value.newPassword),
-      oldPassword: this.authService.preparePassword(value.oldPassword),
+      newPassword: this.authService.hashPasswordMd5(value.newPassword),
+      oldPassword: this.authService.hashPasswordMd5(value.oldPassword),
     })
       .pipe(
         take(1),
@@ -62,6 +60,7 @@ export class ProfileFacadeService {
           return updateUserRequest;
         }),
         switchMap((updateUserRequest) => this.userService.updatePassword(updateUserRequest)),
+        filter((response) => response.status === 'OK'),
         switchMap(() => this.authService.logout()),
       )
       .subscribe();

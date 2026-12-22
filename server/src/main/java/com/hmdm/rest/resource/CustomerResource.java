@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -249,6 +249,10 @@ public class CustomerResource {
     @Path("/prefix/{prefix}/used")
     @Produces(MediaType.APPLICATION_JSON)
     public Response validatePrefix(@PathParam("prefix") String prefix) {
+        if (!SecurityContext.get().isSuperAdmin()) {
+            log.warn("Unauthorized attempt to check customer prefix by user {}", SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
         try {
             final boolean prefixUsed = this.customerDAO.isPrefixUsed(prefix);
             return Response.OK(prefixUsed);
@@ -270,7 +274,9 @@ public class CustomerResource {
                 User orgAdmin = this.userDAO.findOrgAdmin(customer.getId());
                 if (orgAdmin != null) {
                     IHmdmSession session = sessionProvider.getSession(req);
-                    session.invalidate();
+                    if (session != null) {
+                        session.invalidate();
+                    }
 
                     // If the org admin didn't log in, we need to generate a token for him
                     if (orgAdmin.getAuthToken() == null || orgAdmin.getAuthToken().length() == 0) {

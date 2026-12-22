@@ -161,7 +161,10 @@ public class PushScheduleDAO extends AbstractDAO<PluginPushSchedule> {
             if (filter.getMessageFilter().trim().isEmpty()) {
                 filter.setMessageFilter(null);
             } else {
-                filter.setMessageFilter('%' + filter.getMessageFilter().trim() + '%');
+                String term = filter.getMessageFilter().trim();
+                if (!term.startsWith("%")) term = "%" + term;
+                if (!term.endsWith("%")) term += "%";
+                filter.setMessageFilter(term);
             }
         }
     }

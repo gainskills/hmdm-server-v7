@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal} from '@angular/core';
+import { environment } from '../../../../environments/environment';
 import { CommonModule } from '@angular/common';
 import {ReactiveFormsModule, NonNullableFormBuilder} from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -35,8 +36,6 @@ export class Updates implements OnInit {
   private updatesService = inject(UpdatesService);
   private translate = inject(TranslateService);
 
-  readonly APP_VERSION = '5.39.3';
-
   errorMessage = signal<string>('');
   completeMessage = signal<string>('');
   isChecking = signal<boolean>(true);
@@ -62,7 +61,13 @@ export class Updates implements OnInit {
         this.completeMessage.set('');
 
         if (response.status === 'OK') {
-          this.updates.set(this.processAppsData(response.data));
+          const data = response.data;
+          if (data != null && !Array.isArray(data)) {
+            const allowed = data.sendStatsEnabled === true;
+            this.updateForm.controls.sendStats.reset({ value: allowed, disabled: !allowed });
+          }
+          const list = Array.isArray(data) ? data : (data?.updates ?? []);
+          this.updates.set(this.processAppsData(list));
         } else if (response.status === 'ERROR') {
           this.isError.set(true);
           this.errorMessage.set(this.translate.instant('errors.server_error'));
@@ -84,16 +89,17 @@ export class Updates implements OnInit {
 
     this.updatesService.getUpdates({
       update: this.updateForm.value.update!,
-      sendStats: this.updateForm.value.sendStats!,
+      sendStats: this.updateForm.value.sendStats ?? false,
       updates: this.updateForm.value.updates!
     }).subscribe({
       next: (response) => {
         this.isUpdating.set(false);
-        this.completeMessage.set(this.translate.instant('updates.success'));
 
         if (response.status === 'OK') {
-          this.updates.set(this.processAppsData(response.data));
+          this.completeMessage.set(this.translate.instant('updates.success'));
+          this.updates.set(this.processAppsData(response.data ?? []));
         } else if (response.status === 'ERROR') {
+          this.completeMessage.set('');
           this.errorMessage.set(this.translate.instant('errors.server_error'));
         }
       },
@@ -109,7 +115,7 @@ export class Updates implements OnInit {
       const copy = { ...app };
 
       if (copy.pkg === 'web') {
-        copy.currentVersion = this.APP_VERSION;
+        copy.currentVersion ||= environment.version;
       }
 
       const current = copy.currentVersion || '0.0.0';

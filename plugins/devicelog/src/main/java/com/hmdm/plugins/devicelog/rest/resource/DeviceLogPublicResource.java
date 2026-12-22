@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -77,9 +77,9 @@ public class DeviceLogPublicResource {
 
     // A logging service
     private static final Logger logger  = LoggerFactory.getLogger(DeviceLogPublicResource.class);
+    private static final int MAX_LOG_BATCH_SIZE = 5000;
 
-    // An executor for the log records upload tasks
-    private final ExecutorService executor = Executors.newFixedThreadPool(5);
+    private com.hmdm.util.BackgroundTaskRunnerService taskRunner;
 
     /**
      * <p>An interface to device log records persistence layer.</p>
@@ -106,10 +106,12 @@ public class DeviceLogPublicResource {
     @Inject
     public DeviceLogPublicResource(DeviceLogDAO deviceLogDAO,
                                    PluginStatusCache pluginStatusCache,
-                                   UnsecureDAO unsecureDAO) {
+                                   UnsecureDAO unsecureDAO,
+                                   com.hmdm.util.BackgroundTaskRunnerService taskRunner) {
         this.deviceLogDAO = deviceLogDAO;
         this.pluginStatusCache = pluginStatusCache;
         this.unsecureDAO = unsecureDAO;
+        this.taskRunner = taskRunner;
     }
 
     // Old URL for backward compatibility
@@ -164,7 +166,15 @@ public class DeviceLogPublicResource {
                     return Response.PLUGIN_DISABLED();
                 }
 
-                this.executor.submit(
+                if (logs == null || logs.isEmpty()) {
+                    return Response.OK();
+                }
+                if (logs.size() > MAX_LOG_BATCH_SIZE) {
+                    logger.warn("Rejecting oversized log batch ({} records) from device {}", logs.size(), deviceNumber);
+                    return Response.ERROR();
+                }
+
+                this.taskRunner.submitTask(
                         new InsertDeviceLogRecordsTask(deviceNumber, httpRequest.getRemoteAddr(), logs, this.deviceLogDAO)
                 );
                 return Response.OK();

@@ -49,45 +49,76 @@ public class DbSessionProvider implements IHmdmSessionProvider {
     public IHmdmSession getOrCreateSession(HttpServletRequest request,
                                            HttpServletResponse response,
                                            boolean forceNew) {
-        String sessionId = getSessionId(request);
+        String existingCookieId = getSessionId(request);
+        String sessionId = existingCookieId;
+        boolean issueCookie = false;
+
         if (sessionId == null || forceNew) {
             sessionId = CryptoUtil.randomString(ID_LENGTH);
+            issueCookie = true;
+        } else {
+            // Prevent session fixation: reuse client-supplied ID only if it already exists in cache or DB
+            DbSession cached = sessions.get(sessionId);
+            if (cached != null && cached.validate()) {
+                return cached;
+            }
+            Session existingDb = sessionDAO.query(sessionId);
+            if (existingDb != null) {
+                DbSession session = new DbSession(this, existingDb);
+                sessions.put(sessionId, session);
+                return session;
+            }
+            sessionId = CryptoUtil.randomString(ID_LENGTH);
+            issueCookie = true;
         }
-        if (getSessionId(request) == null || forceNew) {
+
+        if (issueCookie) {
             Cookie cookie = new Cookie(COOKIE_NAME, sessionId);
             cookie.setPath("/");
             // Not readable by scripts; sent over HTTPS only when the request came over HTTPS
             cookie.setHttpOnly(true);
-            cookie.setSecure(request.isSecure());
+            cookie.setSecure(isSecureRequest(request));
+            cookie.setAttribute("SameSite", "Lax");
             response.addCookie(cookie);
         }
         final String sessionIdFinal = sessionId;
-        return sessions.computeIfAbsent(sessionId, newSid -> {
-            DbSession session = null;
-            Session dbSession = sessionDAO.query(sessionIdFinal);
-            if (dbSession != null) {
-                return new DbSession(this, dbSession);
-            } else {
-                return new DbSession(this, newSid);
-            }
-        });
+        return sessions.computeIfAbsent(sessionId, newSid -> new DbSession(this, sessionIdFinal));
     }
 
     @Override
     public void invalidateSession(HttpServletRequest request, HttpServletResponse response) {
+        String sessionId = getSessionId(request);
+        if (sessionId != null) {
+            DbSession existing = sessions.remove(sessionId);
+            if (existing != null) {
+                existing.invalidate();
+            } else {
+                sessionDAO.delete(sessionId);
+            }
+        }
         Cookie cookie = new Cookie(COOKIE_NAME, "");
         cookie.setPath("/");
         cookie.setMaxAge(0);
         // Same flags as the session cookie, so the browser replaces it
         cookie.setHttpOnly(true);
-        cookie.setSecure(request.isSecure());
+        cookie.setSecure(isSecureRequest(request));
+        cookie.setAttribute("SameSite", "Lax");
         response.addCookie(cookie);
+    }
+
+    private static boolean isSecureRequest(HttpServletRequest request) {
+        if (request.isSecure()) {
+            return true;
+        }
+        String forwardedProto = request.getHeader("X-Forwarded-Proto");
+        return forwardedProto != null && "https".equalsIgnoreCase(forwardedProto.trim());
     }
 
     @Override
     public void collectGarbage() {
-        long now = System.currentTimeMillis();
-        sessionDAO.collectGarbage(now - DbSessionProvider.STALE_SESSION_AGE_MS);
+        long cutoff = System.currentTimeMillis() - DbSessionProvider.STALE_SESSION_AGE_MS;
+        sessionDAO.collectGarbage(cutoff);
+        sessions.entrySet().removeIf(entry -> entry.getValue().isExpired(cutoff));
     }
 
     public IHmdmSession getSession(String sessionId) {

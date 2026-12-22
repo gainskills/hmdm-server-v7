@@ -2,11 +2,12 @@ package com.hmdm.notification.guice.module;
 
 import com.google.inject.AbstractModule;
 import com.google.inject.name.Names;
-import org.apache.activemq.broker.BrokerService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.hmdm.notification.DeviceMqttUrl;
+import com.hmdm.util.StringUtil;
 
 import jakarta.servlet.ServletContext;
+import java.security.SecureRandom;
+import java.util.HexFormat;
 
 public class NotificationMqttConfigModule extends AbstractModule {
 
@@ -16,42 +17,52 @@ public class NotificationMqttConfigModule extends AbstractModule {
     private final ServletContext context;
 
     /**
-     * <p>Constructs new <code>PhotoConfigModule</code> instance. This implementation does nothing.</p>
+     * <p>Constructs new <code>NotificationMqttConfigModule</code> instance.</p>
      */
     public NotificationMqttConfigModule(ServletContext context) {
         this.context = context;
     }
 
-    /**
-     * <p>Configures the environment.</p>
-     */
+    private String setting(String name, String fallback) {
+        return StringUtil.resolveParameter(context.getInitParameter(name), fallback);
+    }
+
+    @Override
     protected void configure() {
-        String serverUri = context.getInitParameter("mqtt.server.uri");
-        if (serverUri == null) {
-            serverUri = "";
+        String configured = setting("mqtt.server.uri", "");
+        // Older deployments use internal host:port addresses that devices cannot resolve.
+        boolean shared = configured.contains("://");
+        String serverUri = configured.isEmpty() ? "" :
+                DeviceMqttUrl.normalize(shared ? configured : "tcp://" + configured);
+        String deviceUri = setting("mqtt.device.uri", shared ? serverUri : "");
+        bindConstant().annotatedWith(Names.named("mqtt.server.uri")).to(serverUri);
+        bindConstant().annotatedWith(Names.named("mqtt.device.uri"))
+                .to(deviceUri.isEmpty() ? "" : DeviceMqttUrl.normalize(deviceUri, "mqtt.device.uri"));
+        for (String key : new String[]{"mqtt.bind.host", "mqtt.ca.path", "ssl.pem.key.path", "ssl.pem.cert.path", "ssl.pem.config.path"}) {
+            bindConstant().annotatedWith(Names.named(key)).to(setting(key, ""));
         }
-        this.bindConstant().annotatedWith(Names.named("mqtt.server.uri")).to(serverUri);
-
-        String mqttExternal = context.getInitParameter("mqtt.external");
-        if (mqttExternal == null || "".equals(mqttExternal)) {
-            mqttExternal = "0";
+        String external = setting("mqtt.external", "0");
+        if (!"0".equals(external) && !"1".equals(external)
+                && !"true".equalsIgnoreCase(external) && !"false".equalsIgnoreCase(external)) {
+            addError("Invalid mqtt.external. Use 0, 1, true or false.");
         }
-        this.bindConstant().annotatedWith(Names.named("mqtt.external")).to(mqttExternal);
+        bindConstant().annotatedWith(Names.named("mqtt.external")).to(external);
+        bindConstant().annotatedWith(Names.named("mqtt.client.tag")).to(setting("mqtt.client.tag", ""));
 
-        String mqttClientTag = context.getInitParameter("mqtt.client.tag");
-        if (mqttClientTag == null) {
-            mqttClientTag = "";
-        }
-        this.bindConstant().annotatedWith(Names.named("mqtt.client.tag")).to(mqttClientTag);
-
-        String mqttAuthTag = this.context.getInitParameter("mqtt.auth");
-        this.bindConstant().annotatedWith(Names.named("mqtt.auth")).to(
-                mqttAuthTag != null && (mqttAuthTag.equals("1") || mqttAuthTag.equalsIgnoreCase("true"))
-        );
+        String mqttAuthTag = setting("mqtt.auth", "");
+        boolean authenticated = mqttAuthTag.equals("1") || mqttAuthTag.equalsIgnoreCase("true");
+        bindConstant().annotatedWith(Names.named("mqtt.auth")).to(authenticated);
 
         String mqttAdminPassword = context.getInitParameter("mqtt.admin.password");
-        if (mqttAdminPassword == null) {
-            mqttAdminPassword = "dd3V5YDkrX";
+        if (mqttAdminPassword == null || mqttAdminPassword.isBlank()
+                || "${mqtt.admin.password}".equals(mqttAdminPassword)) {
+            if (authenticated && !serverUri.isEmpty() && ("1".equals(external) || "true".equalsIgnoreCase(external))) {
+                addError("mqtt.admin.password is required for authenticated external MQTT");
+            }
+            // The embedded broker and publisher receive the same per-injector credential.
+            byte[] secret = new byte[24];
+            new SecureRandom().nextBytes(secret);
+            mqttAdminPassword = HexFormat.of().formatHex(secret);
         }
         this.bindConstant().annotatedWith(Names.named("mqtt.admin.password")).to(mqttAdminPassword);
 
@@ -59,7 +70,7 @@ public class NotificationMqttConfigModule extends AbstractModule {
         long mqttDelay = 0;
         try {
             if (mqttDelayTag != null) {
-                mqttDelay = Long.parseLong(mqttDelayTag);
+                mqttDelay = Math.max(0, Long.parseLong(mqttDelayTag));
             }
         } catch (NumberFormatException e) {
             e.printStackTrace();

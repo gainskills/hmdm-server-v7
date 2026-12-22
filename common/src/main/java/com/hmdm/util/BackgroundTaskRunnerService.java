@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@ import com.google.inject.Singleton;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -50,14 +51,43 @@ public class BackgroundTaskRunnerService {
      * <p>An executor for the repeatable tasks to be executed in background.</p>
      */
     private final ScheduledThreadPoolExecutor scheduledExecutor
-            = (ScheduledThreadPoolExecutor) Executors.newScheduledThreadPool(2);
+            = (ScheduledThreadPoolExecutor) Executors.newScheduledThreadPool(4);
 
     /**
      * <p>Constructs new <code>BackgroundTaskRunnerService</code> instance. This implementation does nothing.</p>
      */
     public BackgroundTaskRunnerService() {
-        Runtime.getRuntime().addShutdownHook(new Thread(executor::shutdown));
-        Runtime.getRuntime().addShutdownHook(new Thread(scheduledExecutor::shutdown));
+    }
+
+    public void shutdown() {
+        shutdownExecutor(scheduledExecutor);
+        shutdownExecutor(executor);
+    }
+
+    /** Stops application-owned workers on WAR destruction, without an unbounded wait. */
+    public static void shutdownExecutor(ExecutorService service) {
+        service.shutdown();
+        try {
+            if (!service.awaitTermination(5, TimeUnit.SECONDS)) {
+                service.shutdownNow();
+                if (!service.awaitTermination(5, TimeUnit.SECONDS)) {
+                    logger.warn("Background executor did not terminate after interruption");
+                }
+            }
+        } catch (InterruptedException e) {
+            service.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private Runnable wrapTask(Runnable task) {
+        return () -> {
+            try {
+                task.run();
+            } catch (Throwable t) {
+                logger.error("Uncaught exception in background task {}", task, t);
+            }
+        };
     }
 
     /**
@@ -69,7 +99,7 @@ public class BackgroundTaskRunnerService {
         logger.debug("Submitting task for execution: {}. The current state of executor: active tasks: {}, " +
                         "tasks count: {}, queue size: {}",
                 task, executor.getActiveCount(), executor.getTaskCount(), executor.getQueue().size());
-        this.executor.submit(task);
+        this.executor.submit(wrapTask(task));
     }
 
     /**
@@ -79,15 +109,18 @@ public class BackgroundTaskRunnerService {
      * @param initialDelay the time to delay first execution.
      * @param period the period between successive executions.
      * @param unit the time unit of the initialDelay and period parameters.
-     * @return a ScheduledFuture representing pending completion of the series of repeated tasks. The future's
-     *        {@link Future#get() get()} method will never return normally, and will throw an exception upon task
-     *        cancellation or abnormal termination of a task execution.
+     * @return a ScheduledFuture representing pending completion of the series of repeated tasks.
      */
     public Future<?> submitRepeatableTask(Runnable task, long initialDelay, long period, TimeUnit unit) {
-        logger.debug("Submitting task for repeatable execution: {}. The current state of executor: active tasks: {}, " +
+        logger.debug("Submitting task for repeatable execution: {}. The current state of scheduledExecutor: active tasks: {}, " +
                         "tasks count: {}, queue size: {}",
-                task, executor.getActiveCount(), executor.getTaskCount(), executor.getQueue().size());
-        return this.scheduledExecutor.scheduleAtFixedRate(task, initialDelay, period, unit);
+                task, scheduledExecutor.getActiveCount(), scheduledExecutor.getTaskCount(), scheduledExecutor.getQueue().size());
+        return this.scheduledExecutor.scheduleAtFixedRate(wrapTask(task), initialDelay, period, unit);
     }
 
+
+    /** Wait for the full delay after each execution, even when the task is slow. */
+    public Future<?> submitFixedDelayTask(Runnable task, long initialDelay, long delay, TimeUnit unit) {
+        return scheduledExecutor.scheduleWithFixedDelay(wrapTask(task), initialDelay, delay, unit);
+    }
 }

@@ -9,6 +9,7 @@ import { extractData } from '../utils/extract-data';
 import { AuthStateService } from './auth-state.service';
 import { Router } from '@angular/router';
 import { SnackBarService } from './snack-bar.service';
+import { PluginsStateService } from './plugins-state.service';
 import { UserStateService } from './user-state.service';
 import {TAuthFlow} from '../../auth/types/auth-flow.type';
 
@@ -20,6 +21,7 @@ export class AuthService {
   private readonly authStateService: AuthStateService = inject(AuthStateService);
   private readonly router: Router = inject(Router);
   private readonly snackbarService = inject(SnackBarService);
+  private readonly plugins = inject(PluginsStateService);
   private readonly userStateService = inject(UserStateService);
 
   private _authOptions: WritableSignal<TAuthConfig | null> = signal(null);
@@ -158,7 +160,7 @@ export class AuthService {
   }
 
   resetPassword(token: string, newPassword: string): Observable<void> {
-    return this.preparePassword(newPassword).pipe(
+    return this.hashPasswordMd5(newPassword).pipe(
       switchMap((hashedPassword) =>
         this.http.post<THttpResponse<TUserDTO>>('rest/public/passwordReset/reset', {
           passwordResetToken: token,
@@ -172,20 +174,21 @@ export class AuthService {
         }
       }),
       filter((response) => response.status === 'OK'),
-      tap((response) => {
-        this._currentUser.set(response.data);
-        this.authStateService.pendingPasswordReset.next(null);
-      }),
-      switchMap(() => this.init()),
-      switchMap(() => this.getCurrentUser()),
       tap(() => {
-        this.router.navigate(['/home']);
+        this.authStateService.pendingPasswordReset.next(null);
+        this.authStateService.isAuthenticated.next(false);
+        this._currentUser.set(null);
+        this.userStateService.setCurrentUser(null);
+        this.plugins.reset();
+        this.snackbarService.success('success.operation.completed');
+        this.router.navigate(['/auth/sign-in']);
       }),
       map(() => void 0),
     );
   }
 
   logout(): Observable<void> {
+    this.plugins.reset();
     return this.http.post<void>('rest/public/auth/logout', {}).pipe(
       take(1),
       tap(() => {
@@ -200,17 +203,22 @@ export class AuthService {
     );
   }
 
+  /** Uppercase MD5 digest expected by non-login password mutation endpoints (reset, profile, user management, signup). */
+  hashPasswordMd5(password: string): Observable<string> {
+    return from(import('md5')).pipe(
+      map((module) => module.default || module),
+      map((md5) => md5(password).toUpperCase()),
+    );
+  }
+
+  /** Login password encoding: RSA-encrypted when transmit.password=true, uppercase MD5 otherwise. */
   preparePassword(password: string): Observable<string> {
     const authConfig = this._authOptions();
 
     if (!authConfig?.publicKey) {
-      // Use MD5 hash when no public key is available
-      return from(import('md5')).pipe(
-        map((module) => module.default || module),
-        map((md5) => md5(password).toUpperCase()),
-      );
+      return this.hashPasswordMd5(password);
     } else {
-      // Encrypt with public key when available
+      // Encrypt with public key when available (consumed by POST /rest/public/auth/login)
       return from(import('jsencrypt')).pipe(
         map((module) => module.default),
         map((JSEncrypt) => {

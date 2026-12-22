@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -105,6 +105,7 @@ public class SyncResource {
     private Set<SyncResponseHook> syncResponseHooks;
 
     private String baseUrl;
+    private String mqttDeviceUrl;
 
     private BaseIPFilter remoteAddrResolver;
 
@@ -136,6 +137,7 @@ public class SyncResource {
                         CustomerDAO customerDAO,
                         DeviceDAO deviceDAO,
                         @Named("base.url") String baseUrl,
+                        @Named("mqtt.device.uri") String mqttDeviceUrl,
                         @Named("secure.enrollment") boolean secureEnrollment,
                         @Named("hash.secret") String hashSecret,
                         @Named("prevent.duplicate.enrollment") boolean preventDuplicateEnrollment,
@@ -148,6 +150,7 @@ public class SyncResource {
         this.customerDAO = customerDAO;
         this.deviceDAO = deviceDAO;
         this.baseUrl = baseUrl;
+        this.mqttDeviceUrl = mqttDeviceUrl;
         this.secureEnrollment = secureEnrollment;
         this.hashSecret = hashSecret;
         this.preventDuplicateEnrollment = preventDuplicateEnrollment;
@@ -359,6 +362,7 @@ public class SyncResource {
             data = new SyncResponse(configuration, applications, dbDevice);
         }
 
+        data.setMqttUrl(mqttDeviceUrl);
         data.setGps(configuration.getGps());
         data.setBluetooth(configuration.getBluetooth());
         data.setWifi(configuration.getWifi());
@@ -540,6 +544,16 @@ public class SyncResource {
                                      @Context HttpServletResponse response) {
         logger.debug("/public/sync/info --> {}", deviceInfo);
 
+        String signature = request.getHeader(HEADER_ENROLLMENT_SIGNATURE);
+        boolean validSignature = false;
+        if (secureEnrollment && signature != null) {
+            validSignature = CryptoUtil.checkRequestSignature(signature, hashSecret + deviceInfo.getDeviceId());
+            if (!validSignature) {
+                logger.warn("Rejecting /public/sync/info from device {}: signature mismatch", deviceInfo.getDeviceId());
+                return Response.PERMISSION_DENIED();
+            }
+        }
+
         try {
             Device dbDevice = this.unsecureDAO.getDeviceByNumber(deviceInfo.getDeviceId());
             boolean migration = false;
@@ -549,8 +563,13 @@ public class SyncResource {
                 migration = dbDevice != null;
             }
 
-            // Device creation on demand
+            // Device creation on demand (disallowed on /info without a valid signature when secureEnrollment is active)
             if (dbDevice == null) {
+                if (secureEnrollment && !validSignature) {
+                    logger.warn("Refusing on-demand device creation on /public/sync/info for {} with secureEnrollment enabled",
+                            deviceInfo.getDeviceId());
+                    return Response.PERMISSION_DENIED();
+                }
                 if (unsecureDAO.isSingleCustomer()) {
                     dbDevice = unsecureDAO.createNewDeviceOnDemand(deviceInfo.getDeviceId());
                 } else {

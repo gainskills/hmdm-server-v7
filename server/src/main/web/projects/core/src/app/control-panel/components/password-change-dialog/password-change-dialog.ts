@@ -86,7 +86,7 @@ export class PasswordChangeDialog extends DialogBase implements OnInit {
 
     this.isLoading.set(true);
     this.authService
-      .preparePassword(newPassword)
+      .hashPasswordMd5(newPassword)
       .pipe(
         switchMap((hashedPassword) =>
           this.userService.updatePasswordBySuperAdmin({ id: userId, newPassword: hashedPassword }),

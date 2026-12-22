@@ -54,10 +54,9 @@
                 <span>{{ 'updates.auto.update' | translate }}</span>
               </label>
 
-              <label class="checkbox-label">
-                <mat-checkbox formControlName="sendStats"/>
-                <span>{{ 'updates.enable.stats' | translate }}</span>
-              </label>
+              <mat-checkbox formControlName="sendStats">
+                {{ 'updates.enable.stats' | translate }}
+              </mat-checkbox>
             </div>
 
             <div class="hint-container">

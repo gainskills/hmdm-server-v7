@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,8 +46,8 @@ public interface MessageMapper {
     @Update("UPDATE plugin_messaging_messages SET status = #{status} WHERE id = #{id}")
     int updateMessageStatus(@Param("id") int id, @Param("status") int status);
 
-    @Delete("DELETE FROM plugin_messaging_messages WHERE id = #{id}")
-    void deleteMessage(@Param("id") int id);
+    @Delete("DELETE FROM plugin_messaging_messages WHERE id = #{id} AND customerId = #{customerId}")
+    void deleteMessage(@Param("id") int id, @Param("customerId") int customerId);
 
     void purgeOldMessages(@Param("ts") long ts, @Param("customerId") int customerId);
 

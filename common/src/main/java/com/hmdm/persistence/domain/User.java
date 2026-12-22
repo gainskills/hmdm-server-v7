@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -94,8 +94,10 @@ public class User implements CustomerData, Serializable {
 
     // Helper fields which are not mapped directly to DB and are not persisted with user object
     @Schema(description = "An old password for user to be used for verification when changing the password")
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String oldPassword;
     @Schema(description = "A new password to be set for user")
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String newPassword;
     @Schema(hidden = true)
     private boolean masterCustomer;

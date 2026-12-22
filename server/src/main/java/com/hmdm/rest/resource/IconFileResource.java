@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,6 +41,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
@@ -52,6 +54,7 @@ import jakarta.ws.rs.core.MediaType;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.InputStream;
+import java.util.Iterator;
 import java.util.UUID;
 
 /**
@@ -86,6 +89,8 @@ public class IconFileResource {
 
 
     // =================================================================================================================
+    private static final int MAX_ICON_DIMENSION = 4096;
+
     @Operation(
             summary = "Upload icon",
             description = "Uploads the icon to server. Returns a path to uploaded icon file"
@@ -101,10 +106,34 @@ public class IconFileResource {
                                    @Parameter(description = "An icon file to upload",
                                            schema = @Schema(type = "string", format = "binary"))
                                    @FormDataParam("file") FormDataContentDisposition fileDetail) throws Exception {
-        try {
-            BufferedImage img = ImageIO.read(uploadedInputStream);
-            if (img.getWidth() != img.getHeight()) {
-                logger.error("Rejecting the icon file {} upload due to unequal icon width and height", fileDetail.getFileName());
+        if (!SecurityContext.get().hasPermission("settings")) {
+            logger.error("Unauthorized attempt to upload icon by user {}", SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
+        try (ImageInputStream iis = ImageIO.createImageInputStream(uploadedInputStream)) {
+            if (iis == null) {
+                return Response.ERROR("error.icon.dimension.invalid");
+            }
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
+            if (!readers.hasNext()) {
+                return Response.ERROR("error.icon.dimension.invalid");
+            }
+            ImageReader reader = readers.next();
+            BufferedImage img;
+            try {
+                reader.setInput(iis, true, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (width <= 0 || height <= 0 || width != height || width > MAX_ICON_DIMENSION) {
+                    logger.error("Rejecting the icon file {} upload due to invalid dimensions {}x{}",
+                            fileDetail != null ? fileDetail.getFileName() : "", width, height);
+                    return Response.ERROR("error.icon.dimension.invalid");
+                }
+                img = reader.read(0);
+            } finally {
+                reader.dispose();
+            }
+            if (img == null) {
                 return Response.ERROR("error.icon.dimension.invalid");
             }
 

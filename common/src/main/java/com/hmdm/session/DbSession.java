@@ -30,17 +30,27 @@ public class DbSession implements IHmdmSession {
         dbSession.setAccessed(lastSync);
     }
 
-    boolean validate() {
+    synchronized boolean isExpired(long cutoffMs) {
+        return dbSession == null || lastSync < cutoffMs;
+    }
+
+    synchronized boolean validate() {
+        if (dbSession == null) {
+            return false;
+        }
         long now = System.currentTimeMillis();
         // Use cached data, query database only each 10 sec
         if (lastSync < now - DbSessionProvider.SYNC_INTERVAL_MS) {
             String sessionId = dbSession.getSessionId();
-            dbSession = sessionProvider.sessionDAO.query(sessionId);
-            if (dbSession == null) {
+            Session refreshed = sessionProvider.sessionDAO.query(sessionId);
+            if (refreshed == null) {
+                dbSession = null;
                 sessionProvider.removeSession(sessionId);
                 return false;
             }
+            dbSession = refreshed;
             lastSync = now;
+            dbSession.setAccessed(now);
             // Update the accessed time
             sessionProvider.sessionDAO.update(dbSession);
         }
@@ -48,16 +58,16 @@ public class DbSession implements IHmdmSession {
     }
 
     @Override
-    public User getUser() {
-        dbSession.setAccessed(System.currentTimeMillis());
+    public synchronized User getUser() {
         if (!validate()) {
             return null;
         }
+        dbSession.setAccessed(System.currentTimeMillis());
         return dbSession.getUser();
     }
 
     @Override
-    public void setUser(User user) {
+    public synchronized void setUser(User user) {
         if (dbSession == null) {
             // We should never be here - shouldn't manage an invalidated session
             return;
@@ -69,16 +79,16 @@ public class DbSession implements IHmdmSession {
     }
 
     @Override
-    public boolean isTwoFactorNeeded() {
-        dbSession.setAccessed(System.currentTimeMillis());
+    public synchronized boolean isTwoFactorNeeded() {
         if (!validate()) {
             return false;
         }
+        dbSession.setAccessed(System.currentTimeMillis());
         return dbSession.isTwoFactorNeeded();
     }
 
     @Override
-    public void setTwoFactorNeeded(boolean twoFactorNeeded) {
+    public synchronized void setTwoFactorNeeded(boolean twoFactorNeeded) {
         if (dbSession == null) {
             // We should never be here - shouldn't manage an invalidated session
             return;
@@ -90,12 +100,13 @@ public class DbSession implements IHmdmSession {
     }
 
     @Override
-    public void invalidate() {
+    public synchronized void invalidate() {
         if (dbSession == null) {
             // We should never be here - shouldn't invalidate an already invalidated session
             return;
         }
         String sessionId = dbSession.getSessionId();
+        dbSession = null;
         sessionProvider.sessionDAO.delete(sessionId);
         sessionProvider.removeSession(sessionId);
     }

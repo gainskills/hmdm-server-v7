@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -153,13 +153,18 @@ public class PushResource {
     @Path("/search")
     @Produces(MediaType.APPLICATION_JSON)
     public Response getMessages(PushMessageFilter filter) {
+        if (!SecurityContext.get().hasPermission("plugin_push_send")
+                && !SecurityContext.get().hasPermission("plugin_push_delete")) {
+            logger.warn("Unauthorized attempt to search push messages by user {}",
+                    SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
         try {
             List<PluginPushMessage> records = this.pushDAO.findAll(filter);
             long count = this.pushDAO.countAll(filter);
 
             return Response.OK(new PaginatedData<>(records, count));
         } catch (Exception e) {
-            e.printStackTrace();
             logger.error("Failed to search the push message records due to unexpected error. Filter: {}", filter, e);
             return Response.INTERNAL_ERROR();
         }
@@ -353,13 +358,18 @@ public class PushResource {
     @Path("/searchTasks")
     @Produces(MediaType.APPLICATION_JSON)
     public Response getTasks(PushScheduleFilter filter) {
+        if (!SecurityContext.get().hasPermission("plugin_push_send")
+                && !SecurityContext.get().hasPermission("plugin_push_delete")) {
+            logger.warn("Unauthorized attempt to search scheduled push tasks by user {}",
+                    SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
         try {
             List<PluginPushSchedule> records = this.pushScheduleDAO.findAll(filter);
             long count = this.pushScheduleDAO.countAll(filter);
 
             return Response.OK(new PaginatedData<>(records, count));
         } catch (Exception e) {
-            e.printStackTrace();
             logger.error("Failed to search the scheduled task records due to unexpected error. Filter: {}", filter, e);
             return Response.INTERNAL_ERROR();
         }
@@ -382,7 +392,8 @@ public class PushResource {
             return Response.PERMISSION_DENIED();
         }
         try {
-            if (task.getScope().equals("device")) {
+            String scope = task.getScope();
+            if ("device".equals(scope)) {
                 // Autocomplete returns device number
                 Device dbDevice = deviceDAO.getDeviceByNumber(task.getDeviceNumber());
                 if (dbDevice == null) {
@@ -390,11 +401,44 @@ public class PushResource {
                     return Response.INTERNAL_ERROR();
                 }
                 task.setDeviceId(dbDevice.getId());
-            } else if (!isScheduledScopeAllowed(task)) {
-                logger.error("Unauthorized attempt to schedule a Push message to {} {} by user {}", task.getScope(),
-                        task.getScope().equals("group") ? task.getGroupId() : task.getConfigurationId(),
-                        SecurityContext.get().getCurrentUserName());
-                return Response.PERMISSION_DENIED();
+                task.setGroupId(0);
+                task.setConfigurationId(0);
+            } else if ("group".equals(scope)) {
+                if (!isScheduledScopeAllowed(task)) {
+                    logger.error("Unauthorized attempt to schedule a Push message to group {} by user {}",
+                            task.getGroupId(), SecurityContext.get().getCurrentUserName());
+                    return Response.PERMISSION_DENIED();
+                }
+                task.setDeviceId(0);
+                task.setConfigurationId(0);
+            } else if ("configuration".equals(scope)) {
+                if (!isScheduledScopeAllowed(task)) {
+                    logger.error("Unauthorized attempt to schedule a Push message to configuration {} by user {}",
+                            task.getConfigurationId(), SecurityContext.get().getCurrentUserName());
+                    return Response.PERMISSION_DENIED();
+                }
+                Integer customerId = SecurityContext.get().getCurrentCustomerId().orElse(null);
+                com.hmdm.persistence.domain.Configuration cfg = task.getConfigurationId() > 0
+                        ? unsecureDAO.getConfigurationById(task.getConfigurationId())
+                        : null;
+                if (cfg == null || customerId == null || !customerId.equals(cfg.getCustomerId())) {
+                    logger.error("Unauthorized configuration {} in scheduled push task by user {}",
+                            task.getConfigurationId(), SecurityContext.get().getCurrentUserName());
+                    return Response.PERMISSION_DENIED();
+                }
+                task.setDeviceId(0);
+                task.setGroupId(0);
+            } else if ("all".equals(scope)) {
+                if (!isScheduledScopeAllowed(task)) {
+                    logger.error("Unauthorized attempt to schedule a Push message to all devices by user {}",
+                            SecurityContext.get().getCurrentUserName());
+                    return Response.PERMISSION_DENIED();
+                }
+                task.setDeviceId(0);
+                task.setGroupId(0);
+                task.setConfigurationId(0);
+            } else {
+                return Response.ERROR();
             }
             if (task.getId() == null || task.getId() == 0) {
                 pushScheduleDAO.insert(task);
@@ -404,8 +448,7 @@ public class PushResource {
 
             return Response.OK();
         } catch (Exception e) {
-            e.printStackTrace();
-            logger.error("Failed to create or update device log plugin settings rule", e);
+            logger.error("Failed to create or update scheduled push task", e);
             return Response.INTERNAL_ERROR();
         }
     }

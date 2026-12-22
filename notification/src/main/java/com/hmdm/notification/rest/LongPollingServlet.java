@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,8 +45,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URLDecoder;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * <p>A resource to be used for publishing/receiving the notification messages.</p>
@@ -67,8 +65,6 @@ public class LongPollingServlet extends HttpServlet {
     private long pollingTimeout;
     private static final String HEADER_SIGNATURE = "X-Request-Signature";
     public static final String BASE_PATH = "/rest/notification/polling/";
-
-    private final ExecutorService executorService = Executors.newFixedThreadPool(10);
 
     /**
      * <p>A constructor required by Swagger.</p>
@@ -99,9 +95,19 @@ public class LongPollingServlet extends HttpServlet {
 
     @Override
     protected void doGet(final HttpServletRequest req, final HttpServletResponse resp) throws ServletException, IOException {
-        String path = URLDecoder.decode(req.getRequestURI(), "UTF8");
-        int index = path.indexOf(BASE_PATH, 0) + BASE_PATH.length();
-        String deviceNumber = path.substring(index);
+        String path;
+        try {
+            path = URLDecoder.decode(req.getRequestURI().replace("+", "%2B"), "UTF8");
+        } catch (IllegalArgumentException e) {
+            resp.sendError(400);
+            return;
+        }
+        int baseIdx = path.indexOf(BASE_PATH, 0);
+        if (baseIdx < 0) {
+            resp.sendError(404);
+            return;
+        }
+        String deviceNumber = path.substring(baseIdx + BASE_PATH.length());
 
         if (!publicIPFilter.match(req)) {
             log.warn("Request blocked by IP: " + req.getRemoteAddr());
@@ -111,22 +117,21 @@ public class LongPollingServlet extends HttpServlet {
         if (secureEnrollment) {
             String signature = req.getHeader(HEADER_SIGNATURE);
             if (signature == null) {
-                log.warn("No signature for file request " + path);
+                log.warn("No signature for push request {}", path);
                 resp.sendError(403);
                 return;
             }
-            try {
-                String goodSignature = CryptoUtil.getSHA1String(hashSecret + path);
-                if (!signature.equalsIgnoreCase(goodSignature)) {
-                    log.warn("Wrong signature for push request from " + path + ": " + signature + " Should be: " + goodSignature);
-                    resp.sendError(403);
-                    return;
-                }
-            } catch (Exception e) {
+            if (!CryptoUtil.checkRequestSignature(signature, hashSecret + path)) {
+                log.warn("Wrong signature for push request from {}", path);
+                resp.sendError(403);
+                return;
             }
         }
 
         Device device = unsecureDAO.getDeviceByNumber(deviceNumber);
+        if (device == null) {
+            device = unsecureDAO.getDeviceByOldNumber(deviceNumber);
+        }
         if (device == null) {
             log.warn("No device with number: " + deviceNumber);
             resp.sendError(404);
@@ -147,9 +152,9 @@ public class LongPollingServlet extends HttpServlet {
             @Override
             public void onComplete(AsyncEvent event) throws IOException {
                 log.debug("onComplete");
-                List<PushMessage> messages = pushSenderPolling.getPendingMessages(event.getAsyncContext());
+                List<PushMessage> messages = pushSenderPolling.finish(event.getAsyncContext());
                 if (messages.size() > 0) {
-                    log.info("Delivering push-messages to device '{}': {}", deviceNumber, messages);
+                    log.info("Delivering {} push messages to device {}", messages.size(), deviceNumber);
                 }
                 StringBuilder sb = new StringBuilder();
                 sb.append("{\"status\":\"OK\",\"message\":null,\"data\":[");
@@ -172,12 +177,8 @@ public class LongPollingServlet extends HttpServlet {
                     log.debug("Succesfully delivered");
                 } catch (Exception e) {
                     log.warn("Failed to deliver push messages to device '{}': {}", deviceNumber, e.getMessage());
-                    // Put pending messages back to the database
-                    for (PushMessage m : messages) {
-                        notificationDAO.send(m);
-                    }
+                    if (!messages.isEmpty()) notificationDAO.requeue(messages);
                 }
-                pushSenderPolling.unregister(event.getAsyncContext());
             }
 
             @Override
@@ -185,13 +186,13 @@ public class LongPollingServlet extends HttpServlet {
                 log.debug("onTimeout");
                 // Complete the request explicitly: otherwise Tomcat responds with HTTP 500.
                 // onComplete then sends 200 with pending messages (usually an empty list).
-                event.getAsyncContext().complete();
+                pushSenderPolling.timeout(event.getAsyncContext());
             }
 
             @Override
             public void onError(AsyncEvent event) throws IOException {
                 log.debug("onError");
-                pushSenderPolling.unregister(event.getAsyncContext());
+                pushSenderPolling.requeueAndUnregister(event.getAsyncContext());
             }
 
             @Override

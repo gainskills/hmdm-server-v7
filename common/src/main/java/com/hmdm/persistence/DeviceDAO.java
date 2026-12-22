@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -200,14 +200,13 @@ public class DeviceDAO extends AbstractDAO<Device> {
     @Transactional
     public void insertDevice(Device device) {
         insertRecord(device, d -> {
-            // The configuration comes from the client and must belong to the current customer
+            // The configuration and groups come from the client and must belong to the current customer/user
             checkConfigurationOwner(d.getConfigurationId(), d.getCustomerId());
+            List<Integer> groupIds = validateAndFilterDeviceGroups(d.getGroups(), d.getCustomerId(), null);
             d.updateFastSearch(fastSearchChars);
             this.mapper.insertDevice(d);
-            if (d.getGroups() != null && !d.getGroups().isEmpty()) {
-                this.mapper.insertDeviceGroups(
-                        d.getId(), d.getGroups().stream().map(LookupItem::getId).collect(Collectors.toList())
-                );
+            if (!groupIds.isEmpty()) {
+                this.mapper.insertDeviceGroups(d.getId(), groupIds);
             }
             this.eventService.fireEvent(new DeviceInfoUpdatedEvent(d.getId()));
         });
@@ -224,21 +223,65 @@ public class DeviceDAO extends AbstractDAO<Device> {
     public void updateDevice(Device device) {
         updateById(device.getId(), this::getDeviceByIdWithGroupCheck, dbDevice -> {
             device.setCustomerId(dbDevice.getCustomerId());
-            // The configuration comes from the client and must belong to the device's customer;
-            // otherwise the device would sync the configuration of another customer
+            // The configuration and groups come from the client and must belong to the device's customer/user;
+            // otherwise the device would sync the configuration or attach to groups of another customer
             checkConfigurationOwner(device.getConfigurationId(), device.getCustomerId());
+            List<Integer> groupIdsToInsert = validateAndFilterDeviceGroups(
+                    device.getGroups(), device.getCustomerId(), dbDevice.getGroups());
             device.updateFastSearch(fastSearchChars);
 
             final Integer currentUserId = SecurityContext.get().getCurrentUser().get().getId();
             this.mapper.updateDevice(device);
             this.mapper.removeDeviceGroupsByDeviceId(currentUserId, device.getCustomerId(), device.getId());
-            if (device.getGroups() != null && !device.getGroups().isEmpty()) {
-                this.mapper.insertDeviceGroups(
-                        device.getId(), device.getGroups().stream().map(LookupItem::getId).collect(Collectors.toList())
-                );
+            if (!groupIdsToInsert.isEmpty()) {
+                this.mapper.insertDeviceGroups(device.getId(), groupIdsToInsert);
             }
             this.eventService.fireEvent(new DeviceInfoUpdatedEvent(device.getId()));
         }, SecurityException::onDeviceAccessViolation);
+    }
+
+    /**
+     * Validates that every submitted group belongs to {@code customerId} and (for restricted users) is either
+     * accessible to the current user or already preserved on {@code existingGroups}. Returns the group IDs
+     * that should be inserted after {@code removeDeviceGroupsByDeviceId} (excluding already-preserved groups
+     * outside the restricted user's scope so no duplicates are inserted).
+     */
+    private List<Integer> validateAndFilterDeviceGroups(List<LookupItem> groups,
+                                                        int customerId,
+                                                        List<LookupItem> existingGroups) {
+        if (groups == null || groups.isEmpty()) {
+            return Collections.emptyList();
+        }
+        User currentUser = SecurityContext.get().getCurrentUser().orElse(null);
+        boolean restrictedUser = currentUser != null
+                && !currentUser.isSuperAdmin()
+                && !currentUser.isAllDevicesAvailable();
+
+        Set<Integer> submitted = new LinkedHashSet<>();
+        for (LookupItem item : groups) {
+            if (item == null || item.getId() <= 0) throw SecurityException.onCustomerDataAccessViolation(0, "group");
+            submitted.add(item.getId());
+        }
+        Map<Integer, Boolean> access = mapper.groupAccess(customerId,
+                        restrictedUser ? currentUser.getId() : null, submitted.toArray(Integer[]::new))
+                .stream().collect(Collectors.toMap(DeviceMapper.GroupAccess::id, DeviceMapper.GroupAccess::allowed));
+        Set<Integer> existingGroupIds = existingGroups == null
+                ? Collections.emptySet()
+                : existingGroups.stream()
+                        .filter(Objects::nonNull)
+                        .map(LookupItem::getId)
+                        .collect(Collectors.toSet());
+
+        List<Integer> toInsert = new ArrayList<>();
+        for (int groupId : submitted) {
+            Boolean allowed = access.get(groupId);
+            if (allowed == null || (!allowed && !existingGroupIds.contains(groupId))) {
+                throw SecurityException.onCustomerDataAccessViolation(groupId, "group");
+            }
+            // Restricted users leave existing out-of-scope memberships untouched.
+            if (allowed) toInsert.add(groupId);
+        }
+        return toInsert;
     }
 
     public Device getDeviceById(Integer deviceId) {

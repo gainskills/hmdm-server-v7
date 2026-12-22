@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,17 +30,17 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import com.hmdm.notification.rest.NotificationResource;
 import com.hmdm.persistence.ApplicationDAO;
 import com.hmdm.rest.filter.PublicIPFilter;
-import com.hmdm.rest.json.Response;
 import com.hmdm.util.CryptoUtil;
+import com.hmdm.util.FileUtil;
 import org.apache.poi.util.IOUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,9 +79,24 @@ public class DownloadFilesServlet extends HttpServlet {
     }
 
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        String path = URLDecoder.decode(req.getRequestURI(), "UTF8");
-        int index = path.indexOf("/files/", 0) + "/files/".length();
-        path = path.substring(index);
+        String path = req.getRequestURI();
+        if (path == null) {
+            resp.sendError(404);
+            return;
+        }
+        try {
+            // URLDecoder applies form rules. A plus is literal in a URI path.
+            path = URLDecoder.decode(path.replace("+", "%2B"), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException malformed) {
+            resp.sendError(400);
+            return;
+        }
+        int filesIdx = path.indexOf("/files/", 0);
+        if (filesIdx < 0 || path.indexOf(0) >= 0) {
+            resp.sendError(404);
+            return;
+        }
+        path = path.substring(filesIdx + "/files/".length());
 
         if (!publicIPFilter.match(req)) {
             log.warn("Request blocked by IP: " + req.getRemoteAddr());
@@ -89,26 +104,26 @@ public class DownloadFilesServlet extends HttpServlet {
             return;
         }
 
-        if (secureEnrollment && !applicationDAO.isMainApp("%" + path)) {
+        // Legacy private installations generated /files//name for an empty customer directory.
+        // Match main-app URLs on the normalized relative path, while verifying signatures against the original path.
+        String relativePath = path.startsWith("/") ? path.substring(1) : path;
+        String escapedLikePath = relativePath.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        if (secureEnrollment && !applicationDAO.isMainApp("%/" + escapedLikePath)) {
             String signature = req.getHeader(HEADER_ENROLLMENT_SIGNATURE);
             if (signature == null) {
                 log.warn("No signature for file request " + req.getRequestURL().toString());
                 resp.sendError(403);
                 return;
             }
-            try {
-                String goodSignature = CryptoUtil.getSHA1String(hashSecret + path);
-                if (!signature.equalsIgnoreCase(goodSignature)) {
-                    log.warn("Wrong signature for file request " + path + ": " + signature + " Should be: " + goodSignature);
-                    resp.sendError(403);
-                    return;
-                }
-            } catch (Exception e) {
+            if (!CryptoUtil.checkRequestSignature(signature, hashSecret + path)) {
+                log.warn("Wrong signature for file request {}", path);
+                resp.sendError(403);
+                return;
             }
         }
 
-        File file = new File(String.format("%s/%s", this.filesDirectory, path));
-        if (file.exists()) {
+        File file = FileUtil.resolveDownloadFile(this.filesDirectory, relativePath);
+        if (file != null) {
 
             // Validators and range support, required by CDNs (e.g. Google Cloud CDN) to cache large files.
             // HTTP dates have a one-second precision, so milliseconds are dropped
@@ -128,7 +143,9 @@ public class DownloadFilesServlet extends HttpServlet {
 
             // Cross XSS vulnerability fix: prevent opening a potentially malicious file having the Headwind MDM domain
             // (set before the Range check so partial responses carry it too)
-            resp.addHeader("Content-Disposition", "attachment; filename=\"" + file.getName() + "\"");
+            String safeFileName = file.getName().replace("\"", "_").replace("\r", "").replace("\n", "");
+            resp.setHeader("X-Content-Type-Options", "nosniff");
+            resp.addHeader("Content-Disposition", "attachment; filename=\"" + safeFileName + "\"");
 
             String range = req.getHeader("Range");
             if (range != null && range.startsWith("bytes=") && isIfRangeMatching(req, etag, lastModified)
@@ -136,8 +153,8 @@ public class DownloadFilesServlet extends HttpServlet {
                 return;
             }
 
-            try (InputStream input = new FileInputStream(file);
-                 ServletOutputStream outputStream = resp.getOutputStream()) {
+            try (InputStream input = new FileInputStream(file)) {
+                ServletOutputStream outputStream = resp.getOutputStream();
                 long length = file.length();
                 if (length <= 2147483647L) {
                     resp.setContentLength((int)length);
@@ -150,11 +167,8 @@ public class DownloadFilesServlet extends HttpServlet {
 
                 IOUtils.copy(input, outputStream);
                 outputStream.flush();
-            } catch (Exception e) {
-                e.printStackTrace();
             }
         } else {
-            System.out.println("Not found: " + file.getAbsolutePath());
             resp.sendError(404);
         }
 

@@ -4,7 +4,7 @@
   ~ Headwind MDM: Open Source Android MDM Software
   ~ https://h-mdm.com
   ~
-  ~ Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+  ~ Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
   ~
   ~ Licensed under the Apache License, Version 2.0 (the "License");
   ~ you may not use this file except in compliance with the License.
@@ -68,11 +68,15 @@
                d.number AS ruleDeviceNumber
         FROM plugin_devicelog_settings settings
         LEFT JOIN plugin_devicelog_settings_rules rules ON rules.settingid = settings.id
-        LEFT JOIN applications a on rules.applicationid = a.id
-        LEFT JOIN configurations c on rules.configurationid = c.id
-        LEFT JOIN groups g on rules.groupid = g.id
+        LEFT JOIN applications a ON rules.applicationid = a.id AND (
+            a.customerid = settings.customerid OR EXISTS (
+                SELECT 1 FROM customers owner WHERE owner.id = a.customerid AND owner.master
+            )
+        )
+        LEFT JOIN configurations c ON rules.configurationid = c.id AND c.customerid = settings.customerid
+        LEFT JOIN groups g ON rules.groupid = g.id AND g.customerid = settings.customerid
         LEFT JOIN plugin_devicelog_setting_rule_devices ruleDevices ON ruleDevices.ruleid = rules.id
-        LEFT JOIN devices d on ruleDevices.deviceid = d.id
+        LEFT JOIN devices d ON ruleDevices.deviceid = d.id AND d.customerid = settings.customerid
         WHERE settings.customerid = #{customerId}
         ORDER BY rules.name
     </select>
@@ -87,6 +91,7 @@
         INNER JOIN users ON users.id = #{userId}
         LEFT JOIN applications ON applications.id = data.applicationId
         WHERE devices.customerId = #{customerId}
+        AND data.customerId = #{customerId}
         AND (users.allDevicesAvailable = TRUE
         OR
         EXISTS(SELECT 1
@@ -153,6 +158,7 @@
         INNER JOIN users ON users.id = #{userId}
         LEFT JOIN applications ON applications.id = data.applicationId
         WHERE devices.customerId = #{customerId}
+        AND data.customerId = #{customerId}
         AND (users.allDevicesAvailable = TRUE
         OR
         EXISTS(SELECT 1

@@ -33,6 +33,7 @@ plugins/pom.xml.bak
 
 # Angular 2+ files
 test/
+!**/src/test/
 webtarget/
 
 # Native federation files

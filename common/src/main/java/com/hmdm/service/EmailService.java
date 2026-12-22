@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -246,14 +246,26 @@ public class EmailService {
 
     // Default language is English
     private String getLocalizedText(String path, String language) {
-        if (language == null || language.equals("")) {
+        if (language == null || !language.matches("^[a-zA-Z]{2}([_-][a-zA-Z]{2})?$")) {
             language = "en";
         }
 
+        File defaultFile = new File(path.replace("_LANGUAGE_", "en"));
+        File templateDir = defaultFile.getParentFile();
         File file = new File(path.replace("_LANGUAGE_", language));
-        String ret = readFile(file);
+        String ret = null;
+        try {
+            if (templateDir != null &&
+                    file.getCanonicalFile().toPath().startsWith(templateDir.getCanonicalFile().toPath())) {
+                ret = readFile(file);
+            } else {
+                logger.warn("Blocked email template path outside template directory for language {}", language);
+            }
+        } catch (IOException e) {
+            logger.warn("Failed to resolve email template path for language {}", language, e);
+        }
         if (ret == null) {
-            file = new File(path.replace("_LANGUAGE_", "en"));
+            file = defaultFile;
             ret = readFile(file);
         }
         if (ret == null) {

@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -211,7 +211,10 @@ public class UserResource {
                 return Response.PERMISSION_DENIED();
             }
 
-            User dbUser = userDAO.findByLoginOrEmail(user.getLogin());
+            User dbUser = userDAO.findByLoginOrEmail(u.getLogin());
+            if (dbUser == null || !u.getId().equals(dbUser.getId())) {
+                return Response.PERMISSION_DENIED();
+            }
             return updatePassword(dbUser, user);
 
         }).orElse(Response.PERMISSION_DENIED());
@@ -266,6 +269,13 @@ public class UserResource {
                     if (dbUser != null && !user.getId().equals(dbUser.getId())) {
                         logger.error("Failed to create user {}: duplicate login", user.getLogin());
                         return Response.ERROR("error.duplicate.login");
+                    }
+                    // Preserve server-managed 2FA state: twoFactorSecret is WRITE_ONLY and omitted from GET responses,
+                    // so editing a user without changing password must not wipe or overwrite it.
+                    User existingUser = this.userDAO.getUserDetails(user.getId());
+                    if (existingUser != null) {
+                        user.setTwoFactorSecret(existingUser.getTwoFactorSecret());
+                        user.setTwoFactorAccepted(existingUser.isTwoFactorAccepted());
                     }
                     this.userDAO.updateUserMainDetails(user);
                     // Update password only if it's specified
@@ -469,7 +479,9 @@ public class UserResource {
             }
 
             IHmdmSession session = sessionProvider.getSession(req);
-            session.invalidate();
+            if (session != null) {
+                session.invalidate();
+            }
 
             user.setPassword(null);
 

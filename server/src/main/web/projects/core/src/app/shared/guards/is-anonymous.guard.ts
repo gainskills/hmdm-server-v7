@@ -3,16 +3,19 @@ import { CanActivateFn, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { AuthStateService } from '../services/auth-state.service';
 
-export const isAnonymousGuard: CanActivateFn = (route, state) => {
+export const isAnonymousGuard: CanActivateFn = (route) => {
   const authStateService = inject(AuthStateService);
   const router = inject(Router);
 
-  if (authStateService.pendingPasswordReset.getValue()) {
-    // Let passwordResetRequiredGuard handle the reset-password route
-    if (state.url.includes('reset-password')) {
+  const pendingReset = authStateService.pendingPasswordReset.getValue();
+  if (pendingReset) {
+    // Let passwordResetRequiredGuard handle reset-password only when the token query param is preserved
+    if (route.routeConfig?.path === 'reset-password' && route.queryParamMap.get('token')) {
       return true;
     }
-    return router.createUrlTree(['/auth/reset-password']);
+    return router.createUrlTree(['/auth/reset-password'], {
+      queryParams: { token: pendingReset.token },
+    });
   }
 
   return authStateService.isAuthenticated.pipe(

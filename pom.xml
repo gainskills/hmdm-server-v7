@@ -4,7 +4,7 @@
   ~ Headwind MDM: Open Source Android MDM Software
   ~ https://h-mdm.com
   ~
-  ~ Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+  ~ Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
   ~
   ~ Licensed under the Apache License, Version 2.0 (the "License");
   ~ you may not use this file except in compliance with the License.
@@ -42,26 +42,28 @@
 
     <!-- dependencies version -->
     <properties>
-        <java.version>17</java.version>
-        <jakarta.mail>2.0.1</jakarta.mail>
+        <argLine/>
+        <java.version>21</java.version>
+        <jakarta.mail.version>2.1.3</jakarta.mail.version>
+        <angus.mail.version>2.0.3</angus.mail.version>
 
         <guice.version>7.0.0</guice.version>
 
-        <!-- 5.0.0 for Tomcat 10; 6.0.0 if you target Tomcat 11 only -->
-        <servlet-api.version>5.0.0</servlet-api.version>
+        <!-- 6.0.0 for Tomcat 10.1 (Jakarta EE 10) -->
+        <servlet-api.version>6.0.0</servlet-api.version>
 
         <mybatis.version>3.5.19</mybatis.version>
-        <mybatis.guice.version>4.0.0</mybatis.guice.version>
+        <mybatis.guice.version>4.1.1</mybatis.guice.version>
 
-        <postgresql.version>42.7.7</postgresql.version>
-        <liquibase.version>4.8.0</liquibase.version>
+        <postgresql.version>42.7.13</postgresql.version>
+        <liquibase.version>4.33.0</liquibase.version>
 
-        <junit.version>4.13.1</junit.version>
-        <slf4j.version>2.0.16</slf4j.version>
+        <junit.version>6.1.3</junit.version>
+        <slf4j.version>2.0.18</slf4j.version>
 
-        <poi.version>5.4.0</poi.version>
+        <poi.version>5.5.1</poi.version>
 
-        <jackson.version>2.19.2</jackson.version>
+        <jackson.version>2.22.1</jackson.version>
 
         <timestamp>${maven.build.timestamp}</timestamp>
         <maven.build.timestamp.format>D-HH-mm</maven.build.timestamp.format>
@@ -71,8 +73,8 @@
         <opensource.dist.dir>/Headwind/AndroidKioskWeb/opensource</opensource.dist.dir>
 
         <glassfish-jersey.version>3.1.11</glassfish-jersey.version>
-        <guice-bridge.version>3.1.1</guice-bridge.version>
-        
+        <guice-bridge.version>3.0.6</guice-bridge.version>
+
         <lombok.version>1.18.46</lombok.version>
     </properties>
 
@@ -83,6 +85,25 @@
         </repository>
     </repositories>
 
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- Pin Netty to one version satisfying both ActiveMQ Artemis and the HiveMQ MQTT client -->
+            <dependency>
+                <groupId>io.netty</groupId>
+                <artifactId>netty-bom</artifactId>
+                <version>4.1.136.Final</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
     <dependencies>
         <!-- Upgrading Jersey to 2.x -->
         <!-- https://mvnrepository.com/artifact/org.glassfish.jersey.core/jersey-common -->
@@ -180,7 +201,7 @@
         <dependency>
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
-            <version>33.2.1-jre</version> <!-- any 31+ works -->
+            <version>33.6.0-jre</version> <!-- any 31+ works -->
             <scope>provided</scope>
         </dependency>
 
@@ -202,29 +223,26 @@
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-core</artifactId>
-            <version>${jackson.version}</version>
             <scope>provided</scope>
         </dependency>
         <!-- https://mvnrepository.com/artifact/com.fasterxml.jackson.core/jackson-databind -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <version>${jackson.version}</version>
             <scope>provided</scope>
         </dependency>
         <!-- https://mvnrepository.com/artifact/com.fasterxml.jackson.core/jackson-annotations -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-annotations</artifactId>
-            <version>${jackson.version}</version>
             <scope>provided</scope>
         </dependency>
 
 
         <!-- Testing -->
         <dependency>
-            <groupId>junit</groupId>
-            <artifactId>junit</artifactId>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
             <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
@@ -299,11 +317,17 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- Mail -->
+        <!-- Mail (Jakarta EE 10) -->
         <dependency>
-            <groupId>com.sun.mail</groupId>
-            <artifactId>jakarta.mail</artifactId>
-            <version>${jakarta.mail}</version>
+            <groupId>jakarta.mail</groupId>
+            <artifactId>jakarta.mail-api</artifactId>
+            <version>${jakarta.mail.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.angus</groupId>
+            <artifactId>angus-mail</artifactId>
+            <version>${angus.mail.version}</version>
             <scope>provided</scope>
         </dependency>
 
@@ -316,9 +340,15 @@
         </dependency>
 
         <dependency>
-            <groupId>org.slf4j</groupId>
-            <artifactId>slf4j-log4j12</artifactId>
-            <version>${slf4j.version}</version>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-classic</artifactId>
+            <version>1.6.3</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-to-slf4j</artifactId>
+            <version>2.26.0</version>
             <scope>provided</scope>
         </dependency>
 
@@ -345,11 +375,11 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- https://mvnrepository.com/artifact/org.mockito/mockito-all -->
+        <!-- https://mvnrepository.com/artifact/org.mockito/mockito-core -->
         <dependency>
             <groupId>org.mockito</groupId>
-            <artifactId>mockito-all</artifactId>
-            <version>1.10.19</version>
+            <artifactId>mockito-core</artifactId>
+            <version>5.23.0</version>
             <scope>test</scope>
         </dependency>
 
@@ -395,53 +425,52 @@
 
         <!-- These Apache Commons libraries are implicitly used by multiple libraries,
              so it's a good idea to share them instead of inserting into each WAR file
-             (CON: we pin the versions so newer plugins may not use newer versions -->            
+             (CON: we pin the versions so newer plugins may not use newer versions -->
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
-            <version>3.13.0</version>
+            <version>3.18.0</version>
             <scope>provided</scope>
         </dependency>
 
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-text</artifactId>
-            <version>1.11.0</version>
+            <version>1.13.1</version>
             <scope>provided</scope>
         </dependency>
 
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-collections4</artifactId>
-            <version>4.4</version>
+            <version>4.5.0</version>
             <scope>provided</scope>
         </dependency>
 
         <dependency>
             <groupId>commons-beanutils</groupId>
             <artifactId>commons-beanutils</artifactId>
-            <version>1.9.4</version>
+            <version>1.11.0</version>
             <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>commons-logging</groupId>
+                    <artifactId>commons-logging</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <dependency>
-            <groupId>commons-logging</groupId>
-            <artifactId>commons-logging</artifactId>
-            <version>1.2</version>
-            <scope>provided</scope>
-        </dependency>
-
-        <dependency>
-            <groupId>commons-collections</groupId>
-            <artifactId>commons-collections</artifactId>
-            <version>3.2.2</version>
+            <groupId>org.slf4j</groupId>
+            <artifactId>jcl-over-slf4j</artifactId>
+            <version>${slf4j.version}</version>
             <scope>provided</scope>
         </dependency>
 
         <dependency>
             <groupId>commons-codec</groupId>
             <artifactId>commons-codec</artifactId>
-            <version>1.13</version>
+            <version>1.18.0</version>
             <scope>provided</scope>
         </dependency>
 
@@ -455,12 +484,22 @@
         <!-- The formatting of this line must be kept as is - a single line -->
         <!-- https://mvnrepository.com/artifact/com.unboundid/unboundid-ldapsdk --><dependency><groupId>com.unboundid</groupId><artifactId>unboundid-ldapsdk</artifactId><version>6.0.8</version><scope>provided</scope></dependency>
 
-        <!-- For JWT module -->
-        <!-- https://mvnrepository.com/artifact/io.jsonwebtoken/jjwt -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt</artifactId>
-            <version>0.9.1</version>
+            <artifactId>jjwt-api</artifactId>
+            <version>0.13.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>0.13.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>0.13.0</version>
             <scope>provided</scope>
         </dependency>
 
@@ -473,48 +512,31 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- For notification module -->
-
-        <!-- https://mvnrepository.com/artifact/org.apache.activemq/activemq-broker -->
         <dependency>
-            <groupId>org.apache.activemq</groupId>
-            <artifactId>activemq-broker</artifactId>
-            <version>5.19.7</version>
+            <groupId>org.apache.artemis</groupId>
+            <artifactId>artemis-server</artifactId>
+            <version>2.55.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.artemis</groupId>
+            <artifactId>artemis-mqtt-protocol</artifactId>
+            <version>2.55.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.hivemq</groupId>
+            <artifactId>hivemq-mqtt-client</artifactId>
+            <version>1.3.17</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>javax.inject</groupId>
+            <artifactId>javax.inject</artifactId>
+            <version>1</version>
             <scope>provided</scope>
         </dependency>
 
-        <!-- https://mvnrepository.com/artifact/org.apache.activemq/activemq-mqtt -->
-        <dependency>
-            <groupId>org.apache.activemq</groupId>
-            <artifactId>activemq-mqtt</artifactId>
-            <version>5.19.7</version>
-            <scope>provided</scope>
-        </dependency>
-
-        <!-- https://mvnrepository.com/artifact/org.apache.activemq/activemq-jaas -->
-        <dependency>
-            <groupId>org.apache.activemq</groupId>
-            <artifactId>activemq-jaas</artifactId>
-            <version>5.19.7</version>
-            <scope>provided</scope>
-        </dependency>
-
-        <dependency>
-            <groupId>javax.jms</groupId>
-            <artifactId>javax.jms-api</artifactId>
-            <version>2.0.1</version>
-            <scope>provided</scope>
-        </dependency>
-
-        <!-- https://mvnrepository.com/artifact/org.eclipse.paho/org.eclipse.paho.client.mqttv3 -->
-        <dependency>
-            <groupId>org.eclipse.paho</groupId>
-            <artifactId>org.eclipse.paho.client.mqttv3</artifactId>
-            <version>1.2.2</version>
-            <scope>provided</scope>
-        </dependency>
-
-        <!-- Source: https://mvnrepository.com/artifact/net.dongliu/apk-parser -->
         <dependency>
             <groupId>net.dongliu</groupId>
             <artifactId>apk-parser</artifactId>
@@ -581,11 +603,18 @@
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.8.1</version>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.6</version>
                 <configuration>
-                    <source>${java.version}</source>
-                    <target>${java.version}</target>
+                    <argLine>@{argLine} "-javaagent:${org.mockito:mockito-core:jar}"</argLine>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.12.1</version>
+                <configuration>
+                    <release>${java.version}</release>
                     <encoding>UTF-8</encoding>
                 </configuration>
             </plugin>
@@ -610,6 +639,13 @@
                 <version>3.6.1</version>
                 <executions>
                     <execution>
+                        <id>resolve-test-agent</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                    <execution>
                         <id>copy-shared-libs</id>
                         <phase>package</phase>
                         <inherited>false</inherited>
@@ -618,8 +654,9 @@
                         </goals>
                         <configuration>
                             <includeScope>provided</includeScope>
-                            <!-- jakarta.servlet must be provided by Tomcat itself -->
-                            <excludeGroupIds>jakarta.servlet</excludeGroupIds>
+                            <!-- jakarta.servlet/websocket are provided by Tomcat; Lombok and static-analysis annotations are compile-only; jcl-over-slf4j replaces commons-logging -->
+                            <excludeGroupIds>jakarta.servlet,jakarta.websocket,org.projectlombok</excludeGroupIds>
+                            <excludeArtifactIds>commons-logging,spotbugs-annotations,annotations,checker-qual,error_prone_annotations,j2objc-annotations</excludeArtifactIds>
                             <outputDirectory>${project.build.directory}/shared-libs</outputDirectory>
                             <overWriteReleases>false</overWriteReleases>
                             <overWriteSnapshots>true</overWriteSnapshots>

@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -455,8 +455,16 @@ public class DeviceResource {
             return Response.PERMISSION_DENIED();
         }
         try {
-            this.pushService.notifyDeviceOnApplicationSettingUpdate(id);
+            Device device = this.deviceDAO.getDeviceById(id);
+            if (device == null) {
+                return Response.DEVICE_NOT_FOUND_ERROR();
+            }
+            this.pushService.notifyDeviceOnApplicationSettingUpdate(device.getId());
             return Response.OK();
+        } catch (SecurityException e) {
+            log.warn("Unauthorized attempt to notify device #{} on application settings update by user {}",
+                    id, SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
             log.error("Failed to send notification on application settings update to device #{}", id, e);
             return Response.INTERNAL_ERROR();

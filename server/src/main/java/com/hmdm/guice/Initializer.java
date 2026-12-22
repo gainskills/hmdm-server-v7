@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,10 +32,13 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 
 import com.hmdm.rest.resource.AlertWebsocketEndpoint;
+import com.hmdm.util.BackgroundTaskRunnerService;
+import com.hmdm.util.StringUtil;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletContextEvent;
 
@@ -51,6 +54,43 @@ import com.hmdm.plugin.guice.module.PluginPlatformRestModule;
 public final class Initializer extends GuiceServletContextListener {
     private ServletContext context;
     private Injector injector;
+    private final List<Runnable> taskShutdowns = new ArrayList<>();
+
+    private static void configureLogging(String location) {
+        if (!(org.slf4j.LoggerFactory.getILoggerFactory() instanceof ch.qos.logback.classic.LoggerContext logs)) {
+            return;
+        }
+        var config = Initializer.class.getResource("/logback.xml");
+        try {
+            String resolved = StringUtil.resolveParameter(location, null);
+            if (resolved != null) {
+                var path = resolved.startsWith("file:")
+                        ? java.nio.file.Path.of(java.net.URI.create(resolved))
+                        : java.nio.file.Path.of(resolved);
+                if (java.nio.file.Files.isReadable(path)) {
+                    config = path.toUri().toURL();
+                } else {
+                    System.err.println("Configured logback.config is not readable, using bundled logback.xml: " + resolved);
+                }
+            }
+            loadLogging(logs, config);
+        } catch (Exception e) {
+            System.err.println("Could not load logback.config, using bundled logback.xml: " + e);
+            try {
+                loadLogging(logs, Initializer.class.getResource("/logback.xml"));
+            } catch (Exception fallback) {
+                throw new IllegalStateException("Failed to initialize logging", fallback);
+            }
+        }
+    }
+
+    private static void loadLogging(ch.qos.logback.classic.LoggerContext logs, java.net.URL config)
+            throws ch.qos.logback.core.joran.spi.JoranException {
+        var configurator = new ch.qos.logback.classic.joran.JoranConfigurator();
+        configurator.setContext(logs);
+        logs.reset();
+        configurator.doConfigure(config);
+    }
 
     public Initializer() {
     }
@@ -70,8 +110,7 @@ public final class Initializer extends GuiceServletContextListener {
             e.printStackTrace(errorWriter);
         }
         if (success) {
-            System.out.println("[HMDM-INITIALIZER]: Application initialization was successful");
-            onInitializationCompletion(null);
+            System.out.println("[HMDM-INITIALIZER]: Guice injector initialization was successful");
         } else {
             System.out.println("[HMDM-INITIALIZER]: Application initialization has failed");
             onInitializationCompletion(errorOut);
@@ -117,23 +156,46 @@ public final class Initializer extends GuiceServletContextListener {
     public void contextInitialized(ServletContextEvent servletContextEvent) {
         this.context = servletContextEvent.getServletContext();
 
-        String log4jConfig = context.getInitParameter("log4j.config");
-        if (log4jConfig != null && !log4jConfig.isEmpty()) {
-            System.out.println("[HMDM-LOGGING] : Using log4j configuration from: " + log4jConfig);
-            System.setProperty("log4j.configuration", log4jConfig);
-            System.setProperty("log4j.ignoreTCL", "true");
-        } else {
-            System.out.println("[HMDM-LOGGING] Using log4j configuration from build");
-        }
-        AlertWebsocketEndpoint.start();
+        configureLogging(context.getInitParameter("logback.config"));
 
         super.contextInitialized(servletContextEvent);
 
-        initTasks();
+        if (this.injector == null) {
+            return;
+        }
+        try {
+            AlertWebsocketEndpoint.start();
+            initTasks();
+            System.out.println("[HMDM-INITIALIZER]: Application initialization was successful");
+            onInitializationCompletion(null);
+        } catch (RuntimeException | Error failure) {
+            final StringWriter errorOut = new StringWriter();
+            failure.printStackTrace(new PrintWriter(errorOut));
+            System.out.println("[HMDM-INITIALIZER]: Application initialization has failed");
+            onInitializationCompletion(errorOut);
+            try {
+                contextDestroyed(servletContextEvent);
+            } catch (RuntimeException | Error cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
+        }
     }
 
+    @Override
     public void contextDestroyed(ServletContextEvent servletContextEvent) {
+        // Retain the exact instances started by this context; Guice lookups here can
+        // otherwise create new services while the old workers continue running.
+        for (Runnable shutdown : taskShutdowns.reversed()) {
+            try {
+                shutdown.run();
+            } catch (Exception e) {
+                System.err.println("[HMDM-INITIALIZER]: Error shutting down application task: " + e);
+            }
+        }
+        taskShutdowns.clear();
         AlertWebsocketEndpoint.stop();
+        super.contextDestroyed(servletContextEvent);
     }
 
     private List<Module> getModules() {
@@ -165,10 +227,15 @@ public final class Initializer extends GuiceServletContextListener {
     }
 
     private void initTasks() {
+        final BackgroundTaskRunnerService taskRunner = this.injector.getInstance(BackgroundTaskRunnerService.class);
+        taskShutdowns.add(taskRunner::shutdown);
+
         final NotificationTaskModule notificationTaskModule = this.injector.getInstance(NotificationTaskModule.class);
+        taskShutdowns.add(notificationTaskModule::shutdown);
         notificationTaskModule.init();
 
         final NotificationMqttTaskModule notificationMqttTaskModule = this.injector.getInstance(NotificationMqttTaskModule.class);
+        taskShutdowns.add(notificationMqttTaskModule::shutdown);
         notificationMqttTaskModule.init();
 
         final PluginPlatformTaskModule pluginPlatformTaskModule = this.injector.getInstance(PluginPlatformTaskModule.class);
@@ -188,6 +255,7 @@ public final class Initializer extends GuiceServletContextListener {
         }
 
         final EventListenerModule eventListenerModule = this.injector.getInstance(EventListenerModule.class);
+        taskShutdowns.add(eventListenerModule::shutdown);
         eventListenerModule.init();
 
         final StartupTaskModule startupTaskModule = this.injector.getInstance(StartupTaskModule.class);

@@ -4,7 +4,7 @@
   ~ Headwind MDM: Open Source Android MDM Software
   ~ https://h-mdm.com
   ~
-  ~ Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+  ~ Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
   ~
   ~ Licensed under the Apache License, Version 2.0 (the "License");
   ~ you may not use this file except in compliance with the License.
@@ -45,11 +45,12 @@
             <version>0.1.0</version>
         </dependency>
 
-        <!-- https://mvnrepository.com/artifact/com.opencsv/opencsv -->
+        <!-- Provided via Tomcat shared-libs (aligned with liquibase-core) -->
         <dependency>
             <groupId>com.opencsv</groupId>
             <artifactId>opencsv</artifactId>
-            <version>5.9</version>
+            <version>5.11.2</version>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>com.hmdm</groupId>

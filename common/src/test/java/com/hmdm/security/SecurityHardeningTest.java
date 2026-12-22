@@ -1,0 +1,96 @@
+package com.hmdm.security;
+
+import com.hmdm.persistence.domain.User;
+import com.hmdm.service.EmailService;
+import com.hmdm.util.BackgroundTaskRunnerService;
+import com.hmdm.util.CryptoUtil;
+import com.hmdm.util.SerializationUtil;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.InvalidClassException;
+import java.io.Serializable;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class SecurityHardeningTest {
+
+    @Test
+    void checkRequestSignatureValidatesAndFailsClosed() {
+        String value = "secret-value";
+        String valid = CryptoUtil.getSHA1String(value);
+        assertTrue(CryptoUtil.checkRequestSignature(valid, value));
+        assertTrue(CryptoUtil.checkRequestSignature(valid.toLowerCase(), value));
+        assertFalse(CryptoUtil.checkRequestSignature("wrong", value));
+        assertFalse(CryptoUtil.checkRequestSignature(null, value));
+        assertFalse(CryptoUtil.checkRequestSignature(valid, null));
+    }
+
+    @Test
+    void serializationFilterAllowsDomainUserAndBlocksDisallowedTypes() throws Exception {
+        User user = new User();
+        user.setId(42);
+        user.setLogin("alice");
+        String encoded = SerializationUtil.serializeToString(user);
+        User decoded = SerializationUtil.deserializeFromString(encoded, User.class);
+        assertNotNull(decoded);
+        assertEquals("alice", decoded.getLogin());
+
+        String blockedEncoded = SerializationUtil.serializeToString(new DisallowedPayload("boom"));
+        assertThrows(InvalidClassException.class,
+                () -> SerializationUtil.deserializeFromString(blockedEncoded, Object.class));
+    }
+
+    @Test
+    void scheduledBackgroundTasksContinueAfterUncaughtRuntimeException() throws Exception {
+        BackgroundTaskRunnerService runner = new BackgroundTaskRunnerService();
+        try {
+            AtomicInteger runs = new AtomicInteger();
+            CountDownLatch secondRun = new CountDownLatch(1);
+            runner.submitFixedDelayTask(() -> {
+                if (runs.incrementAndGet() == 1) {
+                    throw new RuntimeException("transient failure");
+                }
+                secondRun.countDown();
+            }, 10, 20, TimeUnit.MILLISECONDS);
+            assertTrue(secondRun.await(3, TimeUnit.SECONDS), "Scheduled task stopped after first exception");
+        } finally {
+            runner.shutdown();
+        }
+    }
+
+    @Test
+    void emailServiceBlocksPathTraversalLanguageAndFallsBackToEnglish(@TempDir Path tempDir) throws Exception {
+        Path secret = tempDir.resolve("secret.txt");
+        Files.writeString(secret, "TOP-SECRET-CONTENT");
+        Path templates = tempDir.resolve("emails");
+        Files.createDirectories(templates);
+        Files.writeString(templates.resolve("signup_en.txt"), "Welcome to ${appName} at ${baseUrl}");
+
+        String templatePattern = templates.resolve("signup__LANGUAGE_.txt").toString();
+        EmailService service = new EmailService(
+                "", 25, false, false, "", "", "", "", "",
+                "HMDM", "https://mdm.example",
+                templatePattern, templatePattern,
+                templatePattern, templatePattern,
+                templatePattern, templatePattern
+        );
+
+        String body = service.getVerifyEmailSubj("../secret");
+        assertNotNull(body);
+        assertFalse(body.contains("TOP-SECRET-CONTENT"));
+        assertTrue(body.contains("Welcome to HMDM"));
+    }
+
+    private static class DisallowedPayload implements Serializable {
+        private final String data;
+        DisallowedPayload(String data) {
+            this.data = data;
+        }
+    }
+}

@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,6 +29,7 @@ import com.hmdm.persistence.domain.Application;
 
 import com.hmdm.session.IHmdmSessionProvider;
 import com.hmdm.session.NativeSessionProvider;
+import com.hmdm.util.StringUtil;
 import jakarta.servlet.ServletContext;
 
 public class ConfigureModule extends AbstractModule {
@@ -115,6 +116,9 @@ public class ConfigureModule extends AbstractModule {
         this.bindConstant().annotatedWith(Names.named(baseUrlParameter)).to(this.context.getInitParameter(baseUrlParameter));
         this.bindConstant().annotatedWith(Names.named(pluginFilesDirectoryParameter)).to(this.context.getInitParameter(pluginFilesDirectoryParameter));
         this.bindConstant().annotatedWith(Names.named(usageScenarioParameter)).to(this.context.getInitParameter(usageScenarioParameter));
+        String sendStats = StringUtil.resolveParameter(context.getInitParameter("send.stats"), "true");
+        bindConstant().annotatedWith(Names.named("send.stats")).to(
+                "1".equals(sendStats) || Boolean.parseBoolean(sendStats));
         String secureEnrollment = this.context.getInitParameter(secureEnrollmentParameter);
         this.bindConstant().annotatedWith(Names.named(secureEnrollmentParameter)).to(
                 secureEnrollment != null && (secureEnrollment.equals("1") || secureEnrollment.equalsIgnoreCase("true"))

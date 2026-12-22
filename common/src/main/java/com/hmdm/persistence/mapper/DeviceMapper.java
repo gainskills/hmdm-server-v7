@@ -154,6 +154,21 @@ public interface DeviceMapper {
             " OR LENGTH(fastSearch) != #{fastSearchChars}"})
     void updateFastSearch(@Param("fastSearchChars") Integer fastSearchChars);
 
+    record GroupAccess(int id, boolean allowed) {}
+
+    @Select("""
+            SELECT g.id, (#{userId,jdbcType=INTEGER} IS NULL OR EXISTS (
+                SELECT 1 FROM userDeviceGroupsAccess a
+                WHERE a.groupId = g.id AND a.userId = #{userId}
+            )) AS allowed
+            FROM groups g
+            WHERE g.customerId = #{customerId}
+              AND g.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
+            """)
+    List<GroupAccess> groupAccess(@Param("customerId") int customerId,
+                                  @Param("userId") Integer restrictedUserId,
+                                  @Param("ids") Integer[] ids);
+
     List<Group> getAllGroups(@Param("customerId") int customerId,
                              @Param("userId") Integer userId);
 

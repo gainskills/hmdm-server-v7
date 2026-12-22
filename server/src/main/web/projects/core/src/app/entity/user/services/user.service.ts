@@ -51,10 +51,8 @@ export class UserService {
       .pipe(map((response) => response.data));
   }
 
-  updatePassword(body: TUpdateUserRequest): Observable<TUserDTO> {
-    return this.http
-      .put<THttpResponse<TUserDTO>>('rest/private/users/current', body)
-      .pipe(map((response) => response.data));
+  updatePassword(body: TUpdateUserRequest): Observable<THttpResponse<TUserDTO>> {
+    return this.http.put<THttpResponse<TUserDTO>>('rest/private/users/current', body);
   }
 
   deleteUser(userId: number): Observable<void> {

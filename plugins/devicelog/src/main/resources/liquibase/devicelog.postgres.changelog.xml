@@ -5,7 +5,7 @@
   ~ Headwind MDM: Open Source Android MDM Software
   ~ https://h-mdm.com
   ~
-  ~ Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+  ~ Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
   ~
   ~ Licensed under the Apache License, Version 2.0 (the "License");
   ~ you may not use this file except in compliance with the License.
@@ -29,5 +29,162 @@
         logicalFilePath="db.changelog.xml">
 
 <!-- Kept for backward compatibility -->
+
+    <!-- Keep cleanup re-evaluated so repeated interrupted builds are cleaned up; guard keeps warning until mismatch is resolved. -->
+    <changeSet id="plugin-devicelog-2026.06.17-idx-cust-time-cleanup" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="1">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i    ON i.indexrelid = idx.oid
+                JOIN pg_class tbl ON tbl.oid = i.indrelid AND tbl.relnamespace = n.oid
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'plugin_devicelog_log_customerid_createtime_idx'
+                  AND tbl.relname = 'plugin_devicelog_log'
+                  AND (NOT i.indisvalid OR NOT i.indisready)
+            </sqlCheck>
+        </preConditions>
+        <comment>Drop plugin_devicelog_log_customerid_createtime_idx only if it was left invalid or not ready</comment>
+        <sql>DROP INDEX CONCURRENTLY IF EXISTS plugin_devicelog_log_customerid_createtime_idx;</sql>
+        <rollback/>
+    </changeSet>
+
+    <changeSet id="plugin-devicelog-2026.06.17-idx-cust-time-guard" author="hmdm" context="common" runAlways="true">
+        <preConditions onFail="WARN"
+            onFailMessage="Index plugin_devicelog_log_customerid_createtime_idx exists in the current schema with
+                           an unexpected definition (unique, partial, expression key, INCLUDE columns,
+                           non-btree, non-default sort order or operator class, or a different
+                           table/columns). It has NOT been modified and the intended index has NOT been
+                           created; queries on plugin_devicelog_log (customerId, createTime) remain unindexed.
+                           Resolve manually, then re-run the verification query.">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n  ON n.oid = idx.relnamespace
+                JOIN pg_index i      ON i.indexrelid = idx.oid
+                JOIN pg_class tbl    ON tbl.oid = i.indrelid
+                JOIN pg_am am        ON am.oid = idx.relam
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'plugin_devicelog_log_customerid_createtime_idx'
+                  AND i.indisvalid AND i.indisready
+                  AND NOT (
+                        tbl.relname      = 'plugin_devicelog_log'
+                    AND i.indisunique    = false
+                    AND i.indisexclusion = false
+                    AND i.indislive      = true
+                    AND i.indpred        IS NULL
+                    AND i.indexprs       IS NULL
+                    AND am.amname        = 'btree'
+                    AND i.indnkeyatts    = 2
+                    AND i.indnatts       = 2
+                    AND (SELECT array_agg(a.attname::text ORDER BY k.ord)
+                         FROM unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord)
+                         LEFT JOIN pg_attribute a
+                                ON a.attrelid = i.indrelid AND a.attnum = k.attnum)
+                        = ARRAY['customerid', 'createtime']
+                    AND (SELECT bool_and(o = 0) FROM unnest(i.indoption) AS o)
+                    AND (SELECT bool_and(oc.opcdefault)
+                         FROM unnest(i.indclass) AS c JOIN pg_opclass oc ON oc.oid = c)
+                  )
+            </sqlCheck>
+        </preConditions>
+        <comment>Report a valid but differently-defined plugin_devicelog_log_customerid_createtime_idx, without touching it</comment>
+        <sql>SELECT 1;</sql>
+        <rollback/>
+    </changeSet>
+
+    <changeSet id="plugin-devicelog-2026.06.17-idx-cust-time" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'plugin_devicelog_log_customerid_createtime_idx'
+            </sqlCheck>
+        </preConditions>
+        <comment>Index,new: plugin_devicelog_log_customerid_createtime_idx on plugin_devicelog_log (customerId, createTime)</comment>
+        <sql>CREATE INDEX CONCURRENTLY plugin_devicelog_log_customerid_createtime_idx
+             ON plugin_devicelog_log (customerId, createTime);</sql>
+        <rollback>DROP INDEX CONCURRENTLY IF EXISTS plugin_devicelog_log_customerid_createtime_idx;</rollback>
+    </changeSet>
+
+    <changeSet id="plugin-devicelog-2026.06.17-idx-device-cleanup" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="1">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i    ON i.indexrelid = idx.oid
+                JOIN pg_class tbl ON tbl.oid = i.indrelid AND tbl.relnamespace = n.oid
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'plugin_devicelog_log_deviceid_idx'
+                  AND tbl.relname = 'plugin_devicelog_log'
+                  AND (NOT i.indisvalid OR NOT i.indisready)
+            </sqlCheck>
+        </preConditions>
+        <comment>Drop plugin_devicelog_log_deviceid_idx only if it was left invalid or not ready</comment>
+        <sql>DROP INDEX CONCURRENTLY IF EXISTS plugin_devicelog_log_deviceid_idx;</sql>
+        <rollback/>
+    </changeSet>
+
+    <changeSet id="plugin-devicelog-2026.06.17-idx-device-guard" author="hmdm" context="common" runAlways="true">
+        <preConditions onFail="WARN"
+            onFailMessage="Index plugin_devicelog_log_deviceid_idx exists in the current schema with
+                           an unexpected definition (unique, partial, expression key, INCLUDE columns,
+                           non-btree, non-default sort order or operator class, or a different
+                           table/columns). It has NOT been modified and the intended index has NOT been
+                           created; queries on plugin_devicelog_log (deviceId) remain unindexed.
+                           Resolve manually, then re-run the verification query.">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n  ON n.oid = idx.relnamespace
+                JOIN pg_index i      ON i.indexrelid = idx.oid
+                JOIN pg_class tbl    ON tbl.oid = i.indrelid
+                JOIN pg_am am        ON am.oid = idx.relam
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'plugin_devicelog_log_deviceid_idx'
+                  AND i.indisvalid AND i.indisready
+                  AND NOT (
+                        tbl.relname      = 'plugin_devicelog_log'
+                    AND i.indisunique    = false
+                    AND i.indisexclusion = false
+                    AND i.indislive      = true
+                    AND i.indpred        IS NULL
+                    AND i.indexprs       IS NULL
+                    AND am.amname        = 'btree'
+                    AND i.indnkeyatts    = 1
+                    AND i.indnatts       = 1
+                    AND (SELECT array_agg(a.attname::text ORDER BY k.ord)
+                         FROM unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord)
+                         LEFT JOIN pg_attribute a
+                                ON a.attrelid = i.indrelid AND a.attnum = k.attnum)
+                        = ARRAY['deviceid']
+                    AND (SELECT bool_and(o = 0) FROM unnest(i.indoption) AS o)
+                    AND (SELECT bool_and(oc.opcdefault)
+                         FROM unnest(i.indclass) AS c JOIN pg_opclass oc ON oc.oid = c)
+                  )
+            </sqlCheck>
+        </preConditions>
+        <comment>Report a valid but differently-defined plugin_devicelog_log_deviceid_idx, without touching it</comment>
+        <sql>SELECT 1;</sql>
+        <rollback/>
+    </changeSet>
+
+    <changeSet id="plugin-devicelog-2026.06.17-idx-device" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'plugin_devicelog_log_deviceid_idx'
+            </sqlCheck>
+        </preConditions>
+        <comment>Index,new: plugin_devicelog_log_deviceid_idx on plugin_devicelog_log (deviceId)</comment>
+        <sql>CREATE INDEX CONCURRENTLY plugin_devicelog_log_deviceid_idx
+             ON plugin_devicelog_log (deviceId);</sql>
+        <rollback>DROP INDEX CONCURRENTLY IF EXISTS plugin_devicelog_log_deviceid_idx;</rollback>
+    </changeSet>
 
 </databaseChangeLog>

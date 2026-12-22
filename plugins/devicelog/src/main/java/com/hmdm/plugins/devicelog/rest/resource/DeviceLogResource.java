@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,6 @@ package com.hmdm.plugins.devicelog.rest.resource;
 import com.hmdm.plugin.rest.json.LicenseResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -37,10 +36,7 @@ import com.hmdm.persistence.domain.Device;
 import com.hmdm.plugin.service.PluginStatusCache;
 import com.hmdm.plugins.devicelog.model.DeviceLogRecord;
 import com.hmdm.plugins.devicelog.persistence.DeviceLogDAO;
-import com.hmdm.plugins.devicelog.rest.json.AppliedDeviceLogRule;
 import com.hmdm.plugins.devicelog.rest.json.DeviceLogFilter;
-import com.hmdm.plugins.devicelog.rest.json.UploadedDeviceLogRecord;
-import com.hmdm.plugins.devicelog.task.InsertDeviceLogRecordsTask;
 import com.hmdm.rest.json.PaginatedData;
 import com.hmdm.rest.json.Response;
 import com.hmdm.security.SecurityContext;
@@ -49,14 +45,10 @@ import org.glassfish.jersey.media.multipart.ContentDisposition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
-import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.StreamingOutput;
 import java.io.IOException;
@@ -64,11 +56,7 @@ import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 
-import static com.hmdm.plugins.devicelog.DeviceLogPluginConfigurationImpl.PLUGIN_ID;
 
 /**
  * <p>A resource to be used for accessing the data for <code>Device Log</code> records.</p>
@@ -82,9 +70,6 @@ public class DeviceLogResource {
 
     // A logging service
     private static final Logger logger  = LoggerFactory.getLogger(DeviceLogResource.class);
-
-    // An executor for the log records upload tasks
-    private final ExecutorService executor = Executors.newFixedThreadPool(5);
 
     /**
      * <p>An interface to device log records persistence layer.</p>
@@ -189,48 +174,44 @@ public class DeviceLogResource {
 
         DateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss.SSS");
 
-        AtomicBoolean stop = new AtomicBoolean(false);
-
-
-        return jakarta.ws.rs.core.Response.ok( (StreamingOutput) output -> {
+        return jakarta.ws.rs.core.Response.ok((StreamingOutput) output -> {
+            boolean stop = false;
             try {
                 List<DeviceLogRecord> records = this.deviceLogDAO.findAll(filter);
-                while (!stop.get() && !records.isEmpty()) {
-                    records.forEach(log -> {
-                        StringBuilder b = new StringBuilder();
-                        b.append(log.getDeviceNumber());
-                        b.append(",");
-                        b.append(dateFormat.format(new Date(log.getCreateTime())));
-                        b.append(",");
-                        b.append(log.getApplicationPkg());
-                        b.append(",");
-                        b.append(log.getSeverity());
-                        b.append(",");
-                        b.append(log.getMessage());
-                        b.append('\n');
-
+                while (!stop && !records.isEmpty()) {
+                    for (DeviceLogRecord log : records) {
                         try {
-                            output.write(b.toString().getBytes());
+                            StringBuilder b = new StringBuilder();
+                            b.append(escapeCsvCell(log.getDeviceNumber()));
+                            b.append(",");
+                            b.append(escapeCsvCell(dateFormat.format(new Date(log.getCreateTime()))));
+                            b.append(",");
+                            b.append(escapeCsvCell(log.getApplicationPkg()));
+                            b.append(",");
+                            b.append(escapeCsvCell(log.getSeverity() != null ? log.getSeverity().toString() : ""));
+                            b.append(",");
+                            b.append(escapeCsvCell(log.getMessage()));
+                            b.append('\n');
+
+                            output.write(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
                         } catch (IOException e) {
                             logger.error("Failed to write log record {} to output stream. Stopping to export the " +
                                     "further log records.", log, e);
-                            stop.set(true);
+                            stop = true;
+                            break;
                         }
-                    });
+                    }
 
-                    output.flush();
-
-                    if (!stop.get()) {
+                    if (!stop) {
+                        output.flush();
                         filter.setPageNum(filter.getPageNum() + 1);
                         records = this.deviceLogDAO.findAll(filter);
                     }
                 }
-
-                output.flush();
-            } catch ( Exception e ) {
+            } catch (Exception e) {
                 logger.error("Failed to export the device log records due to unexpected error. Filter: {}", filter, e);
             }
-        } )
+        })
                 .header("Cache-Control", "no-cache")
                 .header( "Content-Type", "text/plain" )
                 .header( "Content-Disposition", contentDisposition )
@@ -262,6 +243,24 @@ public class DeviceLogResource {
     @Produces(MediaType.APPLICATION_JSON)
     public Response license() {
         return Response.OK(LicenseResponse.genericValidResponse());
+    }
+
+    static String escapeCsvCell(String value) {
+        if (value == null) {
+            return "";
+        }
+        String sanitized = value;
+        if (!sanitized.isEmpty()) {
+            char first = sanitized.charAt(0);
+            if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+                sanitized = "'" + sanitized;
+            }
+        }
+        if (sanitized.indexOf(',') >= 0 || sanitized.indexOf('"') >= 0
+                || sanitized.indexOf('\n') >= 0 || sanitized.indexOf('\r') >= 0) {
+            return "\"" + sanitized.replace("\"", "\"\"") + "\"";
+        }
+        return sanitized;
     }
 
 }

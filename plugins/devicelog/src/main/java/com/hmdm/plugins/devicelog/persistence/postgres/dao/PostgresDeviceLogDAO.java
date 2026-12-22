@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -114,6 +114,7 @@ public class PostgresDeviceLogDAO extends AbstractDAO<PostgresDeviceLogRecord> i
         return SecurityContext.get().getCurrentUser()
                 .map(user -> {
                     filter.setCustomerId(user.getCustomerId());
+                    filter.setUserId(user.getId());
                     return this.deviceLogMapper.countAll(filter);
                 })
                 .orElse(0L);
@@ -136,7 +137,7 @@ public class PostgresDeviceLogDAO extends AbstractDAO<PostgresDeviceLogRecord> i
                     = logs.stream().map(UploadedDeviceLogRecord::getPackageId).collect(Collectors.toSet());
             final Map<String, Integer> appCache
                     = this.unsecureDAO.buildPackageIdMapping(dbDevice.getCustomerId(), appPackages);
-            
+
             final List<PostgresDeviceLogRecord> postgresLogs = logs.stream().map(log -> {
                 try {
                     PostgresDeviceLogRecord postgresRecord = new PostgresDeviceLogRecord();
@@ -156,8 +157,13 @@ public class PostgresDeviceLogDAO extends AbstractDAO<PostgresDeviceLogRecord> i
             }).filter(Objects::nonNull).collect(Collectors.toList());
 
             if (!postgresLogs.isEmpty()) {
-                int insertCount = this.deviceLogMapper.insertDeviceLogRecords(postgresLogs);
-
+                // Chunk inserts so parameter count (8 * chunkSize) stays well below PostgreSQL's 65,535 bind limit.
+                final int chunkSize = 500;
+                int insertCount = 0;
+                for (int i = 0; i < postgresLogs.size(); i += chunkSize) {
+                    int end = Math.min(i + chunkSize, postgresLogs.size());
+                    insertCount += this.deviceLogMapper.insertDeviceLogRecords(postgresLogs.subList(i, end));
+                }
                 return insertCount;
             }
         }
@@ -257,28 +263,24 @@ public class PostgresDeviceLogDAO extends AbstractDAO<PostgresDeviceLogRecord> i
      *
      * @param filter a filter provided by request.
      */
+    private static String wrapLikePattern(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        if (trimmed.startsWith("%") && trimmed.endsWith("%") && trimmed.length() >= 2) {
+            return trimmed;
+        }
+        return '%' + trimmed + '%';
+    }
+
     private static void prepareFilter(DeviceLogFilter filter) {
-        if (filter.getDeviceFilter() != null) {
-            if (filter.getDeviceFilter().trim().isEmpty()) {
-                filter.setDeviceFilter(null);
-            } else {
-                filter.setDeviceFilter('%' + filter.getDeviceFilter().trim() + '%');
-            }
-        }
-        if (filter.getMessageFilter() != null) {
-            if (filter.getMessageFilter().trim().isEmpty()) {
-                filter.setMessageFilter(null);
-            } else {
-                filter.setMessageFilter('%' + filter.getMessageFilter().trim() + '%');
-            }
-        }
-        if (filter.getApplicationFilter() != null) {
-            if (filter.getApplicationFilter().trim().isEmpty()) {
-                filter.setApplicationFilter(null);
-            } else {
-                filter.setApplicationFilter('%' + filter.getApplicationFilter().trim() + '%');
-            }
-        }
+        filter.setDeviceFilter(wrapLikePattern(filter.getDeviceFilter()));
+        filter.setMessageFilter(wrapLikePattern(filter.getMessageFilter()));
+        filter.setApplicationFilter(wrapLikePattern(filter.getApplicationFilter()));
     }
 
     /**

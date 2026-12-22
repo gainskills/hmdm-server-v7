@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,38 +25,30 @@ import liquibase.resource.ClassLoaderResourceAccessor;
 import liquibase.resource.InputStreamList;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLConnection;
-import java.util.HashSet;
-import java.util.Set;
 
 /**
- * <p>A loader for Liquibase resources which are contained within the JAR-files.</p>
- *
- * @author isv
+ * Binary compatibility for platform-0.1.0 and separately compiled plugins.
+ * New modules use the standard class loader accessor in AbstractLiquibaseModule.
  */
+@Deprecated
 public class LiquibaseJARResourceAccessor extends ClassLoaderResourceAccessor {
-
-    /**
-     * <p>Constructs new <code>LiquibaseJARResourceAccessor</code> instance. This implementation does nothing.</p>
-     */
-    public LiquibaseJARResourceAccessor() {
-        super();
-    }
-
     @Override
     public InputStreamList openStreams(String relativeTo, String streamPath) throws IOException {
-        URLConnection connection = new URL(streamPath).openConnection();
-        connection.setUseCaches(false); // avoid JAR caching/locking (Windows, etc.)
-
-        InputStream is = connection.getInputStream();
-
-        InputStreamList list = new InputStreamList();
-        if (is != null) {
-            list.add(URI.create(streamPath), is);
+        if (streamPath == null || (!streamPath.startsWith("jar:file:") && !streamPath.startsWith("file:"))) {
+            return super.openStreams(relativeTo, streamPath);
         }
-        return list;
+        URL url = new URL(streamPath);
+        URI resource;
+        try {
+            resource = url.toURI();
+        } catch (Exception e) {
+            resource = URI.create(streamPath.replace(" ", "%20"));
+        }
+        URLConnection connection = url.openConnection();
+        connection.setUseCaches(false);
+        return new InputStreamList(resource, connection.getInputStream());
     }
 }

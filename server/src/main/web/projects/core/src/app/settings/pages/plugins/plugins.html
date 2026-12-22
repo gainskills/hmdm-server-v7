@@ -1,0 +1,43 @@
+<div class="settings" [hmdmLoader]="loading() || saving()">
+  <mat-card>
+    <mat-card-title class="settings-header">
+      <h3>{{ 'form.settings.plugins.title' | translate }}</h3>
+
+      <button
+        matButton="filled"
+        class="primary"
+        [disabled]="!loaded() || saving() || !plugins().length"
+        (click)="onSave()"
+      >
+        <mat-icon>check</mat-icon>
+        {{ 'button.save' | translate }}
+      </button>
+    </mat-card-title>
+  </mat-card>
+
+  <mat-card>
+    <mat-card-content class="plugins-list">
+      @if (!loading() && !loaded()) {
+        <p>{{ 'error.internal.server' | translate }}</p>
+        <button matButton (click)="loadPlugins()">{{ 'cache.reload' | translate }}</button>
+      } @else if (!loading() && plugins().length === 0) {
+        <p class="plugins-empty">{{ 'table.empty' | translate }}</p>
+      } @else {
+        @for (plugin of plugins(); track plugin.id) {
+          <div class="plugins-item">
+            <mat-checkbox
+              [checked]="plugin.enabled"
+              [disabled]="saving()"
+              (change)="togglePlugin(plugin.id, $event.checked)"
+            >
+              {{ plugin.label }}
+            </mat-checkbox>
+          </div>
+          @if (!$last) {
+            <mat-divider></mat-divider>
+          }
+        }
+      }
+    </mat-card-content>
+  </mat-card>
+</div>

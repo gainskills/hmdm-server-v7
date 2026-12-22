@@ -65,7 +65,7 @@ initialization.completion.signal.file=/home/launcher/initialized.txt
 aapt.command=aapt
 
 # An URL for the file with configuration for loggers
-log4j.config=file:///log4j-hmdm.xml
+logback.config=file:///logback-hmdm.xml
 
 # The parameters specific to Photo plugin
 plugin.photo.enable.places=true
@@ -76,8 +76,20 @@ plugin.devicelog.persistence.config.class=com.hmdm.plugins.devicelog.persistence
 # Display X-Forwarded-For instead of source IP
 plugin.audit.display.forwarded.ip=true
 
-# MQTT notification server local URI
+# Legacy server-only address. See BUILD.md for shared TCP/TLS endpoints.
 mqtt.server.uri=localhost:31000
+mqtt.external=0
+mqtt.client.tag=
+mqtt.device.uri=
+mqtt.admin.password=
+mqtt.bind.host=
+mqtt.ca.path=
+ssl.pem.key.path=
+ssl.pem.cert.path=
+ssl.pem.config.path=
+
+# Allow statistics on the Updates page. Set false to block submission on the server.
+send.stats=true
 
 # MQTT authentication for more security (supported by Headwind MDM launcher v5.05 and above)
 mqtt.auth=true

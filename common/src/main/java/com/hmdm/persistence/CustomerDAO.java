@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -175,7 +175,7 @@ public class CustomerDAO {
         if (!SecurityContext.get().isSuperAdmin()) {
             throw SecurityException.onAdminDataAccessViolation("create new customer account");
         }
-        
+
         log.debug("Creating customer account: {}", customer);
 
         File customerFilesDir;
@@ -212,7 +212,7 @@ public class CustomerDAO {
 
             userDAO.insert(user);
             log.info("Created customer account: {}", customer);
-            log.info("Created customer admin account: {}/{}", user.getLogin(), password);
+            log.info("Created customer admin account: {}", user.getLogin());
 
             // Copy design settings if required
             Settings customerSettings = new Settings();

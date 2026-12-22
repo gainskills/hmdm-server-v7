@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -146,19 +146,29 @@ class ResourceAuditor {
             logRecord.setLogin(currentUser.getLogin());
             logRecord.setUserId(currentUser.getId());
         } else {
-            // 1 is the default customer ID, otherwise the record won't be visible
-            logRecord.setCustomerId(1);
+            // Do not attribute anonymous/failed logins to tenant 1; AuditFilter resolves the login's tenant if known.
             if (requestedLogin != null) {
                 logRecord.setLogin(requestedLogin);
             }
         }
         if (this.response.getStatus() == 200) {
-            final byte[] content = this.response.getContent();
-            ObjectMapper objectMapper = new ObjectMapper();
-            final Response response = objectMapper.readValue(content, Response.class);
-            if (checkResponse &&
-                    (response == null || response.getStatus() != Response.ResponseStatus.OK)) {
-                logRecord.setErrorCode(1);
+            if (checkResponse) {
+                final byte[] content = this.response.getContent();
+                if (content != null && content.length > 0) {
+                    try {
+                        ObjectMapper objectMapper = new ObjectMapper();
+                        final Response response = objectMapper.readValue(content, Response.class);
+                        if (response == null || response.getStatus() != Response.ResponseStatus.OK) {
+                            logRecord.setErrorCode(1);
+                        } else {
+                            logRecord.setErrorCode(0);
+                        }
+                    } catch (IOException parseErr) {
+                        logRecord.setErrorCode(0);
+                    }
+                } else {
+                    logRecord.setErrorCode(0);
+                }
             } else {
                 logRecord.setErrorCode(0);
             }
@@ -177,6 +187,7 @@ class ResourceAuditor {
         return "plugin.audit.action.user.login".equals(action) ||
                "plugin.audit.action.jwt.login".equals(action) ||
                "plugin.audit.action.password.changed".equals(action) ||
+               "plugin.audit.action.password.reset".equals(action) ||
                "plugin.audit.action.update.configuration".equals(action) ||
                "plugin.audit.action.update.user".equals(action);
     }
@@ -210,12 +221,13 @@ class ResourceAuditor {
             }
             if (dirty) {
                 response.result = jsonObject.toString();
-                if (jsonObject.has("login")) {
-                    response.login = jsonObject.getString("login");
-                }
+            }
+            if (jsonObject.has("login")) {
+                response.login = jsonObject.optString("login", null);
             }
         } catch (JSONException e) {
-            // Do not change anything if not a valid JSON
+            // Never log unparseable bodies of password-bearing endpoints in cleartext
+            response.result = "[redacted unparseable payload]";
         }
         return response;
     }

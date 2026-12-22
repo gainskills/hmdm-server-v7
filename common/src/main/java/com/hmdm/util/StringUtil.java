@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,8 @@
  */
 
 package com.hmdm.util;
+
+import com.fasterxml.jackson.core.io.JsonStringEncoder;
 
 /**
  * <p>An utility class providing various string manipulation methods.</p>
@@ -56,14 +58,32 @@ public final class StringUtil {
     }
 
     public static String jsonEscape(String text) {
-        return text.replace("\\", "\\\\")
-                .replace("\"", "\\\"")
-                .replace("\t", "\\t")
-                .replace("\r", "\\r")
-                .replace("\n", "\\n");
+        return new String(JsonStringEncoder.getInstance().quoteAsString(text));
     }
 
     public static boolean isEmpty(String s) {
         return s == null || s.trim().isEmpty();
+    }
+
+    /** Returns true when {@code value} is an unresolved Maven/Tomcat {@code ${...}} placeholder. */
+    public static boolean isUnresolvedPlaceholder(String value) {
+        if (value == null) {
+            return false;
+        }
+        String trimmed = value.trim();
+        return trimmed.length() > 3 && trimmed.startsWith("${") && trimmed.endsWith("}");
+    }
+
+    /** Returns true when {@code value} is non-blank and not an unresolved {@code ${...}} placeholder. */
+    public static boolean isConfigured(String value) {
+        return value != null && !value.isBlank() && !isUnresolvedPlaceholder(value);
+    }
+
+    /** Resolves an optional config parameter, falling back when blank or an unresolved {@code ${...}} placeholder. */
+    public static String resolveParameter(String value, String fallback) {
+        if (!isConfigured(value)) {
+            return fallback;
+        }
+        return value.trim();
     }
 }

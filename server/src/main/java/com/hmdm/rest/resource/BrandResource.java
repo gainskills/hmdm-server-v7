@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 
 package com.hmdm.rest.resource;
 
+import com.hmdm.util.StringUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.inject.Inject;
@@ -28,7 +29,6 @@ import jakarta.inject.Singleton;
 import jakarta.inject.Named;
 
 import com.hmdm.rest.json.NameResponse;
-import org.apache.poi.util.IOUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.hmdm.rest.json.Response;
@@ -37,14 +37,9 @@ import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.StreamingOutput;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
 import java.net.URI;
-import java.net.URLEncoder;
-import java.util.ArrayList;
-import java.util.List;
+import java.nio.file.Files;
 
-import static com.hmdm.util.FileUtil.writeToFile;
 
 /**
  * <p>A publicly available API which does not require authentication/authorization.</p>
@@ -120,28 +115,27 @@ public class BrandResource {
     )
     @GET
     @Path("/logo")
-    @Produces(MediaType.APPLICATION_JSON)
+    @Produces("image/png")
     public jakarta.ws.rs.core.Response getRebrandedLogo() {
         try {
-            if (!appLogo.equals("")) {
-                File file = new File(appLogo);
-                if (file.exists()) {
-                    InputStream input = new FileInputStream(file);
-
-                    return jakarta.ws.rs.core.Response.ok( (StreamingOutput) output -> {
-                        IOUtils.copy(input, output);
-                    } )
+            String resolvedLogo = StringUtil.resolveParameter(appLogo, null);
+            if (resolvedLogo != null) {
+                File file = new File(resolvedLogo);
+                if (file.isFile()) {
+                    return jakarta.ws.rs.core.Response.ok((StreamingOutput) output -> {
+                        Files.copy(file.toPath(), output);
+                    })
                             .header("Cache-Control", "no-cache")
-                            .header( "Content-Type", "image/png" ).build();
+                            .header("Content-Type", "image/png").build();
                 } else {
-                    System.out.println("Not found: " + file.getAbsolutePath());
+                    logger.debug("Rebranded logo not found: {}", file.getAbsolutePath());
                     return jakarta.ws.rs.core.Response.status(jakarta.ws.rs.core.Response.Status.NOT_FOUND).build();
                 }
             } else {
                 return jakarta.ws.rs.core.Response.temporaryRedirect(new URI("../images/logo.png")).build();
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("Failed to serve rebranded logo", e);
             return jakarta.ws.rs.core.Response.serverError().build();
         }
     }

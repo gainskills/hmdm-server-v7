@@ -1,13 +1,17 @@
 #!/bin/bash
 #
-# Weekly log rotation utility for Headwind MDM
-#
-TOMCAT_HOME=$(ls -d /var/lib/tomcat* | tail -n1)
+# Weekly log cleanup utility for Headwind MDM
+# Note: Logback (logback-hmdm.xml) natively rotates and prunes hmdm.YYYY-MM-DD.log and audit.YYYY-MM-DD.log.
+set -euo pipefail
 
-find $TOMCAT_HOME/work/logs -name "hmdm.log.*" -mtime +7 -exec rm {} \;
-find $TOMCAT_HOME/work/logs -name "audit.log.*" -mtime +7 -exec rm {} \;
+shopt -s nullglob
+tomcat_dirs=(/var/lib/tomcat*)
+if (( ${#tomcat_dirs[@]} == 0 )); then
+    exit 0
+fi
+TOMCAT_HOME=$(printf '%s\n' "${tomcat_dirs[@]}" | sort -V | tail -n1)
+LOG_DIR="$TOMCAT_HOME/work/logs"
 
-# Uncomment if you need to rotate catalina.out as well
-#rm $BASE_DIR/catalina.out.1
-#mv $BASE_DIR/catalina.out $BASE_DIR/catalina.out.1
-#service tomcat9 restart
+if [[ -d "$LOG_DIR" ]]; then
+    find "$LOG_DIR" -maxdepth 1 -type f \( -name "hmdm.*.log" -o -name "audit.*.log" -o -name "hmdm.log.*" -o -name "audit.log.*" \) -mtime +30 -delete
+fi

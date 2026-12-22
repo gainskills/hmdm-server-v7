@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -100,8 +100,8 @@ public class JWTFilter implements Filter {
         throws IOException, ServletException {
         HttpServletRequest httpServletRequest = (HttpServletRequest) servletRequest;
         String jwt = resolveToken(httpServletRequest);
-        if (jwt != null && !jwt.trim().isEmpty() && this.tokenProvider.validateToken(jwt)) {
-            User authUser = this.tokenProvider.getAuthentication(jwt);
+        User authUser = (jwt != null && !jwt.trim().isEmpty()) ? this.tokenProvider.parseValidToken(jwt) : null;
+        if (authUser != null) {
             User dbUser = userDAO.findByLoginOrEmail(authUser.getLogin());
             if (dbUser == null || dbUser.getAuthToken() == null ||
                     !dbUser.getAuthToken().equals(authUser.getAuthToken())) {
@@ -119,7 +119,7 @@ public class JWTFilter implements Filter {
         } else {
             filterChain.doFilter(servletRequest, servletResponse);
         }
-        
+
     }
 
     /**

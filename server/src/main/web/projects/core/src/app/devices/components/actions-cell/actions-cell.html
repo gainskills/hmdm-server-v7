@@ -32,12 +32,8 @@
       <mat-icon>tune</mat-icon>
       <span>{{ 'button.app.settings' | translate }}</span>
     </button>
-    @for (plugin of plugins; track plugin.id) {
-      <button
-        mat-menu-item
-        (click)="onPluginClick(plugin.identifier)"
-        *hmdmHasPermission="plugin.deviceFunctionsPermission"
-      >
+    @for (plugin of plugins(); track plugin.id) {
+      <button mat-menu-item (click)="onPluginClick(plugin.identifier)">
         <mat-icon>{{ plugin.icon || 'extension' }}</mat-icon>
         <span>{{ plugin.nameLocalizationKey | translate }}</span>
       </button>

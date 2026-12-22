@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@ package com.hmdm.notification.guice.module;
 
 import com.google.inject.Inject;
 import com.hmdm.notification.persistence.NotificationDAO;
+import com.hmdm.util.BackgroundTaskRunnerService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -52,8 +53,10 @@ public class NotificationTaskModule {
     public void init() {
         messagePurgeService.scheduleWithFixedDelay(new MessagePurgeWorker(notificationDAO),
                 1, 1, TimeUnit.HOURS);
+    }
 
-        Runtime.getRuntime().addShutdownHook(new Thread(messagePurgeService::shutdown));
+    public void shutdown() {
+        BackgroundTaskRunnerService.shutdownExecutor(messagePurgeService);
     }
 
     /**

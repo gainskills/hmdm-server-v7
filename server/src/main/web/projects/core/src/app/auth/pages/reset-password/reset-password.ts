@@ -32,16 +32,15 @@ export class ResetPassword extends BaseComponent implements OnInit {
   ngOnInit(): void {
     this.token = this.route.snapshot.queryParamMap.get('token') ?? '';
 
-    this.formGroup?.controls.newPassword.valueChanges.pipe(this.untilDestroyed()).subscribe(() => {
-      this.formGroup?.controls.confirm.updateValueAndValidity();
-    });
-
     this.facade
       .loadSettings(this.token)
       .pipe(this.untilDestroyed())
       .subscribe({
         next: () => {
           this.formGroup = this.formConfig.getFormGroup();
+          this.formGroup.controls.newPassword.valueChanges.pipe(this.untilDestroyed()).subscribe(() => {
+            this.formGroup?.controls.confirm.updateValueAndValidity();
+          });
           this.isLoading = false;
         },
         error: () => {
@@ -52,7 +51,9 @@ export class ResetPassword extends BaseComponent implements OnInit {
 
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    event.preventDefault();
+    if (this.formGroup?.dirty) {
+      event.preventDefault();
+    }
   }
 
   onSubmit(): void {

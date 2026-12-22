@@ -1,65 +1,100 @@
 package com.hmdm.notification;
 
-import com.google.inject.Inject;
-import com.google.inject.name.Named;
-import org.eclipse.paho.client.mqttv3.MqttClient;
-import org.eclipse.paho.client.mqttv3.MqttException;
-import org.eclipse.paho.client.mqttv3.MqttPersistenceException;
+import com.google.common.util.concurrent.RateLimiter;
+import com.hivemq.client.mqtt.mqtt3.Mqtt3BlockingClient;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
+import jakarta.inject.Singleton;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
-
+@Singleton
 public class MqttThrottledSender implements Runnable {
 
-    private BlockingQueue<MqttEnvelope> queue = new LinkedBlockingQueue<>();
-    private long mqttDelay;
-    private MqttClient mqttClient;
+    private final BlockingQueue<MqttEnvelope> queue = new LinkedBlockingQueue<>(10_000);
+    private final RateLimiter overflowWarnings = RateLimiter.create(1.0 / 30);
+    private final RateLimiter disconnectWarnings = RateLimiter.create(1.0 / 30);
+    private final long mqttDelay;
+    private volatile Mqtt3BlockingClient mqttClient;
     private static final Logger log = LoggerFactory.getLogger(MqttThrottledSender.class);
 
-    public MqttThrottledSender() {}
+    /** Retained for plugins compiled against the original sender. */
+    @Deprecated
+    public MqttThrottledSender() {
+        this(0);
+    }
 
     @Inject
     public MqttThrottledSender(@Named("mqtt.message.delay") long mqttDelay) {
         this.mqttDelay = mqttDelay;
     }
 
-    public void setClient(MqttClient mqttClient) {
+    public void setClient(Mqtt3BlockingClient mqttClient) {
         this.mqttClient = mqttClient;
     }
 
     public void send(MqttEnvelope msg) {
-        try {
-            queue.put(msg);
-        } catch (InterruptedException e) {
-            e.printStackTrace();
+        offer(msg);
+    }
+
+    boolean offer(MqttEnvelope msg) {
+        var client = mqttClient;
+        if (stopped || client == null || !client.getState().isConnected()) {
+            if (!stopped && client != null && disconnectWarnings.tryAcquire()) {
+                log.warn("MQTT client disconnected (state={}), dropping queued command for {} (warnings limited to once per 30 seconds)",
+                        client.getState(), msg.getAddress());
+            }
+            return false;
         }
+        if (queue.offer(msg)) return true;
+        if (overflowWarnings.tryAcquire()) {
+            log.warn("MQTT queue full, dropping incoming commands (warnings limited to once per 30 seconds)");
+        }
+        return false;
+    }
+
+    private volatile boolean stopped;
+    private volatile Thread worker;
+
+    public void shutdown() {
+        stopped = true;
+        Thread current = worker;
+        if (current != null) current.interrupt();
     }
 
     @Override
     public void run() {
-        log.info("Push message sending throttled, delay=" + mqttDelay + "ms");
-        while (true) {
+        worker = Thread.currentThread();
+        log.info("Push message sending throttled, delay={}ms", mqttDelay);
+        while (!stopped && !Thread.currentThread().isInterrupted()) {
             try {
                 MqttEnvelope msg = queue.take();
-                if (mqttClient != null) {
-                    mqttClient.publish(msg.getAddress(), msg.getMessage());
-                    log.debug("Sending MQTT message to " + msg.getAddress());
-                } else {
-                    log.error("MQTT client not initialized");
+                var client = mqttClient;
+                if (client == null || !client.getState().isConnected()) {
+                    if (client != null && disconnectWarnings.tryAcquire()) {
+                        log.warn("MQTT client disconnected (state={}), dropping queued command for {} (warnings limited to once per 30 seconds)",
+                                client.getState(), msg.getAddress());
+                    }
+                    continue;
                 }
-                Thread.sleep(mqttDelay);
-            }
-            catch (InterruptedException e) {
-                e.printStackTrace();
+                try {
+                    // A lost QoS 2 acknowledgement leaves delivery uncertain. A fresh
+                    // publish would be a different transaction and could repeat a command.
+                    client.publishWith()
+                            .topic(msg.getAddress())
+                            .payload(msg.getPayload())
+                            .qos(msg.getQos())
+                            .send();
+                    if (!stopped && mqttDelay > 0) Thread.sleep(mqttDelay);
+                } catch (RuntimeException e) {
+                    log.error("MQTT delivery to {} uncertain, skipping retry", msg.getAddress(), e);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
                 return;
-            } catch (MqttPersistenceException e) {
-                e.printStackTrace();
-            } catch (MqttException e) {
-                e.printStackTrace();
             }
         }
-
     }
 }

@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -378,7 +378,13 @@ public interface ApplicationMapper {
     @Select("SELECT COUNT(*) > 0 " +
             "FROM configurationApplications " +
             "WHERE configurationApplications.applicationVersionId=#{id}")
-    boolean isApplicationVersionUsedInConfigurations(@Param("id") Integer applicationVersionId);
+    boolean isApplicationVersionUsedInConfigurationApplications(@Param("id") Integer applicationVersionId);
+
+    /** Retained for binary compatibility with external plugins compiled against earlier v7 versions. */
+    @Deprecated
+    default boolean isApplicationVersionUsedInConfigurations(Integer applicationVersionId) {
+        return isApplicationVersionUsedInConfigurationApplications(applicationVersionId);
+    }
 
     @Select({SELECT_VERSION_BASE +
             "WHERE applicationVersions.id = #{id}"})
@@ -596,4 +602,47 @@ public interface ApplicationMapper {
             "WHERE applicationVersions.url ILIKE #{url} " +
             "LIMIT 1 "})
     List<Long> getMainAppWithUrl(@Param("url") String url);
+
+    // Called after deletion. Check all remaining versions across tenants and architectures in one scan.
+    // Match ApplicationDAO.normalizeFileUrl for legacy URLs, avoiding regex work for normal paths.
+    @Select("""
+            SELECT DISTINCT path FROM (
+                SELECT CASE WHEN strpos(replace(apk.url, '://', '/'), '//') > 0
+                    THEN regexp_replace(apk.url, '(^|[^:])/{2,}', '\\1/', 'g')
+                    ELSE apk.url END AS path
+                FROM applicationVersions v
+                CROSS JOIN LATERAL (VALUES (trim(v.url)), (trim(v.urlArmeabi)), (trim(v.urlArm64))) AS apk(url)
+                WHERE apk.url IS NOT NULL
+            ) normalized WHERE path = ANY(#{urls,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
+            """)
+    List<String> findReferencedApkUrls(@Param("urls") String[] urls);
+
+    @Update("UPDATE configurations SET mainAppId=#{newId} WHERE mainAppId=#{id} AND customerId=#{customerId}")
+    void changeConfigurationsMainApplicationForCustomer(
+            @Param("id") Integer id,
+            @Param("newId") Integer newId,
+            @Param("customerId") Integer customerId);
+
+    @Update("UPDATE configurations SET contentAppId=#{newId} WHERE contentAppId=#{id} AND customerId=#{customerId}")
+    void changeConfigurationsContentApplicationForCustomer(
+            @Param("id") Integer id,
+            @Param("newId") Integer newId,
+            @Param("customerId") Integer customerId);
+
+    @Select("SELECT COUNT(*) > 0 FROM configurations WHERE mainAppId=#{id}")
+    boolean isApplicationVersionUsedAsMainApp(@Param("id") Integer applicationVersionId);
+
+    @Select("SELECT COUNT(*) > 0 FROM configurations WHERE contentAppId=#{id}")
+    boolean isApplicationVersionUsedAsContentApp(@Param("id") Integer applicationVersionId);
+
+    // Scope the replacement lookup to the owning customer's application versions so the
+    // rebind on deletion can never select (and then apply) a version outside the app's customer.
+    @Select("SELECT applicationVersions.id FROM applicationVersions "
+            + "INNER JOIN applications ON applications.id = applicationVersions.applicationId "
+            + "WHERE applicationVersions.applicationId = #{appId} AND applicationVersions.id <> #{excludeId} "
+            + "AND applications.customerId = #{customerId} "
+            + "ORDER BY mdm_app_version_comparison_index(applicationVersions.version) DESC, applicationVersions.id DESC LIMIT 1")
+    Integer findReplacementVersionId(@Param("appId") Integer applicationId,
+            @Param("excludeId") Integer excludeVersionId,
+            @Param("customerId") Integer customerId);
 }

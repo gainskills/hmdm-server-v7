@@ -8,6 +8,7 @@ import { isSuperAdminGuard } from './shared/guards/is-super-admin.guard';
 import { loadRemoteModule } from '@angular-architects/native-federation';
 import { isLicensesAvailableGuard } from './shared/guards/is-licenses-available.guard';
 import { isPluginValidGuard } from './shared/guards/is-plugin-valid.guard';
+import { hasPermissionGuard } from './shared/guards/has-permission.guard';
 import { unsavedConfigurationGuard } from './shared/guards/unsaved-configuration.guard';
 
 export const routes: Routes = [
@@ -85,6 +86,7 @@ export const routes: Routes = [
       },
       {
         path: 'files',
+        canActivate: [hasPermissionGuard('files')],
         loadComponent: () => import('./files/pages/files/files').then((m) => m.Files),
       },
       {
@@ -94,17 +96,20 @@ export const routes: Routes = [
 
       {
         path: 'applications',
+        canActivate: [hasPermissionGuard('applications')],
         loadComponent: () =>
           import('./applications/pages/applications/applications').then((m) => m.Applications),
       },
       {
         path: 'applications/:applicationId/versions',
+        canActivate: [hasPermissionGuard('applications')],
         loadComponent: () =>
           import('./applications/pages/versions/versions').then((m) => m.Versions),
       },
 
       {
         path: 'configurations',
+        canActivate: [hasPermissionGuard('configurations')],
         loadComponent: () =>
           import('./configurations/pages/configurations/configurations').then(
             (m) => m.Configurations,
@@ -112,6 +117,7 @@ export const routes: Routes = [
       },
       {
         path: 'configurations/details',
+        canActivate: [hasPermissionGuard('configurations')],
         loadComponent: () =>
           import('./configurations/pages/configuration-details/configuration-details').then(
             (m) => m.ConfigurationDetails,
@@ -120,6 +126,7 @@ export const routes: Routes = [
       },
       {
         path: 'configurations/details/:configurationId',
+        canActivate: [hasPermissionGuard('configurations')],
         loadComponent: () =>
           import('./configurations/pages/configuration-details/configuration-details').then(
             (m) => m.ConfigurationDetails,
@@ -129,22 +136,27 @@ export const routes: Routes = [
 
       {
         path: 'settings/roles',
+        canActivate: [hasPermissionGuard('settings')],
         loadComponent: () => import('./settings/pages/roles/roles').then((m) => m.Roles),
       },
       {
         path: 'settings/users',
+        canActivate: [hasPermissionGuard('settings')],
         loadComponent: () => import('./settings/pages/users/users').then((m) => m.Users),
       },
       {
         path: 'settings/icons',
+        canActivate: [hasPermissionGuard('settings')],
         loadComponent: () => import('./settings/pages/icons/icons').then((m) => m.Icons),
       },
       {
         path: 'settings/groups',
+        canActivate: [hasPermissionGuard('settings')],
         loadComponent: () => import('./settings/pages/groups/groups').then((m) => m.Groups),
       },
       {
         path: 'settings/general',
+        canActivate: [hasPermissionGuard('settings')],
         loadComponent: () =>
           import('./settings/pages/general-settings/general-settings').then(
             (m) => m.GeneralSettings,
@@ -152,11 +164,18 @@ export const routes: Routes = [
       },
       {
         path: 'settings/devices',
+        canActivate: [hasPermissionGuard('settings')],
         loadComponent: () =>
           import('./settings/pages/devices-table/devices-table').then((m) => m.DevicesTable),
       },
-      ...(window as any).__DYNPLUGINS__?.map((route: any) => ({
-        canActivate: [isPluginValidGuard(route.identifier)],
+      {
+        path: 'settings/plugins',
+        canActivate: [hasPermissionGuard('plugins_customer_access_management')],
+        loadComponent: () =>
+          import('./settings/pages/plugins/plugins').then((m) => m.PluginsSettings),
+      },
+      ...((window as any).__DYNPLUGINS__ ?? []).map((route: any) => ({
+        canMatch: [isPluginValidGuard(route)],
         path: route.path,
         loadChildren: () =>
           loadRemoteModule(route.identifier, `./routes`).then((m) => m.MFE_ROUTES),

@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URL;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -124,6 +125,10 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
         // from it (package ID, version)
         final String filePath = application.getFilePath();
         if (filePath != null && !filePath.trim().isEmpty()) {
+            if (!FileUtil.isUploadedTmpFile(filePath, System.getProperty("java.io.tmpdir"))) {
+                log.error("Rejecting application APK outside temp directory: {}", filePath);
+                throw new DAOException("Invalid uploaded .apk-file path");
+            }
             final int customerId = SecurityContext.get().getCurrentUser().get().getCustomerId();
             Customer customer = customerDAO.findById(customerId);
 
@@ -327,7 +332,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
                 () -> this.mapper.findById(applicationVersion.getApplicationId()),
                 SecurityException::onApplicationAccessViolation
         );
-        
+
         guardDuplicateAppVersion(application, applicationVersion);
 
         String existingUrl = dbApplicationVersion.getUrl();
@@ -339,7 +344,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
             applicationVersion.setUrl(null);
         }
         final String newUrl = applicationVersion.getUrl();
-        
+
         boolean urlChanged = newUrl == null && existingUrl != null ||
                 newUrl != null && existingUrl == null ||
                 newUrl != null && !newUrl.equals(existingUrl);
@@ -357,7 +362,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
         this.mapper.recalculateLatestVersion(application.getId());
 
         final Integer newLatestVersionId = this.mapper.findById(applicationVersion.getApplicationId()).getLatestVersion();
-        if (!currentLatestVersionId.equals(newLatestVersionId)) {
+        if (!java.util.Objects.equals(currentLatestVersionId, newLatestVersionId) && newLatestVersionId != null) {
             final ApplicationVersion newLatestVersion = this.mapper.findVersionById(newLatestVersionId);
             doAutoUpdateToApplicationVersion(newLatestVersion);
         }
@@ -370,8 +375,19 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
      * @param id an ID of an application to delete.
      * @throws SecurityException if current user is not granted a permission to delete the specified application.
      */
-    @Transactional
     public void removeApplicationById(Integer id, boolean removeApk) {
+        List<ApplicationVersion> versions = this.removeApplicationRecordById(id);
+
+        if (removeApk) {
+            SecurityContext.get().getCurrentCustomerId().ifPresent(customerId -> {
+                Customer customer = customerDAO.findById(customerId);
+                removeUnusedApks(customer, versions);
+            });
+        }
+    }
+
+    @Transactional
+    protected List<ApplicationVersion> removeApplicationRecordById(Integer id) {
         Application dbApplication = this.mapper.findById(id);
         if (dbApplication != null && dbApplication.isCommonApplication()) {
             if (!SecurityContext.get().isSuperAdmin()) {
@@ -393,26 +409,44 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
                 SecurityException::onApplicationAccessViolation
         );
 
-        if (removeApk) {
-            final int customerId = SecurityContext.get().getCurrentUser().get().getCustomerId();
-            final Customer customer = customerDAO.findById(customerId);
-            for (ApplicationVersion version : versions) {
-                removeVersionApk(customer, version.getId(), version.getUrl());
-                removeVersionApk(customer, version.getId(), version.getUrlArmeabi());
-                removeVersionApk(customer, version.getId(), version.getUrlArm64());
-            }
-        }
-
+        return versions;
     }
 
-    private void removeVersionApk(Customer customer, Integer id, String url) {
-        if (url != null && !url.trim().isEmpty()) {
-            final String apkFile = FileUtil.translateURLToLocalFilePath(customer, url, baseUrl);
-            if (apkFile != null) {
-                final boolean deleted = FileUtil.deleteFile(customer, filesDirectory, apkFile);
-                if (!deleted) {
-                    log.warn("Could not delete the APK-file {} related to deleted application version #{}", apkFile, id);
+    private void removeUnusedApks(Customer customer, List<ApplicationVersion> versions) {
+        if (customer == null) return;
+        Map<String, String> candidates = new HashMap<>();
+        for (ApplicationVersion version : versions) {
+            for (String url : getVersionUrls(version)) {
+                String path = FileUtil.translateURLToLocalFilePath(customer, url, baseUrl);
+                if (path != null && !path.isEmpty()) candidates.put(url, path);
+            }
+        }
+        if (candidates.isEmpty()) return;
+
+        mapper.findReferencedApkUrls(candidates.keySet().toArray(String[]::new)).forEach(candidates::remove);
+        if (candidates.isEmpty()) return;
+
+        final Path base;
+        try {
+            Path root = Path.of(filesDirectory).toRealPath();
+            String directory = customer.getFilesDir();
+            base = directory == null || directory.isEmpty() ? root : root.resolve(directory);
+            if (!base.startsWith(root) || !base.equals(base.toRealPath())) return;
+        } catch (IOException | InvalidPathException e) {
+            log.warn("Could not resolve customer directory for APK cleanup", e);
+            return;
+        }
+        for (String path : candidates.values()) {
+            try {
+                Path relative = Path.of(path);
+                // Only unlink the exact local file. Reject traversal and symlink aliases.
+                if (relative.isAbsolute() || !relative.toString().equals(path) || !relative.normalize().equals(relative)) continue;
+                Path file = base.resolve(relative);
+                if (file.startsWith(base) && Files.isRegularFile(file) && file.equals(file.toRealPath())) {
+                    Files.delete(file);
                 }
+            } catch (IOException | InvalidPathException e) {
+                log.warn("Could not delete unused APK {}", path, e);
             }
         }
     }
@@ -630,6 +664,17 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
         return this.mapper.findById(id);
     }
 
+    public Application getApplicationById(int id) {
+        Application app = this.mapper.findById(id);
+        if (app == null || app.isCommonApplication() || SecurityContext.get().isSuperAdmin()) {
+            return app;
+        }
+        return SecurityContext.get().getCurrentCustomerId()
+                .filter(customerId -> customerId.equals(app.getCustomerId()))
+                .map(customerId -> app)
+                .orElseThrow(() -> SecurityException.onApplicationAccessViolation(app));
+    }
+
     public ApplicationVersion findApplicationVersionById(int id) {
         return this.mapper.findVersionById(id);
     }
@@ -754,7 +799,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
             }
         }
     }
-    
+
     public void turnApplicationIntoCommon(Integer id) {
         if (SecurityContext.get().isSuperAdmin()) {
             final Map<File, File> filesToCopy = new HashMap<>();
@@ -886,7 +931,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
         final Set<String> usedFiles = new HashSet<>(this.mapper.getCustomerConfigurationFilePaths(customer.getId()));
         for (String url : urls) {
             // Some stored URLs contain duplicated slashes, collapse them (except in the protocol part)
-            final String normalizedUrl = url.trim().replaceAll("(?<!:)/{2,}", "/");
+            final String normalizedUrl = normalizeFileUrl(url);
             final String path = FileUtil.translateURLToLocalFilePath(customer, normalizedUrl, baseUrl);
             if (path != null && new File(root, path).isFile()) {
                 usedFiles.add(path);
@@ -913,11 +958,16 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
      * @param version an application version.
      * @return a set of unique file URLs.
      */
+    // Older uploads sometimes have a doubled slash before the filename.
+    private static String normalizeFileUrl(String url) {
+        return url.trim().replaceAll("(?<!:)/{2,}", "/");
+    }
+
     private Set<String> getVersionUrls(ApplicationVersion version) {
         final Set<String> urls = new HashSet<>();
         for (String url : new String[] {version.getUrl(), version.getUrlArmeabi(), version.getUrlArm64()}) {
             if (url != null && !url.trim().isEmpty()) {
-                urls.add(url);
+                urls.add(normalizeFileUrl(url));
             }
         }
         return urls;
@@ -977,9 +1027,49 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
                             .orElse(true)) {
                 throw SecurityException.onApplicationVersionAccessViolation(id);
             }
-            boolean used = this.mapper.isApplicationVersionUsedInConfigurations(id);
-            if (used) {
+            if (this.mapper.isApplicationVersionUsedInConfigurationApplications(id)) {
                 throw new ApplicationReferenceExistsException(id, "configurations");
+            }
+
+            boolean usedAsMain = this.mapper.isApplicationVersionUsedAsMainApp(id);
+            boolean usedAsContent = this.mapper.isApplicationVersionUsedAsContentApp(id);
+            if (usedAsMain || usedAsContent) {
+                // Scope the replacement lookup and the rebind to the application's owning
+                // customer, so deleting a per-customer version can never repoint another tenant's
+                // configurations. A common application is super-admin-only (checked above) and is
+                // intentionally shared across tenants, so its rebind stays cross-tenant (unscoped).
+                final int appCustomerId = dbApplication.getCustomerId();
+                final boolean shared = dbApplication.isCommonApplication();
+                Integer replacementVersionId =
+                        this.mapper.findReplacementVersionId(dbApplication.getId(), id, appCustomerId);
+                if (replacementVersionId == null) {
+                    throw new ApplicationReferenceExistsException(id, "configurations");
+                }
+                if (usedAsMain) {
+                    if (shared) {
+                        this.mapper.changeConfigurationsMainApplication(id, replacementVersionId);
+                    } else {
+                        this.mapper.changeConfigurationsMainApplicationForCustomer(
+                                id, replacementVersionId, appCustomerId);
+                    }
+                }
+                if (usedAsContent) {
+                    if (shared) {
+                        this.mapper.changeConfigurationsContentApplication(id, replacementVersionId);
+                    } else {
+                        this.mapper.changeConfigurationsContentApplicationForCustomer(
+                                id, replacementVersionId, appCustomerId);
+                    }
+                }
+
+                // Safety net: the rebind above is customer-scoped for per-customer apps, so a stray
+                // cross-tenant reference (only possible from pre-existing bad data the app never
+                // creates) would survive it. Re-check globally and abort with the domain exception
+                // rather than letting the delete below fail with a raw FK violation.
+                if (this.mapper.isApplicationVersionUsedAsMainApp(id)
+                        || this.mapper.isApplicationVersionUsedAsContentApp(id)) {
+                    throw new ApplicationReferenceExistsException(id, "configurations");
+                }
             }
 
             this.mapper.removeApplicationVersionById(id);
@@ -1017,15 +1107,8 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
             return;
         }
 
-        final String url = version.getUrl();
-        final String urlArmeabi = version.getUrlArmeabi();
-        final String urlArm64 = version.getUrlArm64();
-
         this.removeApplicationVersionById(id);
-
-        removeVersionApk(customer, id, url);
-        removeVersionApk(customer, id, urlArmeabi);
-        removeVersionApk(customer, id, urlArm64);
+        removeUnusedApks(customer, List.of(version));
     }
 
     /**
@@ -1058,6 +1141,10 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
 
         final String filePath = applicationVersion.getFilePath();
         if (filePath != null && !filePath.trim().isEmpty()) {
+            if (!FileUtil.isUploadedTmpFile(filePath, System.getProperty("java.io.tmpdir"))) {
+                log.error("Rejecting application version APK outside temp directory: {}", filePath);
+                throw new DAOException("Invalid uploaded .apk-file path");
+            }
             final int customerId = SecurityContext.get().getCurrentUser().get().getCustomerId();
             Customer customer = customerDAO.findById(customerId);
 
@@ -1071,6 +1158,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
             if (movedFile != null) {
                 final String fileName = movedFile.getAbsolutePath();
                 final APKFileDetails apkFileDetails = this.apkFileAnalyzer.analyzeFile(fileName);
+                appPkg.set(apkFileDetails.getPkg());
 
                 // If URL is not specified explicitly for new app then set the application URL to reference to that
                 // file

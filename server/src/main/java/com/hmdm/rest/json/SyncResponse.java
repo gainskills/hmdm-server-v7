@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,6 +37,19 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public class SyncResponse implements Serializable, SyncResponseInt {
 
     private static final long serialVersionUID = 7961923794459303328L;
+
+    @Schema(description = "Optional MQTT endpoint reachable by devices")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String mqttUrl;
+
+    @Override
+    public String getMqttUrl() {
+        return mqttUrl;
+    }
+
+    public void setMqttUrl(String mqttUrl) {
+        this.mqttUrl = mqttUrl == null || mqttUrl.isBlank() ? null : mqttUrl;
+    }
 
     @Schema(description = "A background color to use when running MDM application")
     private String backgroundColor;

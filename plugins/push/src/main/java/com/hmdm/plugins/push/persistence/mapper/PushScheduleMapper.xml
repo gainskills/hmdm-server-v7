@@ -4,7 +4,7 @@
   ~ Headwind MDM: Open Source Android MDM Software
   ~ https://h-mdm.com
   ~
-  ~ Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+  ~ Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
   ~
   ~ Licensed under the Apache License, Version 2.0 (the "License");
   ~ you may not use this file except in compliance with the License.
@@ -23,20 +23,11 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hmdm.plugins.push.persistence.mapper.PushScheduleMapper">
 
-    <select id="findAll"
-            parameterType="com.hmdm.plugins.push.rest.json.PushScheduleFilter"
-            resultType="com.hmdm.plugins.push.persistence.domain.PluginPushSchedule">
-        SELECT tasks.*, devices.number deviceNumber, groups.name groupName, configurations.name configurationName,
-        CASE
-          WHEN tasks.scope='device' THEN devices.number
-          WHEN tasks.scope='group' THEN groups.name
-          WHEN tasks.scope='configuration' THEN configurations.name
-          ELSE 'all'
-        END AS target
+    <sql id="filteredSchedules">
         FROM plugin_push_schedule tasks
-        LEFT JOIN devices ON devices.id=tasks.deviceId
-        LEFT JOIN groups ON groups.id=tasks.groupId
-        LEFT JOIN configurations ON configurations.id=tasks.configurationId
+        LEFT JOIN devices ON devices.id = tasks.deviceId AND devices.customerId = tasks.customerId
+        LEFT JOIN groups ON groups.id = tasks.groupId AND groups.customerId = tasks.customerId
+        LEFT JOIN configurations ON configurations.id = tasks.configurationId AND configurations.customerId = tasks.customerId
         WHERE
             tasks.customerId = #{customerId}
         <if test="messageFilter != null">
@@ -49,7 +40,20 @@
             configurations.name ILIKE #{messageFilter}
             )
         </if>
-        ORDER BY id
+    </sql>
+
+    <select id="findAll"
+            parameterType="com.hmdm.plugins.push.rest.json.PushScheduleFilter"
+            resultType="com.hmdm.plugins.push.persistence.domain.PluginPushSchedule">
+        SELECT tasks.*, devices.number deviceNumber, groups.name groupName, configurations.name configurationName,
+        CASE
+          WHEN tasks.scope='device' THEN devices.number
+          WHEN tasks.scope='group' THEN groups.name
+          WHEN tasks.scope='configuration' THEN configurations.name
+          ELSE 'all'
+        END AS target
+        <include refid="filteredSchedules"/>
+        ORDER BY tasks.id
         OFFSET (#{pageNum} - 1) * #{pageSize}
         LIMIT #{pageSize}
     </select>
@@ -57,22 +61,8 @@
     <select id="countAll"
             parameterType="com.hmdm.plugins.push.rest.json.PushScheduleFilter"
             resultType="long">
-        SELECT COUNT(*) as counter FROM plugin_push_schedule tasks
-        LEFT JOIN devices ON devices.id=tasks.deviceId
-        LEFT JOIN groups ON groups.id=tasks.groupId
-        LEFT JOIN configurations ON configurations.id=tasks.configurationId
-        WHERE
-        tasks.customerId = #{customerId}
-        <if test="messageFilter != null">
-            AND (
-            tasks.messageType ILIKE #{messageFilter} OR
-            tasks.payload ILIKE #{messageFilter} OR
-            tasks.comment ILIKE #{messageFilter} OR
-            devices.number ILIKE #{messageFilter} OR
-            groups.name ILIKE #{messageFilter} OR
-            configurations.name ILIKE #{messageFilter}
-            )
-        </if>
+        SELECT COUNT(*) as counter
+        <include refid="filteredSchedules"/>
     </select>
 
 </mapper>

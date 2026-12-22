@@ -3,7 +3,7 @@
  * Headwind MDM: Open Source Android MDM Software
  * https://h-mdm.com
  *
- * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Copyright (C) 2019 Headwind Solutions LLC (https://h-mdm.com)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -194,6 +194,11 @@ public class DeviceInfoResource {
     @Produces(MediaType.APPLICATION_JSON)
     @Path("/search")
     public Response lookupDevices(@QueryParam("filter") String filter, @QueryParam("limit") int limit) {
+        if (!SecurityContext.get().hasPermission("plugin_deviceinfo_access")) {
+            logger.warn("Unauthorized attempt to lookup devices in deviceinfo plugin by user {}",
+                    SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
         try {
             final List<DeviceLookupItem> devices = this.deviceDAO.findDevices(filter, limit);
             return Response.OK(devices);
