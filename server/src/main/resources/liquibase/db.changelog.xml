@@ -2719,4 +2719,14 @@
         </rollback>
     </changeSet>
 
+    <changeSet id="23.12.26-12:00" author="max77" context="common">
+        <comment>#30642: replace the public QR code keys once again: on fresh installs the init script
+            inserted them after the changeset 26.11.26-18:00 had been applied</comment>
+        <sql>
+            UPDATE configurations SET qrCodeKey = DEFAULT WHERE qrCodeKey IN ('6fb9c8dc81483173a0c0e9f8b2e46be1', '8e6ca072ddb926a1af61578dfa9fc334', '350e0fb7fc3f4b7fe61cac75fd43818f', '63cf7b3acae2a2cbd6242274667050f2', '62f0f78bd0e593125ed976f6e2350dcb');
+        </sql>
+        <rollback>
+        </rollback>
+    </changeSet>
+
 </databaseChangeLog>
