@@ -73,7 +73,7 @@ export class ConfigurationService {
 
   searchConfigurations(term: string): Observable<TConfigurationDTO[]> {
     const url = term
-      ? `rest/private/configurations/search/${term}`
+      ? `rest/private/configurations/search/${encodeURIComponent(term)}`
       : 'rest/private/configurations/search';
 
     return this.http

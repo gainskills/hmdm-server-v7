@@ -100,4 +100,8 @@ public interface UploadedFileMapper {
     long countExternalDuplicates(@Param("id") Integer id,
                                  @Param("customerId") Integer customerId,
                                  @Param("externalUrl") String externalUrl);
+
+    @Select("SELECT COUNT(*) FROM uploadedFiles WHERE customerId = #{customerId} " +
+            "AND id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})")
+    int countOwnedFiles(@Param("customerId") int customerId, @Param("ids") Integer[] ids);
 }

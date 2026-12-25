@@ -113,8 +113,16 @@ public interface UserMapper {
     @Select("SELECT hintKey FROM userHints WHERE userId = #{id}")
     List<String> getShownHints(@Param("id") Integer userId);
 
-    @Select("SELECT true FROM userdevicegroupsaccess a INNER JOIN devicegroups g ON a.groupId = g.groupId " +
-            "WHERE a.userId = #{userId} AND g.deviceId = #{deviceId}")
+    @Select("SELECT COUNT(*) FROM groups WHERE customerId = #{customerId} " +
+            "AND id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})")
+    int countOwnedGroups(@Param("customerId") int customerId, @Param("ids") Integer[] ids);
+
+    @Select("SELECT COUNT(*) FROM configurations WHERE customerId = #{customerId} " +
+            "AND id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})")
+    int countOwnedConfigurations(@Param("customerId") int customerId, @Param("ids") Integer[] ids);
+
+    @Select("SELECT EXISTS(SELECT 1 FROM userdevicegroupsaccess a INNER JOIN devicegroups g ON a.groupId = g.groupId " +
+            "WHERE a.userId = #{userId} AND g.deviceId = #{deviceId})")
     Boolean hasDeviceAccess(@Param("userId") Integer userId, @Param("deviceId") Integer deviceId);
 
     @Insert("INSERT INTO userHints (userId, hintKey) VALUES (#{userId}, #{hintKey})")

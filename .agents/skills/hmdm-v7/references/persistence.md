@@ -2,13 +2,13 @@
 
 ## Multi-Tenant Isolation & Authorization
 
-### Scope every query, `JOIN`, and `DELETE` by `customerId`
+### Scope every query, `JOIN`, and `DELETE` by `customerId` and device-group access
 
-Never execute `DELETE`/`UPDATE`/`SELECT` by integer ID alone unless guarded by `AbstractDAO` (`getSingleRecord`/`updateById`) or explicit `AND customerId = #{customerId}` (including `AlertMapper.purgeRecords`, `MessageMapper.deleteMessage`, and `LEFT JOIN`s in `PostgresDeviceLogMapper.xml` and `PushScheduleMapper.xml`).
+Never execute `DELETE`/`UPDATE`/`SELECT` by integer ID alone unless guarded by `AbstractDAO` (`getSingleRecord`/`updateById`) or explicit `AND customerId = #{customerId}` (including `AlertMapper.purgeRecords`, `MessageMapper.deleteMessage`, and every `LEFT JOIN` in `AlertMapper.xml`, `IconMapper`, `UserMapper.xml`, `PostgresDeviceLogMapper.xml`, and `PushScheduleMapper.xml`). Enforce `users.allDevicesAvailable = TRUE OR EXISTS (... userDeviceGroupsAccess ...)` consistently across device, `devicelog`, `messaging`, and `push` search/count queries, and never resolve org-admin users globally by blank email (`CustomerResource`).
 
-### Validate all client-supplied foreign IDs
+### Validate all client-supplied foreign IDs at the DAO layer
 
-Verify `deviceId`, `groupId`, `configurationId`, and `applicationId` belong to the current customer (or `common` for apps) before persisting rules, schedules, or devices.
+Verify `fileId`, `deviceId`, `groupId`, `configurationId`, `applicationId`, `applicationVersionId`, `mainAppId`, and `contentAppId` belong to the current customer (or `common` / `customers.master` for apps) in batched DAO queries (`ConfigurationDAO`, `IconDAO`, `UserDAO`, `DeviceDAO`, `UploadedFileDAO`, `ApplicationDAO`) before persisting rules, schedules, configs, icons, user access lists, or devices — do not rely solely on REST-layer filtering. Keep multi-table DAO mutations (`UserDAO.insert`/`updateUserMainDetails`) `@Transactional`.
 
 ### Preserve out-of-scope groups for restricted users
 
@@ -35,9 +35,15 @@ Event listeners running on `BackgroundTaskRunnerService` (e.g., `CustomerCreated
 
 For APK URL normalization use capture-group replacements (e.g., `regexp_replace(url, '(^|[^:])/{2,}', '\\1/', 'g')`) and add MyBatis SQL unit tests (`ApplicationMapperSqlTest`).
 
-### Concurrent index migrations
+### SQL safety, MyBatis conventions & exports
 
-Add PostgreSQL indexes on live tables using `runAlways="true"` and `runInTransaction="false"` with 3 steps (invalid-index cleanup, existing-definition guard, `CREATE INDEX CONCURRENTLY`) and explicit `<rollback>DROP INDEX CONCURRENTLY IF EXISTS ...</rollback>`.
+- Add `LIMIT 1` or `SELECT EXISTS(...)` on non-unique single-row queries (`UserMapper.hasDeviceAccess`, `DeviceMapper` IMEI/serial/oldNumber/case-insensitive lookups, scalar subqueries) so duplicate rows never throw `TooManyResultsException`.
+- Use bind parameters `#{...}` instead of `${...}` for integer IDs; null-guard `sortValue`/`sortDirection` with `'literal'.equals(var)` in MyBatis OGNL; verify filtered collections are non-empty before `<foreach>` inserts; avoid coupling core mappers (`AlertMapper`) to optional plugin tables (`plugin_devicelog_settings`).
+- For CSV exports, set `fetchSize` on MyBatis `Cursor` queries (avoid O(N²) `OFFSET` loops), use `StandardCharsets.UTF_8`, flush `CSVWriter` without closing the servlet `OutputStream`, and sanitize formula prefixes consistently.
+
+### Concurrent index migrations & Liquibase hygiene
+
+Add PostgreSQL indexes on live tables using `runAlways="true"` and `runInTransaction="false"` with 3 steps (invalid-index cleanup, existing-definition guard, `CREATE INDEX CONCURRENTLY`) and explicit `<rollback>DROP INDEX CONCURRENTLY IF EXISTS ...</rollback>`. Never hardcode `VALUES (3, ...)` in `userRolePermissions` inserts (use `SELECT id, ... FROM userroles WHERE id IN (...)`), verify rollback table names (`permissions`, `settings`), and keep existing `logicalFilePath` and released `changeSet id` values immutable.
 
 ### Bulk insert batching
 

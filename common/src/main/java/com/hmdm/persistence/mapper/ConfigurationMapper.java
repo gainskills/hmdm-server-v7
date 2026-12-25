@@ -237,4 +237,21 @@ public interface ConfigurationMapper {
 
     @Delete({"DELETE FROM configurationFiles WHERE configurationId = #{id}"})
     void removeConfigurationFilesById(@Param("id") Integer configurationId);
+
+    @Select("SELECT COUNT(*) FROM uploadedFiles WHERE customerId = #{customerId} " +
+            "AND id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})")
+    int countOwnedFiles(@Param("customerId") int customerId, @Param("ids") Integer[] ids);
+
+    @Select("SELECT COUNT(*) FROM applications a " +
+            "INNER JOIN customers c ON c.id = a.customerId " +
+            "WHERE (a.customerId = #{customerId} OR c.master = TRUE) " +
+            "AND a.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})")
+    int countAccessibleApplications(@Param("customerId") int customerId, @Param("ids") Integer[] ids);
+
+    @Select("SELECT COUNT(*) FROM applicationVersions av " +
+            "INNER JOIN applications a ON a.id = av.applicationId " +
+            "INNER JOIN customers c ON c.id = a.customerId " +
+            "WHERE (a.customerId = #{customerId} OR c.master = TRUE) " +
+            "AND av.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})")
+    int countAccessibleApplicationVersions(@Param("customerId") int customerId, @Param("ids") Integer[] ids);
 }

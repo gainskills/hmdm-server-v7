@@ -29,6 +29,7 @@ import com.google.inject.Module;
 import com.google.inject.Stage;
 import com.google.inject.servlet.GuiceServletContextListener;
 import com.hmdm.util.BackgroundTaskRunnerService;
+import com.hmdm.util.StringUtil;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletContextEvent;
 import java.util.List;
@@ -66,7 +67,10 @@ public abstract class AbstractPluginInitializer extends GuiceServletContextListe
     @Override
     public void contextInitialized(ServletContextEvent servletContextEvent) {
         this.context = servletContextEvent.getServletContext();
-        this.coreContext = this.context.getContext("/");
+        String coreContextPath = StringUtil.resolveParameter(
+                this.context.getInitParameter("core.context.path"), "/");
+        ServletContext resolvedCore = this.context.getContext(coreContextPath);
+        this.coreContext = resolvedCore != null ? resolvedCore : this.context;
 
         // The core application configures the shared SLF4J provider.
         super.contextInitialized(servletContextEvent);

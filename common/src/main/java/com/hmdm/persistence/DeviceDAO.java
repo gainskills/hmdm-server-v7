@@ -370,6 +370,18 @@ public class DeviceDAO extends AbstractDAO<Device> {
     public void saveDeviceApplicationSettings(Integer deviceId, List<ApplicationSetting> applicationSettings) {
         final Device dbDevice = getDeviceById(deviceId);
         if (dbDevice != null) {
+            if (applicationSettings != null && !applicationSettings.isEmpty()) {
+                Set<Integer> appIds = new LinkedHashSet<>();
+                for (ApplicationSetting setting : applicationSettings) {
+                    if (setting == null || setting.getApplicationId() == null || setting.getApplicationId() <= 0) {
+                        throw SecurityException.onApplicationAccessViolation(0);
+                    }
+                    appIds.add(setting.getApplicationId());
+                }
+                if (this.mapper.countAccessibleApplications(dbDevice.getCustomerId(), appIds.toArray(Integer[]::new)) != appIds.size()) {
+                    throw SecurityException.onCustomerDataAccessViolation(dbDevice.getCustomerId(), 0, "application");
+                }
+            }
             this.mapper.deleteDeviceApplicationSettings(dbDevice.getId());
             // An empty list would produce "INSERT ... VALUES" with no rows
             if (applicationSettings != null && !applicationSettings.isEmpty()) {
@@ -422,7 +434,7 @@ public class DeviceDAO extends AbstractDAO<Device> {
                     ChartItem item3 = new ChartItem();
                     item3.setStringAttr("red");
                     filter.setMinOnlineTime(0l);
-                    filter.setMaxOnlineTime(now - 3600*1000l);
+                    filter.setMaxOnlineTime(now - 3600*4000l);
                     item3.setNumber(this.mapper.countAllDevicesForSummary(filter));
                     result.add(item3);
 
@@ -499,7 +511,7 @@ public class DeviceDAO extends AbstractDAO<Device> {
                             condition.getMaxEnrollTime(),
                             condition.getMinOnlineTime(),
                             condition.getMaxOnlineTime(),
-                            condition.getConfigIds()
+                            configIds != null ? configIds : condition.getConfigIds()
                     );
                     List<SummaryConfigItem> result = mapper.countDevicesByConfig(filter);
                     if (topConfigs != null) {
@@ -515,9 +527,12 @@ public class DeviceDAO extends AbstractDAO<Device> {
                                 }
                             }
                             if (zero) {
-                                // Result not present, which means zero value
-                                baseItem.setCounter(0);
-                                result1.add(baseItem);
+                                // Result not present, which means zero value; copy to avoid mutating topConfigs
+                                SummaryConfigItem zeroItem = new SummaryConfigItem();
+                                zeroItem.setId(baseItem.getId());
+                                zeroItem.setName(baseItem.getName());
+                                zeroItem.setCounter(0);
+                                result1.add(zeroItem);
                             }
                         }
                         return result1;
@@ -538,7 +553,8 @@ public class DeviceDAO extends AbstractDAO<Device> {
                         month = 0;
                         year++;
                     }
-                    c.set(year, month, 0, 0, 0);
+                    c.set(year, month, 1, 0, 0, 0);
+                    c.set(Calendar.MILLISECOND, 0);
                     long startTime = c.getTimeInMillis();
                     long endTime = 0;
                     for (int i = 0; i < 12; i++) {
@@ -548,7 +564,8 @@ public class DeviceDAO extends AbstractDAO<Device> {
                             month = 0;
                             year++;
                         }
-                        c.set(year, month, 0, 0, 0);
+                        c.set(year, month, 1, 0, 0, 0);
+                        c.set(Calendar.MILLISECOND, 0);
                         endTime = c.getTimeInMillis();
 
                         DeviceSummaryRequest filter = new DeviceSummaryRequest(

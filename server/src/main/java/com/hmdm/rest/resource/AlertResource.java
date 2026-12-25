@@ -52,8 +52,6 @@ import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -68,9 +66,6 @@ public class AlertResource {
 
     // A logging service
     private static final Logger logger  = LoggerFactory.getLogger(AlertResource.class);
-
-    // An executor for the log records upload tasks
-    private final ExecutorService executor = Executors.newFixedThreadPool(5);
 
     /**
      * <p>An interface to alert records persistence layer.</p>

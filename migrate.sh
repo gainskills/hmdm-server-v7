@@ -35,11 +35,11 @@ cp -rL "$TOMCAT_DIR_OLD/work" "$TOMCAT_DIR_NEW"
 if [[ -d "$TOMCAT_DIR_OLD/ssl" ]]; then
     cp -r "$TOMCAT_DIR_OLD/ssl" "$TOMCAT_DIR_NEW"
 fi
-cp "$TOMCAT_DIR_OLD/conf/server.xml" "$TOMCAT_DIR_NEW/conf/server.xml.tomcat9.bak"
+install -m 0640 -o root -g "$TOMCAT_USER" "$TOMCAT_DIR_OLD/conf/server.xml" "$TOMCAT_DIR_NEW/conf/server.xml.tomcat9.bak"
 echo "Saved Tomcat 9 server.xml to $TOMCAT_DIR_NEW/conf/server.xml.tomcat9.bak; merge custom TLS connectors into $TOMCAT_DIR_NEW/conf/server.xml manually."
 mkdir -p "$TOMCAT_DIR_NEW/conf/Catalina/localhost"
 chown root:"$TOMCAT_USER" "$TOMCAT_DIR_NEW/conf/Catalina/localhost"
-chmod 755 "$TOMCAT_DIR_NEW/conf/Catalina/localhost"
+chmod 750 "$TOMCAT_DIR_NEW/conf/Catalina/localhost"
 (
     umask 027
     tmp_root_xml=$(mktemp "$TOMCAT_DIR_NEW/conf/Catalina/localhost/.ROOT.XXXXXXXX")
@@ -77,7 +77,9 @@ chown -R root:"$TOMCAT_USER" "$TOMCAT_DIR_NEW/bin" "$TOMCAT_DIR_NEW/lib" "$TOMCA
 if [[ -d "$TOMCAT_DIR_NEW/ssl" ]]; then
     chown -R root:"$TOMCAT_USER" "$TOMCAT_DIR_NEW/ssl"
     chmod 750 "$TOMCAT_DIR_NEW/ssl"
-    find "$TOMCAT_DIR_NEW/ssl" -type f -exec chmod 640 {} +
+    find "$TOMCAT_DIR_NEW/ssl" -type f ! -name '.keystore_pass*' -exec chmod 640 {} +
+    find "$TOMCAT_DIR_NEW/ssl" -type f -name '*.fullchain.pem' -exec chmod 644 {} +
+    find "$TOMCAT_DIR_NEW/ssl" -type f -name '.keystore_pass*' -exec chmod 600 {} +
 fi
 chown -R "$TOMCAT_USER:$TOMCAT_USER" "$TOMCAT_DIR_NEW/work" "$TOMCAT_DIR_NEW/temp" "$TOMCAT_DIR_NEW/logs" "$TOMCAT_DIR_NEW/webapps"
 
@@ -89,7 +91,7 @@ systemctl start tomcat11
 # Update legacy Headwind MDM scripts if present (preserve scripts already using sort -V)
 for script in /opt/hmdm/letsencrypt-ssl.sh /opt/hmdm/update-web-app.sh; do
     if [[ -f "$script" ]]; then
-        sed -i 's|ls -d /var/lib/tomcat\* | tail -n1|ls -d /var/lib/tomcat* | sort -V | tail -n1|g' "$script"
+        sed -i 's#ls -d /var/lib/tomcat\* | tail -n1#ls -d /var/lib/tomcat* | sort -V | tail -n1#g' "$script"
     fi
 done
 if [[ -f /opt/hmdm/cpu_monitor.sh ]]; then

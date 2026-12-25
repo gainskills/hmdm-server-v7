@@ -63,14 +63,8 @@
         <id property="lastLoginFail" column="lastLoginFail" />
         <id property="alertLevel" column="alertLevel" />
         <association property="userRole" resultMap="userRoleLite"/>
-        <collection property="groups" ofType="com.hmdm.rest.json.LookupItem">
-            <result property="id" column="groupId"/>
-            <result property="name" column="groupName"/>
-        </collection>
-        <collection property="configurations" ofType="com.hmdm.rest.json.LookupItem">
-            <result property="id" column="configurationId"/>
-            <result property="name" column="configurationName"/>
-        </collection>
+        <collection property="groups" column="id" ofType="com.hmdm.rest.json.LookupItem" select="findUserGroups"/>
+        <collection property="configurations" column="id" ofType="com.hmdm.rest.json.LookupItem" select="findUserConfigurations"/>
     </resultMap>
 
     <resultMap id="userFull" type="User" extends="userLite">
@@ -86,6 +80,7 @@
     <select id="findAllUserRoles" resultMap="userRoleFull">
         SELECT userRoles.id     AS user_role_id,
                userRoles.name   AS user_role_name,
+               userRoles.description AS user_role_description,
                userRoles.superadmin   AS user_role_super_admin,
                permissions.id AS permission_id,
                permissions.name AS permission_name,
@@ -100,6 +95,22 @@
         SELECT * FROM users WHERE customerId=#{customerId} AND userRoleId=#{roleId} LIMIT 1
     </select>
 
+    <select id="findUserGroups" resultType="com.hmdm.rest.json.LookupItem">
+        SELECT groups.id AS id, groups.name AS name
+        FROM userDeviceGroupsAccess
+        INNER JOIN users ON users.id = userDeviceGroupsAccess.userId
+        INNER JOIN groups ON userDeviceGroupsAccess.groupId = groups.id AND groups.customerId = users.customerId
+        WHERE userDeviceGroupsAccess.userId = #{id}
+    </select>
+
+    <select id="findUserConfigurations" resultType="com.hmdm.rest.json.LookupItem">
+        SELECT configurations.id AS id, configurations.name AS name
+        FROM userConfigurationAccess
+        INNER JOIN users ON users.id = userConfigurationAccess.userId
+        INNER JOIN configurations ON userConfigurationAccess.configurationId = configurations.id AND configurations.customerId = users.customerId
+        WHERE userConfigurationAccess.userId = #{id}
+    </select>
+
     <sql id="userDataSelect">
         SELECT users.*,
                customers.master AS masterCustomer,
@@ -108,18 +119,12 @@
                userRoles.superadmin   AS user_role_super_admin,
                permissions.id AS permission_id,
                permissions.name AS permission_name,
-               permissions.superadmin AS permission_super_admin,
-               groups.id AS groupId, groups.name AS groupName,
-               configurations.id AS configurationId, configurations.name AS configurationName
+               permissions.superadmin AS permission_super_admin
         FROM users
                  INNER JOIN customers ON customers.id = users.customerId
                  INNER JOIN userRoles ON userRoles.id = users.userRoleId
                  LEFT JOIN userRolePermissions urp ON urp.roleid = userRoles.id
                  LEFT JOIN permissions ON urp.permissionid = permissions.id
-                 LEFT JOIN userDeviceGroupsAccess ON users.id = userDeviceGroupsAccess.userId
-                 LEFT JOIN groups ON userDeviceGroupsAccess.groupId = groups.id
-                 LEFT JOIN userConfigurationAccess ON users.id = userConfigurationAccess.userId
-                 LEFT JOIN configurations ON userConfigurationAccess.configurationId = configurations.id
     </sql>
 
     <select id="findByLogin" resultMap="userFull">

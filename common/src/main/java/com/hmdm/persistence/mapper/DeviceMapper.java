@@ -169,6 +169,16 @@ public interface DeviceMapper {
                                   @Param("userId") Integer restrictedUserId,
                                   @Param("ids") Integer[] ids);
 
+    @Select("""
+            SELECT COUNT(*)
+            FROM applications a
+            INNER JOIN customers c ON c.id = a.customerId
+            WHERE (a.customerId = #{customerId} OR c.master = TRUE)
+              AND a.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
+            """)
+    int countAccessibleApplications(@Param("customerId") int customerId,
+                                    @Param("ids") Integer[] ids);
+
     List<Group> getAllGroups(@Param("customerId") int customerId,
                              @Param("userId") Integer userId);
 

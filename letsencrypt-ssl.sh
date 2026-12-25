@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# LetsEncrypt renewal script for Headwind MDM
+# LetsEncrypt renewal script for Headwind MDM (Tomcat 10.1+/11 native PEM & MQTT PEM)
 #
 set -euo pipefail
 
@@ -30,55 +30,43 @@ fi
 
 mkdir -p -m 0750 "$SSL_DIR"
 chown root:"$TOMCAT_USER" "$SSL_DIR"
-
 chmod 0750 "$SSL_DIR"
-PASS_FILE="$SSL_DIR/.keystore_pass.$DOMAIN"
+
 SERVER_XML="$TOMCAT_HOME/conf/server.xml"
 [[ -r "$SERVER_XML" ]] || { echo "Cannot read $SERVER_XML" >&2; exit 1; }
 work=$(mktemp -d "$SSL_DIR/.renew.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 umask 077
 
-# Older installers put the password in server.xml and the generated renewal script.
-# Use the active connector's value on upgrade, including XML-escaped characters.
+# Detect whether Tomcat server.xml already configures a native PEM connector for this domain.
 found=0
-if grep -Fq -e "/$DOMAIN.jks" -e "\"$DOMAIN.jks" -e "'$DOMAIN.jks" "$SERVER_XML"; then
-    command -v python3 >/dev/null || { echo "Install python3 to read the existing Tomcat connector." >&2; exit 1; }
-    rc=0
-    python3 -B -I - "$SERVER_XML" "$DOMAIN.jks" > "$work/password" <<'XML' || rc=$?
+legacy_jks=0
+if grep -Fq -e "$DOMAIN.key.pem" -e "$DOMAIN.jks" "$SERVER_XML"; then
+    command -v python3 >/dev/null || { echo "Install python3 to inspect the existing Tomcat connector." >&2; exit 1; }
+    connector_state=$(python3 -B -I - "$SERVER_XML" "$DOMAIN.key.pem" "$DOMAIN.jks" <<'XML'
 import os, sys, xml.etree.ElementTree as ET
-values = {cert.get("certificateKeystorePassword") for cert in ET.parse(sys.argv[1]).iter("Certificate")
-          if os.path.basename(cert.get("certificateKeystoreFile", "")) == sys.argv[2]}
-if len(values) == 0:
-    sys.exit(3)
-if len(values) != 1:
-    sys.exit("Cannot identify a unique Tomcat keystore password. Leaving the keystore unchanged.")
-password = values.pop()
-if not password or "${" in password or "\n" in password or "\r" in password:
-    sys.exit("Cannot resolve Tomcat keystore password. Leaving the keystore unchanged.")
-print(password)
+pem_found = False
+jks_found = False
+for cert in ET.parse(sys.argv[1]).iter("Certificate"):
+    if os.path.basename(cert.get("certificateKeyFile", "")) == sys.argv[2]:
+        pem_found = True
+    if os.path.basename(cert.get("certificateKeystoreFile", "")) == sys.argv[3]:
+        jks_found = True
+print("pem" if pem_found else ("jks" if jks_found else "none"))
 XML
-    if [[ $rc -eq 0 ]]; then found=1; elif [[ $rc -ne 3 ]]; then exit "$rc"; fi
+    )
+    if [[ "$connector_state" == "pem" ]]; then
+        found=1
+    elif [[ "$connector_state" == "jks" ]]; then
+        legacy_jks=1
+    fi
 fi
+
 # The installer uses this same XML result to decide whether to offer setup.
 if [[ ${1:-} == --report-connector ]]; then
     printf '%s\n' "$found" >&3
     exec 3>&-
 fi
-if [[ $found -eq 0 ]]; then
-    if [[ -f "$PASS_FILE" ]]; then
-        cp "$PASS_FILE" "$work/password"
-    elif [[ -f "$SSL_DIR/.keystore_pass" ]]; then
-        cp "$SSL_DIR/.keystore_pass" "$work/password"
-    elif [[ -e "$SSL_DIR/$DOMAIN.jks" ]]; then
-        echo "Existing keystore has no known password. Configure $PASS_FILE before renewing." >&2
-        exit 1
-    else
-        openssl rand -hex 24 > "$work/password"
-    fi
-fi
-IFS= read -r PASSWORD < "$work/password" || [[ -n "$PASSWORD" ]]
-[[ -n "$PASSWORD" ]] || { echo "Empty keystore password" >&2; exit 1; }
 
 # Only restore a rule actually removed by this invocation, even on Certbot failure.
 (
@@ -90,38 +78,27 @@ IFS= read -r PASSWORD < "$work/password" || [[ -n "$PASSWORD" ]]
 )
 
 CERTBOT_DIR="/etc/letsencrypt/live/$DOMAIN"
-(
-    export HMDM_KEYSTORE_PASS="$PASSWORD"
-    openssl pkcs12 -export \
-        -out "$work/store.p12" \
-        -inkey "$CERTBOT_DIR/privkey.pem" \
-        -in "$CERTBOT_DIR/cert.pem" \
-        -certfile "$CERTBOT_DIR/fullchain.pem" \
-        -passout env:HMDM_KEYSTORE_PASS
-    keytool -importkeystore \
-        -destkeystore "$work/store.jks" \
-        -srckeystore "$work/store.p12" \
-        -srcstoretype PKCS12 \
-        -srcstorepass:env HMDM_KEYSTORE_PASS \
-        -deststorepass:env HMDM_KEYSTORE_PASS \
-        -noprompt
-)
-chown root:"$TOMCAT_USER" "$work/store.p12" "$work/store.jks"
-chmod 640 "$work/store.p12" "$work/store.jks"
-chmod 600 "$work/password"
-mv -fT "$work/password" "$PASS_FILE"
-mv -fT "$work/store.p12" "$SSL_DIR/$DOMAIN.p12"
-mv -fT "$work/store.jks" "$SSL_DIR/$DOMAIN.jks"
-echo "Keystore password saved in root-only file $PASS_FILE."
+[[ -s "$CERTBOT_DIR/privkey.pem" && -s "$CERTBOT_DIR/fullchain.pem" ]] || {
+    echo "Missing Certbot PEM files in $CERTBOT_DIR" >&2
+    exit 1
+}
 
-ENCRYPTION=RSA
-CERTBOT_VERSION=$(certbot --version | awk '{print $2}' | awk '{n=split($1,A,"."); print A[1]}')
-if [[ -n "$CERTBOT_VERSION" ]] && (( CERTBOT_VERSION >= 2 )); then
-    # In certbot 2, default encryption is ECDSA so we need to adjust it in Tomcat config
-    ENCRYPTION=EC
+cp -L "$CERTBOT_DIR/privkey.pem" "$work/key.pem"
+cp -L "$CERTBOT_DIR/fullchain.pem" "$work/fullchain.pem"
+chown root:"$TOMCAT_USER" "$work/key.pem" "$work/fullchain.pem"
+chmod 640 "$work/key.pem"
+chmod 644 "$work/fullchain.pem"
+mv -fT "$work/key.pem" "$SSL_DIR/$DOMAIN.key.pem"
+mv -fT "$work/fullchain.pem" "$SSL_DIR/$DOMAIN.fullchain.pem"
+
+echo "The PEM certificates are stored here:"
+echo "  Private key: $SSL_DIR/$DOMAIN.key.pem (mode 0640, root:$TOMCAT_USER)"
+echo "  Full chain:  $SSL_DIR/$DOMAIN.fullchain.pem (mode 0644, root:$TOMCAT_USER)"
+echo "Ensure $TOMCAT_HOME/conf/server.xml references them via certificateKeyFile and certificateFile."
+echo "Embedded MQTT TLS can share the same files via ssl.pem.key.path and ssl.pem.cert.path."
+if [[ "$legacy_jks" -eq 1 ]]; then
+    echo "WARNING: $SERVER_XML still references legacy $DOMAIN.jks. Switch <Certificate> to:" >&2
+    echo "  <Certificate certificateKeyFile=\"$SSL_DIR/$DOMAIN.key.pem\" certificateFile=\"$SSL_DIR/$DOMAIN.fullchain.pem\" />" >&2
 fi
-
-echo "The certificates are stored here: $SSL_DIR/$DOMAIN.jks (mode 0640, root:$TOMCAT_USER)"
-echo "Ensure $TOMCAT_HOME/conf/server.xml references $SSL_DIR/$DOMAIN.jks with type=\"$ENCRYPTION\"."
 
 /usr/sbin/service "$TOMCAT_SERVICE" restart

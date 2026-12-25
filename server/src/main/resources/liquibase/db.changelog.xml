@@ -2654,8 +2654,8 @@
         <rollback>
             ALTER TABLE users DROP COLUMN alertLevel;
             DROP TABLE alerts;
-            DELETE FROM permission WHERE name='delete_device';
-            DELETE FROM permission WHERE name='alerts';
+            DELETE FROM permissions WHERE name='delete_device';
+            DELETE FROM permissions WHERE name='alerts';
         </rollback>
     </changeSet>
 
@@ -2717,6 +2717,303 @@
             ALTER TABLE settings DROP COLUMN fontSize;
             ALTER TABLE settings DROP COLUMN iconSizeCustom;
         </rollback>
+    </changeSet>
+
+    <changeSet id="2026.12.23-idx-configapps-config-cleanup" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="1">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i    ON i.indexrelid = idx.oid
+                JOIN pg_class tbl  ON tbl.oid = i.indrelid AND tbl.relnamespace = n.oid
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'configurationapplications_configurationid_idx'
+                  AND tbl.relname = 'configurationapplications'
+                  AND (NOT i.indisvalid OR NOT i.indisready)
+            </sqlCheck>
+        </preConditions>
+        <comment>Drop configurationapplications_configurationid_idx only if invalid or not ready</comment>
+        <sql>DROP INDEX CONCURRENTLY IF EXISTS configurationapplications_configurationid_idx;</sql>
+        <rollback/>
+    </changeSet>
+    <changeSet id="2026.12.23-idx-configapps-config" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'configurationapplications_configurationid_idx'
+            </sqlCheck>
+        </preConditions>
+        <comment>Index configurationApplications(configurationId) for device sync and config reads</comment>
+        <sql>CREATE INDEX CONCURRENTLY configurationapplications_configurationid_idx ON configurationApplications (configurationId);</sql>
+        <rollback>DROP INDEX CONCURRENTLY IF EXISTS configurationapplications_configurationid_idx;</rollback>
+    </changeSet>
+
+    <changeSet id="2026.12.23-idx-configapps-appver-cleanup" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="1">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i    ON i.indexrelid = idx.oid
+                JOIN pg_class tbl  ON tbl.oid = i.indrelid AND tbl.relnamespace = n.oid
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'configurationapplications_applicationversionid_idx'
+                  AND tbl.relname = 'configurationapplications'
+                  AND (NOT i.indisvalid OR NOT i.indisready)
+            </sqlCheck>
+        </preConditions>
+        <comment>Drop configurationapplications_applicationversionid_idx only if invalid or not ready</comment>
+        <sql>DROP INDEX CONCURRENTLY IF EXISTS configurationapplications_applicationversionid_idx;</sql>
+        <rollback/>
+    </changeSet>
+    <changeSet id="2026.12.23-idx-configapps-appver" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'configurationapplications_applicationversionid_idx'
+            </sqlCheck>
+        </preConditions>
+        <comment>Index configurationApplications(applicationVersionId) for app version usage checks</comment>
+        <sql>CREATE INDEX CONCURRENTLY configurationapplications_applicationversionid_idx ON configurationApplications (applicationVersionId);</sql>
+        <rollback>DROP INDEX CONCURRENTLY IF EXISTS configurationapplications_applicationversionid_idx;</rollback>
+    </changeSet>
+
+    <changeSet id="2026.12.23-idx-alerts-cust-time-cleanup" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="1">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i    ON i.indexrelid = idx.oid
+                JOIN pg_class tbl  ON tbl.oid = i.indrelid AND tbl.relnamespace = n.oid
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'alerts_customerid_createtime_idx'
+                  AND tbl.relname = 'alerts'
+                  AND (NOT i.indisvalid OR NOT i.indisready)
+            </sqlCheck>
+        </preConditions>
+        <comment>Drop alerts_customerid_createtime_idx only if invalid or not ready</comment>
+        <sql>DROP INDEX CONCURRENTLY IF EXISTS alerts_customerid_createtime_idx;</sql>
+        <rollback/>
+    </changeSet>
+    <changeSet id="2026.12.23-idx-alerts-cust-time" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'alerts_customerid_createtime_idx'
+            </sqlCheck>
+        </preConditions>
+        <comment>Index alerts(customerId, createTime) for tenant alert listing and purge</comment>
+        <sql>CREATE INDEX CONCURRENTLY alerts_customerid_createtime_idx ON alerts (customerId, createTime);</sql>
+        <rollback>DROP INDEX CONCURRENTLY IF EXISTS alerts_customerid_createtime_idx;</rollback>
+    </changeSet>
+
+    <changeSet id="2026.12.23-idx-udga-userid-cleanup" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="1">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i    ON i.indexrelid = idx.oid
+                JOIN pg_class tbl  ON tbl.oid = i.indrelid AND tbl.relnamespace = n.oid
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'userdevicegroupsaccess_userid_idx'
+                  AND tbl.relname = 'userdevicegroupsaccess'
+                  AND (NOT i.indisvalid OR NOT i.indisready)
+            </sqlCheck>
+        </preConditions>
+        <comment>Drop userdevicegroupsaccess_userid_idx only if invalid or not ready</comment>
+        <sql>DROP INDEX CONCURRENTLY IF EXISTS userdevicegroupsaccess_userid_idx;</sql>
+        <rollback/>
+    </changeSet>
+    <changeSet id="2026.12.23-idx-udga-userid" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'userdevicegroupsaccess_userid_idx'
+            </sqlCheck>
+        </preConditions>
+        <comment>Index userDeviceGroupsAccess(userId) for per-request user and device access checks</comment>
+        <sql>CREATE INDEX CONCURRENTLY userdevicegroupsaccess_userid_idx ON userDeviceGroupsAccess (userId);</sql>
+        <rollback>DROP INDEX CONCURRENTLY IF EXISTS userdevicegroupsaccess_userid_idx;</rollback>
+    </changeSet>
+
+    <changeSet id="2026.12.23-idx-uca-userid-cleanup" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="1">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i    ON i.indexrelid = idx.oid
+                JOIN pg_class tbl  ON tbl.oid = i.indrelid AND tbl.relnamespace = n.oid
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'userconfigurationaccess_userid_idx'
+                  AND tbl.relname = 'userconfigurationaccess'
+                  AND (NOT i.indisvalid OR NOT i.indisready)
+            </sqlCheck>
+        </preConditions>
+        <comment>Drop userconfigurationaccess_userid_idx only if invalid or not ready</comment>
+        <sql>DROP INDEX CONCURRENTLY IF EXISTS userconfigurationaccess_userid_idx;</sql>
+        <rollback/>
+    </changeSet>
+    <changeSet id="2026.12.23-idx-uca-userid" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'userconfigurationaccess_userid_idx'
+            </sqlCheck>
+        </preConditions>
+        <comment>Index userConfigurationAccess(userId) for per-request user and configuration access checks</comment>
+        <sql>CREATE INDEX CONCURRENTLY userconfigurationaccess_userid_idx ON userConfigurationAccess (userId);</sql>
+        <rollback>DROP INDEX CONCURRENTLY IF EXISTS userconfigurationaccess_userid_idx;</rollback>
+    </changeSet>
+
+    <changeSet id="2026.12.23-idx-sessions-accessed-cleanup" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="1">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i    ON i.indexrelid = idx.oid
+                JOIN pg_class tbl  ON tbl.oid = i.indrelid AND tbl.relnamespace = n.oid
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'sessions_accessed_idx'
+                  AND tbl.relname = 'sessions'
+                  AND (NOT i.indisvalid OR NOT i.indisready)
+            </sqlCheck>
+        </preConditions>
+        <comment>Drop sessions_accessed_idx only if invalid or not ready</comment>
+        <sql>DROP INDEX CONCURRENTLY IF EXISTS sessions_accessed_idx;</sql>
+        <rollback/>
+    </changeSet>
+    <changeSet id="2026.12.23-idx-sessions-accessed" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'sessions_accessed_idx'
+            </sqlCheck>
+        </preConditions>
+        <comment>Index sessions(accessed) for expired session cleanup</comment>
+        <sql>CREATE INDEX CONCURRENTLY sessions_accessed_idx ON sessions (accessed);</sql>
+        <rollback>DROP INDEX CONCURRENTLY IF EXISTS sessions_accessed_idx;</rollback>
+    </changeSet>
+
+    <changeSet id="2026.12.23-idx-uploadedfiles-cust-cleanup" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="1">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i    ON i.indexrelid = idx.oid
+                JOIN pg_class tbl  ON tbl.oid = i.indrelid AND tbl.relnamespace = n.oid
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'uploadedfiles_customerid_idx'
+                  AND tbl.relname = 'uploadedfiles'
+                  AND (NOT i.indisvalid OR NOT i.indisready)
+            </sqlCheck>
+        </preConditions>
+        <comment>Drop uploadedfiles_customerid_idx only if invalid or not ready</comment>
+        <sql>DROP INDEX CONCURRENTLY IF EXISTS uploadedfiles_customerid_idx;</sql>
+        <rollback/>
+    </changeSet>
+    <changeSet id="2026.12.23-idx-uploadedfiles-cust" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'uploadedfiles_customerid_idx'
+            </sqlCheck>
+        </preConditions>
+        <comment>Index uploadedFiles(customerId) for tenant file listing and ownership validation</comment>
+        <sql>CREATE INDEX CONCURRENTLY uploadedfiles_customerid_idx ON uploadedFiles (customerId);</sql>
+        <rollback>DROP INDEX CONCURRENTLY IF EXISTS uploadedfiles_customerid_idx;</rollback>
+    </changeSet>
+
+    <changeSet id="2026.12.23-idx-configfiles-file-cleanup" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="1">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i    ON i.indexrelid = idx.oid
+                JOIN pg_class tbl  ON tbl.oid = i.indrelid AND tbl.relnamespace = n.oid
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'configurationfiles_fileid_idx'
+                  AND tbl.relname = 'configurationfiles'
+                  AND (NOT i.indisvalid OR NOT i.indisready)
+            </sqlCheck>
+        </preConditions>
+        <comment>Drop configurationfiles_fileid_idx only if invalid or not ready</comment>
+        <sql>DROP INDEX CONCURRENTLY IF EXISTS configurationfiles_fileid_idx;</sql>
+        <rollback/>
+    </changeSet>
+    <changeSet id="2026.12.23-idx-configfiles-file" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'configurationfiles_fileid_idx'
+            </sqlCheck>
+        </preConditions>
+        <comment>Index configurationFiles(fileId) for file usage checks and deletes</comment>
+        <sql>CREATE INDEX CONCURRENTLY configurationfiles_fileid_idx ON configurationFiles (fileId);</sql>
+        <rollback>DROP INDEX CONCURRENTLY IF EXISTS configurationfiles_fileid_idx;</rollback>
+    </changeSet>
+
+    <changeSet id="2026.12.23-idx-users-cust-cleanup" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="1">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i    ON i.indexrelid = idx.oid
+                JOIN pg_class tbl  ON tbl.oid = i.indrelid AND tbl.relnamespace = n.oid
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'users_customerid_idx'
+                  AND tbl.relname = 'users'
+                  AND (NOT i.indisvalid OR NOT i.indisready)
+            </sqlCheck>
+        </preConditions>
+        <comment>Drop users_customerid_idx only if invalid or not ready</comment>
+        <sql>DROP INDEX CONCURRENTLY IF EXISTS users_customerid_idx;</sql>
+        <rollback/>
+    </changeSet>
+    <changeSet id="2026.12.23-idx-users-cust" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'users_customerid_idx'
+            </sqlCheck>
+        </preConditions>
+        <comment>Index users(customerId) for tenant user listing</comment>
+        <sql>CREATE INDEX CONCURRENTLY users_customerid_idx ON users (customerId);</sql>
+        <rollback>DROP INDEX CONCURRENTLY IF EXISTS users_customerid_idx;</rollback>
     </changeSet>
 
 </databaseChangeLog>

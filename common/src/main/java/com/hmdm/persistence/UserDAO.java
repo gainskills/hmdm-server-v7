@@ -34,8 +34,10 @@ import com.hmdm.security.SecurityContext;
 import com.hmdm.security.SecurityException;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Singleton
@@ -84,13 +86,20 @@ public class UserDAO extends AbstractDAO<User> {
      * @param user
      */
 
+    @Transactional
     public void insert(User user) {
+        List<Integer> groupIds = !user.isAllDevicesAvailable()
+                ? validateOwnedGroupIds(user.getCustomerId(), user.getGroups())
+                : null;
+        List<Integer> configIds = !user.isAllConfigAvailable()
+                ? validateOwnedConfigurationIds(user.getCustomerId(), user.getConfigurations())
+                : null;
         this.mapper.insert(user);
-        if (!user.isAllDevicesAvailable()) {
-            List<LookupItem> groups = user.getGroups();
-            if (groups != null && !groups.isEmpty()) {
-                this.mapper.insertUserDeviceGroupsAccess(user.getId(), groups.stream().map(LookupItem::getId).collect(Collectors.toList()));
-            }
+        if (groupIds != null && !groupIds.isEmpty()) {
+            this.mapper.insertUserDeviceGroupsAccess(user.getId(), groupIds);
+        }
+        if (configIds != null && !configIds.isEmpty()) {
+            this.mapper.insertUserConfigurationAccess(user.getId(), configIds);
         }
     }
 
@@ -102,30 +111,70 @@ public class UserDAO extends AbstractDAO<User> {
         return getList(customerId -> this.mapper.findAllByFilter(customerId, value));
     }
 
+    @Transactional
     public void updateUserMainDetails(User user) {
         updateUserMainDetails(user, true);
     }
 
+    @Transactional
     public void updateUserMainDetails(User user, boolean updateAccess) {
         updateRecord(user, this.mapper::findById, u -> {
+            List<Integer> groupIds = null;
+            List<Integer> configIds = null;
+            if (updateAccess) {
+                if (!u.isAllDevicesAvailable()) {
+                    groupIds = validateOwnedGroupIds(u.getCustomerId(), u.getGroups());
+                }
+                if (!u.isAllConfigAvailable()) {
+                    configIds = validateOwnedConfigurationIds(u.getCustomerId(), u.getConfigurations());
+                }
+            }
             this.mapper.updateUserMainDetails(u);
             if (updateAccess) {
                 this.mapper.removeDeviceGroupsAccessByUserId(u.getCustomerId(), u.getId());
-                if (!u.isAllDevicesAvailable()) {
-                    List<LookupItem> groups = u.getGroups();
-                    if (groups != null && !groups.isEmpty()) {
-                        this.mapper.insertUserDeviceGroupsAccess(u.getId(), groups.stream().map(LookupItem::getId).collect(Collectors.toList()));
-                    }
+                if (groupIds != null && !groupIds.isEmpty()) {
+                    this.mapper.insertUserDeviceGroupsAccess(u.getId(), groupIds);
                 }
                 this.mapper.removeConfigurationAccessByUserId(u.getCustomerId(), u.getId());
-                if (!u.isAllConfigAvailable()) {
-                    List<LookupItem> configs = u.getConfigurations();
-                    if (configs != null && !configs.isEmpty()) {
-                        this.mapper.insertUserConfigurationAccess(u.getId(), configs.stream().map(LookupItem::getId).collect(Collectors.toList()));
-                    }
+                if (configIds != null && !configIds.isEmpty()) {
+                    this.mapper.insertUserConfigurationAccess(u.getId(), configIds);
                 }
             }
         }, SecurityException::onUserAccessViolation);
+    }
+
+    private List<Integer> validateOwnedGroupIds(int customerId, List<LookupItem> groups) {
+        if (groups == null || groups.isEmpty()) {
+            return null;
+        }
+        Set<Integer> ids = new LinkedHashSet<>();
+        for (LookupItem item : groups) {
+            if (item == null || item.getId() <= 0) {
+                throw SecurityException.onCustomerDataAccessViolation(0, "group");
+            }
+            ids.add(item.getId());
+        }
+        if (this.mapper.countOwnedGroups(customerId, ids.toArray(Integer[]::new)) != ids.size()) {
+            throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "group");
+        }
+        return new ArrayList<>(ids);
+    }
+
+    private List<Integer> validateOwnedConfigurationIds(int customerId, List<LookupItem> configs) {
+        if (configs == null || configs.isEmpty()) {
+            return null;
+        }
+        Set<Integer> ids = new LinkedHashSet<>();
+        for (LookupItem item : configs) {
+            if (item == null || item.getId() <= 0) {
+                throw SecurityException.onConfigurationAccessViolation(0);
+            }
+            ids.add(item.getId());
+        }
+        if (this.mapper.countOwnedConfigurations(customerId, ids.toArray(Integer[]::new)) != ids.size()) {
+            throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "configuration");
+        }
+        return new ArrayList<>(ids);
     }
 
     public void deleteUser(int id) {

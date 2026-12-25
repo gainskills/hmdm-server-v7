@@ -25,11 +25,25 @@
 
     <sql id="filteredSchedules">
         FROM plugin_push_schedule tasks
+        INNER JOIN users ON users.id = #{userId}
         LEFT JOIN devices ON devices.id = tasks.deviceId AND devices.customerId = tasks.customerId
         LEFT JOIN groups ON groups.id = tasks.groupId AND groups.customerId = tasks.customerId
         LEFT JOIN configurations ON configurations.id = tasks.configurationId AND configurations.customerId = tasks.customerId
         WHERE
             tasks.customerId = #{customerId}
+        AND (users.allDevicesAvailable = TRUE
+            OR (tasks.scope = 'device' AND devices.id IS NOT NULL AND EXISTS (
+                SELECT 1
+                FROM deviceGroups dg
+                INNER JOIN userDeviceGroupsAccess access ON dg.groupId = access.groupId AND access.userId = users.id
+                WHERE dg.deviceId = tasks.deviceId
+            ))
+            OR (tasks.scope = 'group' AND groups.id IS NOT NULL AND EXISTS (
+                SELECT 1
+                FROM userDeviceGroupsAccess access
+                WHERE access.groupId = tasks.groupId AND access.userId = users.id
+            ))
+        )
         <if test="messageFilter != null">
             AND (
             tasks.messageType ILIKE #{messageFilter} OR

@@ -30,6 +30,10 @@ import jakarta.ws.rs.client.ClientBuilder;
 import jakarta.ws.rs.client.Entity;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.concurrent.TimeUnit;
 
 /**
  * <p>A service to send alerts to the main module.</p>
@@ -38,6 +42,8 @@ import jakarta.ws.rs.core.Response;
  */
 @Singleton
 public class AlertService {
+
+    private static final Logger logger = LoggerFactory.getLogger(AlertService.class);
 
     private final String internalUrl;
     private String errorReason;
@@ -48,12 +54,14 @@ public class AlertService {
     }
 
     public boolean sendAlert(Alert alert) {
-        Client client = ClientBuilder.newClient();
+        Client client = ClientBuilder.newBuilder()
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .readTimeout(10, TimeUnit.SECONDS)
+                .build();
 
-        try {
-            Response response = client.target(internalUrl + "/rest/internal/alert")
-                    .request(MediaType.APPLICATION_JSON)
-                    .post(Entity.entity(alert, MediaType.APPLICATION_JSON));
+        try (Response response = client.target(internalUrl + "/rest/internal/alert")
+                .request(MediaType.APPLICATION_JSON)
+                .post(Entity.entity(alert, MediaType.APPLICATION_JSON))) {
             if (response.getStatus() != Response.Status.OK.getStatusCode()) {
                 errorReason = "Wrong HTTP response: " + response.getStatus();
                 return false;
@@ -66,7 +74,7 @@ public class AlertService {
             errorReason = null;
             return true;
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.warn("Failed to send alert to {}: {}", internalUrl, e.getMessage());
             Throwable cause = e.getCause();
 
             if (cause instanceof java.net.UnknownHostException) {
@@ -79,6 +87,8 @@ public class AlertService {
                 errorReason = "Connection error: " + e.getMessage();
             }
             return false;
+        } finally {
+            client.close();
         }
     }
 }

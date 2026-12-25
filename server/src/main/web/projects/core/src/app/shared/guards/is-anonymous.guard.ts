@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { map } from 'rxjs';
+import { map, take } from 'rxjs';
 import { AuthStateService } from '../services/auth-state.service';
 
 export const isAnonymousGuard: CanActivateFn = (route) => {
@@ -19,6 +19,7 @@ export const isAnonymousGuard: CanActivateFn = (route) => {
   }
 
   return authStateService.isAuthenticated.pipe(
+    take(1),
     map((isAuth) => (!isAuth ? true : router.createUrlTree(['/home']))),
   );
 };

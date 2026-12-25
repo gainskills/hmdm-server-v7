@@ -74,6 +74,9 @@ public class PushScheduleFilter implements Serializable {
     @Schema(hidden = true)
     private int customerId;
 
+    @Schema(hidden = true)
+    private int userId;
+
     /**
      * <p>Constructs new <code>PushMessageFilter</code> instance. This implementation does nothing.</p>
      */
@@ -126,6 +129,14 @@ public class PushScheduleFilter implements Serializable {
 
     public void setCustomerId(int customerId) {
         this.customerId = customerId;
+    }
+
+    public int getUserId() {
+        return userId;
+    }
+
+    public void setUserId(int userId) {
+        this.userId = userId;
     }
 
     @Override

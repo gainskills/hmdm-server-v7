@@ -129,6 +129,9 @@ public class EmailService {
             properties.put("mail.smtp.auth", !smtpUsername.equals(""));
             properties.put("mail.smtp.ssl.enable", sslEnabled);
             properties.put("mail.smtp.starttls.enable", startTlsEnabled);
+            properties.put("mail.smtp.connectiontimeout", "15000");
+            properties.put("mail.smtp.timeout", "15000");
+            properties.put("mail.smtp.writetimeout", "15000");
             if (!StringUtil.isEmpty(sslProtocols)) {
                 properties.put("mail.smtp.ssl.protocols", sslProtocols);
             }
@@ -204,13 +207,13 @@ public class EmailService {
                 customer.getPrefix() + "003";
 
         return getLocalizedText(signupCompleteEmailBody, customer.getLanguage())
-                .replace("${firstName}", customer.getFirstName())
-                .replace("${lastName}", customer.getLastName())
-                .replace("${customerName}", customer.getName())
+                .replace("${firstName}", escapeHtml(customer.getFirstName()))
+                .replace("${lastName}", escapeHtml(customer.getLastName()))
+                .replace("${customerName}", escapeHtml(customer.getName()))
                 .replace("${deviceLimit}", "" + customer.getDeviceLimit())
                 .replace("${sizeLimit}", "" + customer.getSizeLimit() + " Mb")
-                .replace("${prefix}", customer.getPrefix())
-                .replace("${deviceIds}", deviceIds);
+                .replace("${prefix}", escapeHtml(customer.getPrefix()))
+                .replace("${deviceIds}", escapeHtml(deviceIds));
     }
 
     public String getSignupNotifyEmailSubj() {
@@ -223,25 +226,37 @@ public class EmailService {
 
         StringBuilder builder = new StringBuilder();
         builder.append("Username: ");
-        builder.append(customer.getName());
+        builder.append(escapeHtml(customer.getName()));
         builder.append("\n<br>");
         builder.append("Email: ");
-        builder.append(customer.getEmail());
+        builder.append(escapeHtml(customer.getEmail()));
         builder.append("\n<br>");
         builder.append("Name: ");
-        builder.append(customer.getFirstName());
+        builder.append(escapeHtml(customer.getFirstName()));
         builder.append(" ");
-        builder.append(customer.getLastName());
+        builder.append(escapeHtml(customer.getLastName()));
         builder.append("\n<br>");
         builder.append("Description: ");
-        builder.append(customer.getDescription());
+        builder.append(escapeHtml(customer.getDescription()));
         builder.append("\n<br>");
         builder.append("Language: ");
-        builder.append(customer.getLanguage());
+        builder.append(escapeHtml(customer.getLanguage()));
         builder.append("\n<br>");
         builder.append("Server: ");
-        builder.append(server);
+        builder.append(escapeHtml(server));
         return builder.toString();
+    }
+
+    private static String escapeHtml(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 
     // Default language is English

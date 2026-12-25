@@ -128,10 +128,16 @@ class ResourceAuditor {
             String body = requestWrapper.getBody();
             if (body != null && body.length() > 0) {
                 if (needStripPassword(action)) {
-                    // Since we parse JSON anyway, let's extract and log the login from the request
-                    StripPasswordResponse response = stripPassword(body);
-                    body = response.result;
-                    requestedLogin = response.login;
+                    if (requestWrapper.isBodyTruncated()) {
+                        body = "[redacted truncated payload]";
+                    } else {
+                        // Since we parse JSON anyway, let's extract and log the login from the request
+                        StripPasswordResponse response = stripPassword(body);
+                        body = response.result;
+                        requestedLogin = response.login;
+                    }
+                } else if (requestWrapper.isBodyTruncated()) {
+                    body = body + "...[truncated]";
                 }
                 payloadString += "\nBody: " + body;
             }
@@ -183,12 +189,24 @@ class ResourceAuditor {
         return logRecord;
     }
 
+    private static final java.util.Set<String> SENSITIVE_KEYS = java.util.Set.of(
+            "newPassword",
+            "oldPassword",
+            "password",
+            "confirm",
+            "wifiPassword",
+            "twoFactorSecret",
+            "authToken",
+            "passwordResetToken"
+    );
+
     private boolean needStripPassword(String action) {
         return "plugin.audit.action.user.login".equals(action) ||
                "plugin.audit.action.jwt.login".equals(action) ||
                "plugin.audit.action.password.changed".equals(action) ||
                "plugin.audit.action.password.reset".equals(action) ||
                "plugin.audit.action.update.configuration".equals(action) ||
+               "plugin.audit.action.copy.configuration".equals(action) ||
                "plugin.audit.action.update.user".equals(action);
     }
 
@@ -201,24 +219,8 @@ class ResourceAuditor {
         StripPasswordResponse response = new StripPasswordResponse();
         response.result = jsonPayload;
         try {
-            boolean dirty = false;
             JSONObject jsonObject = new JSONObject(jsonPayload);
-            if (jsonObject.has("newPassword")) {
-                jsonObject.put("newPassword", "******");
-                dirty = true;
-            }
-            if (jsonObject.has("oldPassword")) {
-                jsonObject.put("oldPassword", "******");
-                dirty = true;
-            }
-            if (jsonObject.has("password")) {
-                jsonObject.put("password", "******");
-                dirty = true;
-            }
-            if (jsonObject.has("confirm")) {
-                jsonObject.put("confirm", "******");
-                dirty = true;
-            }
+            boolean dirty = redactSensitiveFields(jsonObject);
             if (dirty) {
                 response.result = jsonObject.toString();
             }
@@ -230,5 +232,34 @@ class ResourceAuditor {
             response.result = "[redacted unparseable payload]";
         }
         return response;
+    }
+
+    private static boolean redactSensitiveFields(Object node) {
+        boolean dirty = false;
+        if (node instanceof JSONObject obj) {
+            for (String key : obj.keySet()) {
+                if (SENSITIVE_KEYS.contains(key)) {
+                    obj.put(key, "******");
+                    dirty = true;
+                } else {
+                    Object child = obj.opt(key);
+                    if (child instanceof JSONObject || child instanceof org.json.JSONArray) {
+                        if (redactSensitiveFields(child)) {
+                            dirty = true;
+                        }
+                    }
+                }
+            }
+        } else if (node instanceof org.json.JSONArray arr) {
+            for (int i = 0; i < arr.length(); i++) {
+                Object child = arr.opt(i);
+                if (child instanceof JSONObject || child instanceof org.json.JSONArray) {
+                    if (redactSensitiveFields(child)) {
+                        dirty = true;
+                    }
+                }
+            }
+        }
+        return dirty;
     }
 }

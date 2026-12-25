@@ -49,13 +49,14 @@ export class TwoFactor implements OnDestroy {
   }
 
   onVerify() {
-    if (!this.codeControl.value) return;
+    if (this.codeControl.invalid) {
+      this.codeControl.markAsTouched();
+      return;
+    }
 
     this.authService.verifyTwoFactorCode(this.codeControl.value).subscribe((response) => {
       if (response.status === 'OK') {
-        this.authService.getCurrentUser().subscribe(() => {
-          this.success.emit();
-        });
+        this.success.emit();
       }
     });
   }

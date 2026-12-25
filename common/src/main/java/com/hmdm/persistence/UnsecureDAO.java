@@ -365,7 +365,9 @@ public class UnsecureDAO {
                     .stream()
                     .filter(appSetting -> appSetting.getApplicationId() != null)
                     .collect(Collectors.toList());
-            this.deviceMapper.insertDeviceApplicationSettings(dbDevice.getId(), validSettings);
+            if (!validSettings.isEmpty()) {
+                this.deviceMapper.insertDeviceApplicationSettings(dbDevice.getId(), validSettings);
+            }
         }
     }
 

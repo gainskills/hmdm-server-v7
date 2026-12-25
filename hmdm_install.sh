@@ -82,7 +82,10 @@ fi
 if ! which psql > /dev/null; then
     echo "PostgreSQL is not installed!"
     install_soft postgresql
-    exit 1
+    if ! which psql > /dev/null; then
+        echo "PostgreSQL installation did not provide psql; aborting."
+        exit 1
+    fi
 fi
 
 # Check if tomcat user exists
@@ -602,17 +605,9 @@ if [[ "$REPLY" =~ ^[Yy]$ ]]; then
         echo
         read -e -p "Update Tomcat config automatically [Y/n]?: " -i "Y" REPLY
         if [[ "$REPLY" =~ ^[Yy]$ ]]; then
-            CERTBOT_VERSION=`certbot --version | awk '{print $2}' | awk '{n=split($1,A,"."); print A[1]}'`
-            if [ "$CERTBOT_VERSION" != "" ] && [ "$CERTBOT_VERSION" -ge "2" ]; then
-            # In certbot 2, default encryption is ECDSA so we need to adjust it in Tomcat config
-	        ENCRYPTION_TYPE="EC"
-            else
-                ENCRYPTION_TYPE="RSA"
-            fi
             (
                 set -eu
                 umask 077
-                IFS= read -r password < "$TOMCAT_HOME/ssl/.keystore_pass.$BASE_DOMAIN" || [[ -n "$password" ]]
                 connector=$'<!--\n    <Connector port="8443"'
                 original=$(cat "$server_xml")
                 if [[ "$original" != *"$connector"* ]]; then
@@ -621,14 +616,13 @@ if [[ "$REPLY" =~ ^[Yy]$ ]]; then
                 fi
                 tmp_xml=$(mktemp "$server_xml.XXXXXXXX")
                 trap 'rm -f "$tmp_xml" "$tmp_xml~"' EXIT
-                # Bash builtins keep the password out of process arguments.
                 {
                     printf '%s' "${original%%"$connector"*}"
                     cat <<CONNECTOR
 <Connector port="8443" protocol="org.apache.coyote.http11.Http11NioProtocol" maxThreads="150" SSLEnabled="true" maxParameterCount="1000">
         <UpgradeProtocol className="org.apache.coyote.http2.Http2Protocol" />
         <SSLHostConfig>
-            <Certificate certificateKeystoreFile="$(xml_escape_attr "$TOMCAT_HOME/ssl/$BASE_DOMAIN.jks")" certificateKeystorePassword="$(xml_escape_attr "$password")" type="$ENCRYPTION_TYPE" />
+            <Certificate certificateKeyFile="$(xml_escape_attr "$TOMCAT_HOME/ssl/$BASE_DOMAIN.key.pem")" certificateFile="$(xml_escape_attr "$TOMCAT_HOME/ssl/$BASE_DOMAIN.fullchain.pem")" />
         </SSLHostConfig>
     </Connector>
 
@@ -650,12 +644,6 @@ CONNECTOR
         echo "Secure installation of Headwind MDM has been done!"
         echo "At this step, you can open in your web browser:"
         echo "https://$BASE_DOMAIN:8443$BASE_PATH"
-        echo
-        echo "Notice: if Tomcat starts slowly:"
-        echo "Open a file /etc/java-11-openjdk/security/java.security"
-        echo "Replace securerandom.source=file:/dev/random"
-        echo "to securerandom.source=file:/dev/urandom"
-        echo "and restart Tomcat."
         echo "======================================"
         echo
     fi
@@ -689,11 +677,7 @@ if [ -z "$IPTABLES_HTTPS_SET" ]; then
 
         IPTABLES_RENEWAL=$(crontab -l 2>/dev/null | grep iptables-tomcat.sh || true)
         if [ -z "$IPTABLES_RENEWAL" ]; then
-            tmp_cron=$(mktemp)
-            (crontab -l 2>/dev/null || true) > "$tmp_cron"
-            echo "@reboot $SCRIPT_LOCATION/iptables-tomcat.sh" >> "$tmp_cron"
-            crontab "$tmp_cron"
-            rm -f "$tmp_cron"
+            append_crontab_line "@reboot $SCRIPT_LOCATION/iptables-tomcat.sh"
         fi
     fi
 fi
@@ -706,7 +690,9 @@ if [[ "$REPLY" =~ ^[Yy]$ ]]; then
     cd "$LOCATION/files" || exit 1
     for FILE in $FILES; do
         echo "Downloading $FILE..."
-        wget "$FILE"
+        if ! wget "$FILE"; then
+            echo "WARNING: failed to download $FILE" >&2
+        fi
     done
     chown "$TOMCAT_USER:$TOMCAT_USER" ./*
     echo "UPDATE applicationversions SET url=REPLACE(url, 'https://h-mdm.com', '$PROTOCOL://$BASE_HOST$BASE_PATH') WHERE url IS NOT NULL" | run_psql >/dev/null 2>&1

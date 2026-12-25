@@ -24,6 +24,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
@@ -49,8 +51,11 @@ public class AlertWebsocketEndpoint {
     private static final ConcurrentHashMap<Session, SessionData> sessionMap =
             new ConcurrentHashMap<>();
 
+    private static final int MAX_QUEUE_SIZE = 10_000;
+    private static final int MAX_SESSION_PENDING_MESSAGES = 64;
+
     private static final BlockingQueue<Alert> queue =
-            new LinkedBlockingQueue<>();
+            new LinkedBlockingQueue<>(MAX_QUEUE_SIZE);
 
     private static final ObjectMapper objectMapper =
             new ObjectMapper();
@@ -99,7 +104,7 @@ public class AlertWebsocketEndpoint {
                         "Unauthorized"
                 ));
             } catch (IOException e) {
-                e.printStackTrace();
+                logger.debug("Failed to close unauthorized websocket session {}", wsSession.getId(), e);
             }
         }
     }
@@ -135,14 +140,16 @@ public class AlertWebsocketEndpoint {
 
     @OnClose
     public void onClose(Session session) {
-        System.out.println("Disconnected: " + session.getId());
+        logger.debug("Websocket client disconnected: {}", session.getId());
         sessionMap.remove(session);
     }
 
     @OnError
     public void onError(Session session, Throwable error) {
-        error.printStackTrace();
-        sessionMap.remove(session);
+        logger.debug("Websocket error for session {}", session != null ? session.getId() : "unknown", error);
+        if (session != null) {
+            sessionMap.remove(session);
+        }
     }
 
     public static void start() {
@@ -159,10 +166,11 @@ public class AlertWebsocketEndpoint {
                     running = false;
 
                 } catch (Exception e) {
-                    e.printStackTrace();
+                    logger.error("Unexpected error in alerts websocket consumer loop", e);
                 }
             }
         }, "events-websocket-consumer");
+        consumerThread.setDaemon(true);
 
         consumerThread.start();
     }
@@ -175,12 +183,23 @@ public class AlertWebsocketEndpoint {
             consumerThread.interrupt();
         }
 
+        for (Session session : sessionMap.keySet()) {
+            try {
+                if (session.isOpen()) {
+                    session.close(new CloseReason(CloseReason.CloseCodes.GOING_AWAY, "Server shutting down"));
+                }
+            } catch (IOException e) {
+                logger.debug("Failed to close websocket session {} during shutdown", session.getId(), e);
+            }
+        }
         sessionMap.clear();
         queue.clear();
     }
 
     public static void publish(Alert alert) {
-        queue.offer(alert);
+        if (alert != null && !queue.offer(alert)) {
+            logger.warn("Alerts websocket queue full ({}), dropping alert id={}", MAX_QUEUE_SIZE, alert.getId());
+        }
     }
 
     private static void broadcast(Alert alert) throws Exception {
@@ -188,30 +207,44 @@ public class AlertWebsocketEndpoint {
 
         long now = System.currentTimeMillis();
         sessionMap.forEach((session, data) -> {
-            // Check the subscription again from time to time: logout, password change or lost permission end it
-            if (now - data.lastCheck > RECHECK_INTERVAL_MS) {
-                User user = getAuthorizedUser(data.sessionLookup, data.unsecureDAO);
-                if (user == null) {
-                    sessionMap.remove(session);
-                    try {
-                        session.close(new CloseReason(CloseReason.CloseCodes.VIOLATED_POLICY, "Unauthorized"));
-                    } catch (IOException e) {
-                        logger.debug("Failed to close websocket session {}", session.getId(), e);
+            try {
+                // Check the subscription again from time to time: logout, password change or lost permission end it
+                if (now - data.lastCheck > RECHECK_INTERVAL_MS) {
+                    User user = getAuthorizedUser(data.sessionLookup, data.unsecureDAO);
+                    if (user == null) {
+                        sessionMap.remove(session);
+                        closeQuietly(session, CloseReason.CloseCodes.VIOLATED_POLICY, "Unauthorized");
+                        return;
                     }
-                    return;
+                    data.user = user;
+                    data.lastCheck = now;
                 }
-                data.user = user;
-                data.lastCheck = now;
-            }
-            if (data.user.getCustomerId() == alert.getCustomerId() &&
-                    data.user.getAlertLevel() <= alert.getLevel() &&
-                    (data.user.isAllDevicesAvailable() ||
-                    (alert.getDeviceId() != null && data.unsecureDAO.userHasDeviceAccess(data.user.getId(), alert.getDeviceId())))) {
-                if (session.isOpen()) {
-                    session.getAsyncRemote().sendText(json);
+                if (data.user.getCustomerId() == alert.getCustomerId() &&
+                        data.user.getAlertLevel() <= alert.getLevel() &&
+                        (data.user.isAllDevicesAvailable() ||
+                        (alert.getDeviceId() != null && data.unsecureDAO.userHasDeviceAccess(data.user.getId(), alert.getDeviceId())))) {
+                    if (session.isOpen()) {
+                        data.enqueueAndSend(session, json);
+                    } else {
+                        sessionMap.remove(session, data);
+                    }
                 }
+            } catch (Exception e) {
+                logger.warn("Failed to deliver alert to websocket session {}", session.getId(), e);
+                sessionMap.remove(session, data);
+                closeQuietly(session, CloseReason.CloseCodes.UNEXPECTED_CONDITION, "Delivery error");
             }
         });
+    }
+
+    private static void closeQuietly(Session session, CloseReason.CloseCode code, String reason) {
+        try {
+            if (session.isOpen()) {
+                session.close(new CloseReason(code, reason));
+            }
+        } catch (IOException e) {
+            logger.debug("Failed to close websocket session {}", session.getId(), e);
+        }
     }
 
     public static class AppInjectorProvider {
@@ -317,12 +350,67 @@ public class AlertWebsocketEndpoint {
         // Looks up the HTTP session for re-checks, and the time of the last check
         public Supplier<IHmdmSession> sessionLookup;
         public long lastCheck;
+        private final Deque<String> pendingMessages = new ArrayDeque<>();
+        private boolean sending;
         public SessionData() {}
         public SessionData(User user, UnsecureDAO unsecureDAO, Supplier<IHmdmSession> sessionLookup) {
             this.user = user;
             this.unsecureDAO = unsecureDAO;
             this.sessionLookup = sessionLookup;
             this.lastCheck = System.currentTimeMillis();
+        }
+
+        void enqueueAndSend(Session session, String json) {
+            String toSend = null;
+            synchronized (this) {
+                if (pendingMessages.size() >= MAX_SESSION_PENDING_MESSAGES) {
+                    pendingMessages.pollFirst();
+                }
+                if (sending) {
+                    pendingMessages.offerLast(json);
+                    return;
+                }
+                sending = true;
+                toSend = json;
+            }
+            sendNext(session, toSend);
+        }
+
+        private void sendNext(Session session, String message) {
+            if (!session.isOpen()) {
+                clearPending();
+                sessionMap.remove(session, this);
+                return;
+            }
+            try {
+                session.getAsyncRemote().sendText(message, result -> {
+                    if (!result.isOK()) {
+                        logger.debug("Async websocket send failed for session {}", session.getId(), result.getException());
+                        clearPending();
+                        sessionMap.remove(session, this);
+                        closeQuietly(session, CloseReason.CloseCodes.UNEXPECTED_CONDITION, "Send failed");
+                        return;
+                    }
+                    String next;
+                    synchronized (this) {
+                        next = pendingMessages.pollFirst();
+                        if (next == null) {
+                            sending = false;
+                            return;
+                        }
+                    }
+                    sendNext(session, next);
+                });
+            } catch (RuntimeException e) {
+                clearPending();
+                sessionMap.remove(session, this);
+                closeQuietly(session, CloseReason.CloseCodes.UNEXPECTED_CONDITION, "Send error");
+            }
+        }
+
+        private synchronized void clearPending() {
+            pendingMessages.clear();
+            sending = false;
         }
     }
 }

@@ -23,12 +23,9 @@ package com.hmdm.persistence;
 
 import com.google.inject.Inject;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.security.NoSuchAlgorithmException;
-import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 
 import com.google.inject.Singleton;
 import com.hmdm.event.ConfigurationUpdatedEvent;
@@ -42,7 +39,6 @@ import com.hmdm.persistence.domain.ConfigurationApplicationParameters;
 import com.hmdm.persistence.mapper.ConfigurationMapper;
 import com.hmdm.security.SecurityException;
 import com.hmdm.util.CryptoUtil;
-import com.hmdm.util.FileUtil;
 import org.mybatis.guice.transactional.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -98,10 +94,12 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
         return c != null;
     }
 
+    @Transactional
     public void insertConfiguration(Configuration config) {
         insertRecord(config, configuration -> {
+            validateConfigurationReferences(configuration);
             this.mapper.insertConfiguration(configuration);
-            if (configuration.getApplications().size() > 0) {
+            if (configuration.getApplications() != null && !configuration.getApplications().isEmpty()) {
                 configuration.getApplications().forEach(app -> app.setRemove(app.getAction() == 2));
                 this.mapper.insertConfigurationApplications(configuration.getId(), configuration.getApplications());
             }
@@ -125,9 +123,10 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
                 config,
                 this.mapper::getConfigurationById,
                 configuration -> {
+                    validateConfigurationReferences(configuration);
                     this.mapper.updateConfiguration(configuration);
                     this.mapper.removeConfigurationApplicationsById(configuration.getId());
-                    if (configuration.getApplications().size() > 0) {
+                    if (configuration.getApplications() != null && !configuration.getApplications().isEmpty()) {
                         configuration.getApplications().forEach(app -> app.setRemove(app.getAction() == 2));
                         this.mapper.insertConfigurationApplications(configuration.getId(), configuration.getApplications());
                     }
@@ -147,12 +146,6 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
                         this.mapper.saveConfigurationApplicationUsageParameters(configuration.getId(), configuration.getApplicationUsageParameters());
                     }
 
-                    List<ConfigurationFile> legacyFiles = this.configurationFileDAO.getConfigurationFiles(configuration.getId());
-                    Map<Integer,ConfigurationFile> legacyFilesMap = new HashMap<Integer, ConfigurationFile>();
-                    for (ConfigurationFile file : legacyFiles) {
-                        legacyFilesMap.put(file.getId(), file);
-                    }
-
                     this.mapper.removeConfigurationFilesById(configuration.getId());
                     final List<ConfigurationFile> files = configuration.getFiles();
                     if (files != null && !files.isEmpty()) {
@@ -161,39 +154,89 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
                                 file.setDevicePath(null);
                             }
                         });
-                        files.stream()
-                                .filter(file -> file.getExternalUrl() != null)
-                                .forEach(file -> {
-                                    try {
-                                        ConfigurationFile legacyFile = legacyFilesMap.get(file.getId());
-                                        if (legacyFile != null && file.getExternalUrl().equals(legacyFile.getExternalUrl())) {
-                                            file.setChecksum(legacyFile.getChecksum());
-                                        } else {
-                                            // The URL comes from the client: http(s) only, with timeouts (SSRF)
-                                            try (InputStream in = FileUtil.openHttpUrl(file.getExternalUrl())) {
-                                                file.setChecksum(CryptoUtil.calculateChecksum(in));
-                                            }
-                                        }
-                                    } catch (NoSuchAlgorithmException | IOException e) {
-                                        log.error("Failed to calculate checksum for content URL: {}", file.getExternalUrl(), e);
-                                        file.setChecksum("");
-                                    }
-                                });
                         this.mapper.insertConfigurationFiles(configuration.getId(), files);
                     }
-
-                    // Deprecated and not used any more
-/*                    final List<Integer> filesToRemove = config.getFilesToRemove();
-                    if (filesToRemove != null) {
-                        filesToRemove.forEach(fileId -> {
-                            this.configurationFileDAO.removeFileFromDisk(fileId);
-                        });
-                    } */
 
                     this.eventService.fireEvent(new ConfigurationUpdatedEvent(configuration.getId()));
                 },
                 SecurityException::onConfigurationAccessViolation
         );
+    }
+
+    /**
+     * Validates that all client-supplied foreign IDs (applications, application versions, main/content apps,
+     * and uploaded files) belong to the configuration's owning customer (or master customer for common apps).
+     */
+    private void validateConfigurationReferences(Configuration configuration) {
+        final int customerId = configuration.getCustomerId();
+        final Set<Integer> appIds = new LinkedHashSet<>();
+        final Set<Integer> appVersionIds = new LinkedHashSet<>();
+        final Set<Integer> fileIds = new LinkedHashSet<>();
+
+        if (configuration.getMainAppId() != null) {
+            if (configuration.getMainAppId() <= 0) {
+                throw SecurityException.onApplicationVersionAccessViolation(0);
+            }
+            appVersionIds.add(configuration.getMainAppId());
+        }
+        if (configuration.getContentAppId() != null) {
+            if (configuration.getContentAppId() <= 0) {
+                throw SecurityException.onApplicationVersionAccessViolation(0);
+            }
+            appVersionIds.add(configuration.getContentAppId());
+        }
+        if (configuration.getApplications() != null) {
+            for (Application app : configuration.getApplications()) {
+                if (app == null || app.getId() == null || app.getId() <= 0) {
+                    throw SecurityException.onApplicationAccessViolation(0);
+                }
+                appIds.add(app.getId());
+                Integer versionId = app.getUsedVersionId() != null ? app.getUsedVersionId() : app.getLatestVersion();
+                if (versionId != null) {
+                    if (versionId <= 0) {
+                        throw SecurityException.onApplicationVersionAccessViolation(0);
+                    }
+                    appVersionIds.add(versionId);
+                }
+            }
+        }
+        if (configuration.getApplicationSettings() != null) {
+            for (ApplicationSetting setting : configuration.getApplicationSettings()) {
+                if (setting == null || setting.getApplicationId() == null || setting.getApplicationId() <= 0) {
+                    throw SecurityException.onApplicationAccessViolation(0);
+                }
+                appIds.add(setting.getApplicationId());
+            }
+        }
+        if (configuration.getApplicationUsageParameters() != null) {
+            for (ConfigurationApplicationParameters param : configuration.getApplicationUsageParameters()) {
+                if (param == null || param.getApplicationId() <= 0) {
+                    throw SecurityException.onApplicationAccessViolation(0);
+                }
+                appIds.add(param.getApplicationId());
+            }
+        }
+        if (configuration.getFiles() != null) {
+            for (ConfigurationFile file : configuration.getFiles()) {
+                if (file == null || file.getFileId() == null || file.getFileId() <= 0) {
+                    throw SecurityException.onCustomerDataAccessViolation(0, "file");
+                }
+                fileIds.add(file.getFileId());
+            }
+        }
+
+        if (!appIds.isEmpty()
+                && this.mapper.countAccessibleApplications(customerId, appIds.toArray(Integer[]::new)) != appIds.size()) {
+            throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "application");
+        }
+        if (!appVersionIds.isEmpty()
+                && this.mapper.countAccessibleApplicationVersions(customerId, appVersionIds.toArray(Integer[]::new)) != appVersionIds.size()) {
+            throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "applicationVersion");
+        }
+        if (!fileIds.isEmpty()
+                && this.mapper.countOwnedFiles(customerId, fileIds.toArray(Integer[]::new)) != fileIds.size()) {
+            throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "file");
+        }
     }
 
     @Transactional

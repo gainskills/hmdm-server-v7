@@ -93,7 +93,6 @@ public class PublicAboutResource {
     )
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    @Consumes(MediaType.MULTIPART_FORM_DATA)
     public Response about() {
         AboutResponse response = new AboutResponse();
         response.setVersion(getVersion());

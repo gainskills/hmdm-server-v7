@@ -57,13 +57,25 @@ public class IconDAO extends AbstractDAO<Icon> {
      * @return a created icon.
      */
     public Icon insertIcon(Icon icon) {
-        insertRecord(icon, this.iconMapper::insertIcon);
+        insertRecord(icon, record -> {
+            validateFileOwnership(record.getCustomerId(), record.getFileId());
+            this.iconMapper.insertIcon(record);
+        });
         return getSingleRecord(() -> this.iconMapper.getIconById(icon.getId()), SecurityException::onIconAccessViolation);
     }
 
     public Icon updateIcon(Icon icon) {
-        updateRecord(icon, this.iconMapper::getById, this.iconMapper::updateIcon, SecurityException::onIconAccessViolation);
+        updateRecord(icon, this.iconMapper::getById, record -> {
+            validateFileOwnership(record.getCustomerId(), record.getFileId());
+            this.iconMapper.updateIcon(record);
+        }, SecurityException::onIconAccessViolation);
         return icon;
+    }
+
+    private void validateFileOwnership(int customerId, Integer fileId) {
+        if (fileId == null || fileId <= 0 || this.iconMapper.countOwnedFile(customerId, fileId) != 1) {
+            throw SecurityException.onCustomerDataAccessViolation(fileId != null ? fileId : 0, "file");
+        }
     }
 
     /**

@@ -2,29 +2,33 @@
 
 ## Security, Lifecycle & Configuration
 
-### Resolve optional Tomcat parameters safely
+### Resolve optional Tomcat parameters safely & keep config templates in sync
 
-Use `StringUtil.resolveParameter(value, fallback)` whenever a `context.xml` parameter might remain an unexpanded `${...}` placeholder (e.g., `jwt.secretkey`, `jwt.validity`, `rebranding.logo`, `send.stats`, `logback.config`).
+Use `StringUtil.resolveParameter(value, fallback)` consistently across **all** optional `context.xml` parameters (including numeric parameters in `ConfigureModule` and `NotificationMqttConfigModule`, `smtp.*`, `customer.signup.*`, `internal.*`, `jwt.*`, `rebranding.*`, `send.stats`, `logback.config`) so unexpanded `${...}` placeholders never throw `NumberFormatException` or reach runtime services. Keep `server/conf/context.xml`, `server/build.properties.example`, and `install/context_template.xml` in sync and remove dead v5 parameters (`swagger.host`, `swagger.base.path`).
 
-### File path containment
+### File path containment & resource cleanup
 
-Use `FileUtil.resolveDownloadFile(root, relativePath)` (canonical real-path containment + symlink rejection) for downloads/deletions and `FileUtil.isUploadedTmpFile(path, tmpDir)` for uploaded temp files. Normalize leading `/` from stored DB `filePath` values before resolving.
+Use `FileUtil.resolveDownloadFile(root, relativePath)` (canonical real-path containment + symlink rejection) for downloads, moves, and deletions (`FileUtil.moveFile`/`deleteFile`) and `FileUtil.isUploadedTmpFile(path, tmpDir)` for uploaded temp files. Normalize leading `/` from stored DB `filePath` values, guard null/external `filePath` transitions, and always close streams/ZIPs/HTTP clients (`AlertService`) and delete temporary files in `try`-with-resources / `finally` blocks.
 
-### Outbound HTTP / SSRF safety
+### Outbound HTTP / SSRF safety & timeouts
 
-Never download client-supplied URLs without verifying them against an authoritative source (in `UpdateResource`, lazily load and expand `WEB_SUFFIX`/`LAUNCHER_SUFFIX` from `UpdateSettings.MANIFEST_URL`), restrict schemes to `http`/`https`, enforce timeouts, check HTTP `200`, and strip `Authorization` on cross-origin redirects.
+Never download client-supplied URLs inside `@Transactional` or without verifying them against an authoritative source (in `UpdateResource`, lazily load and expand `WEB_SUFFIX`/`LAUNCHER_SUFFIX` from `UpdateSettings.MANIFEST_URL`), restrict schemes to `http`/`https`, block loopback/link-local/private IP targets (including across redirects), enforce connect/read timeouts and body size limits (also set SMTP timeouts in `EmailService` and HTTP timeouts in `FileUtil.downloadTextFile`), check HTTP `200`, and strip `Authorization` on cross-origin redirects.
 
 ### WebSocket & cookie hardening
 
-Validate `Origin` against `base.url` in `AlertWebsocketEndpoint.Configurator.checkOrigin`. Set `HttpOnly`, `SameSite=Lax`, and `Secure` (honoring `X-Forwarded-Proto: https`) on `hsid` cookies; prevent session fixation and evict expired entries from `DbSessionProvider.sessions` during `collectGarbage()`.
+Validate `Origin` against `base.url` in `AlertWebsocketEndpoint.Configurator.checkOrigin`. In `AlertWebsocketEndpoint.broadcast`, isolate per-session errors in `try/catch`, serialize async writes per session, bound the pending queue, mark the consumer thread daemon, and close open sessions in `stop()`. Set `HttpOnly`, `SameSite=Lax`, and `Secure` (honoring `X-Forwarded-Proto: https`) on `hsid` cookies; prevent session fixation and evict expired entries from `DbSessionProvider.sessions` during `collectGarbage()`.
 
-### Fail-closed crypto & zero secret logging
+### Fail-closed crypto, audit safety & zero secret logging
 
-`CryptoUtil.checkRequestSignature` must use constant-time `MessageDigest.isEqual` and return `false` on exceptions. Never log plaintext passwords, expected signatures, or unparseable payloads of password-bearing endpoints (`AuditFilter`/`ResourceAuditor`).
+- `CryptoUtil.checkRequestSignature` must use constant-time `MessageDigest.isEqual` and return `false` on exceptions; `RsaKeyService` should use 2048-bit+ keys with `0600` private-key permissions and synchronized initialization.
+- Never log plaintext passwords, Wi-Fi provisioning passwords (`QRCodeResource`), expected signatures, or unparseable payloads of password-bearing endpoints. Use SLF4J consistently (no raw `e.printStackTrace()` or `System.out.println`).
+- In `AuditFilter`/`ResourceAuditor`, redact all secret keys (`password`, `newPassword`, `oldPassword`, `confirm`, `wifiPassword`, `twoFactorSecret`, `authToken`, `passwordResetToken`), cap captured request/response body bytes to prevent heap OOM, and fall back to `SecurityContext.get().getCurrentUser()` when no cookie session exists so JWT mutations retain actor and `customerId`.
 
-### Clean executor & WAR shutdown
+### Consistent REST error handling, auth & lifecycle
 
-Route background work through `BackgroundTaskRunnerService` (which wraps runnables in `try/catch(Throwable)` so scheduled jobs never silently die and shuts down executors on WAR destroy). Extend `AbstractPluginInitializer` for standalone plugin WARs.
+- Return `Response.PERMISSION_DENIED()` on `SecurityException` (never swallow it into `Response.INTERNAL_ERROR()` or `error.duplicate.login`), and guard deleted users (`dbUser == null`) in `AuthFilter`.
+- Remember `AbstractDAO.getSingleRecord` enforces strict `customerId` equality without `isSuperAdmin()`, unlike `AbstractDAO.updateRecord`; SuperAdmin cross-customer flows (such as `UserResource.updateUser`) must load existing records with an explicit SuperAdmin check.
+- Route background work through `BackgroundTaskRunnerService` (which wraps runnables in `try/catch(Throwable)` so scheduled jobs never silently die and shuts down executors on WAR destroy). Avoid unused `ExecutorService` fields or unclosed temporary `PooledDataSource`s. Extend `AbstractPluginInitializer` for standalone plugin WARs.
 
 ## Session and authentication compatibility
 

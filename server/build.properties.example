@@ -75,6 +75,17 @@ plugin.devicelog.persistence.config.class=com.hmdm.plugins.devicelog.persistence
 
 # Display X-Forwarded-For instead of source IP
 plugin.audit.display.forwarded.ip=true
+plugin.knox.license=
+
+# Self-service customer signup defaults
+customer.signup=0
+customer.signup.copy.settings=0
+customer.signup.configurations=
+customer.signup.support.email=
+customer.signup.device.limit=10
+customer.signup.size.limit=500
+customer.signup.expiry.days=30
+customer.signup.device.config=
 
 # Legacy server-only address. See BUILD.md for shared TCP/TLS endpoints.
 mqtt.server.uri=localhost:31000

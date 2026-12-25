@@ -77,6 +77,7 @@ public class PushScheduleDAO extends AbstractDAO<PluginPushSchedule> {
 
         final List<PluginPushSchedule> result = this.getListWithCurrentUser(currentUser -> {
             filter.setCustomerId(currentUser.getCustomerId());
+            filter.setUserId(currentUser.getId());
             return this.pushScheduleMapper.findAll(filter);
         });
 
@@ -94,9 +95,16 @@ public class PushScheduleDAO extends AbstractDAO<PluginPushSchedule> {
         return SecurityContext.get().getCurrentUser()
                 .map(user -> {
                     filter.setCustomerId(user.getCustomerId());
+                    filter.setUserId(user.getId());
                     return this.pushScheduleMapper.countAll(filter);
                 })
                 .orElse(0L);
+    }
+
+    public PluginPushSchedule findById(int id) {
+        return SecurityContext.get().getCurrentUser()
+                .map(user -> this.pushScheduleMapper.findById(id, user.getCustomerId()))
+                .orElse(null);
     }
 
     /**
@@ -141,7 +149,10 @@ public class PushScheduleDAO extends AbstractDAO<PluginPushSchedule> {
     }
 
     public List<PluginPushSchedule> findMatchingTime() {
-        Calendar c = Calendar.getInstance();
+        return findMatchingTime(Calendar.getInstance());
+    }
+
+    public List<PluginPushSchedule> findMatchingTime(Calendar c) {
         return pushScheduleMapper.findMatchingTime(
                 parseScheduleMask("" + c.get(Calendar.MINUTE), 60, false, "minute"),
                 parseScheduleMask("" + c.get(Calendar.HOUR_OF_DAY), 24, false, "hour"),
@@ -204,6 +215,10 @@ public class PushScheduleDAO extends AbstractDAO<PluginPushSchedule> {
     }
 
     private static String parseScheduleMask(String rawMask, int length, boolean startFromOne, String scope) {
+        if (rawMask == null) {
+            logger.error("Missing schedule mask for {}", scope);
+            return null;
+        }
         String mask = rawMask.replaceAll("\\s+","");
         StringBuilder res = new StringBuilder(length);
         if (mask.equals("*")) {

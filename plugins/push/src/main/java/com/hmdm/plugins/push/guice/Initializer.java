@@ -33,6 +33,7 @@ import com.hmdm.plugin.guice.module.PluginPlatformPersistenceModule;
 import com.hmdm.plugins.push.guice.module.PushLiquibaseModule;
 import com.hmdm.plugins.push.guice.module.PushPersistenceModule;
 import com.hmdm.plugins.push.guice.module.PushRestModule;
+import com.hmdm.plugins.push.guice.module.PushScheduleTaskModule;
 import com.hmdm.plugins.push.guice.module.PushTaskModule;
 import jakarta.servlet.ServletContext;
 import java.util.List;
@@ -65,5 +66,6 @@ public final class Initializer extends AbstractPluginInitializer {
     @Override
     protected void initTasks(Injector injector) {
         injector.getInstance(PushTaskModule.class).init();
+        injector.getInstance(PushScheduleTaskModule.class).init();
     }
 }

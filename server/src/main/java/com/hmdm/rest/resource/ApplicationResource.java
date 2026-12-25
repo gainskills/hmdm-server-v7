@@ -562,7 +562,8 @@ public class ApplicationResource {
                 // So actually this code is a bit redundant, but it guards access to own objects anyway
                 Application application = applicationDAO.findById(c.getApplicationId());
                 Configuration configuration = configurationDAO.getConfigurationById(c.getConfigurationId());
-                return (application.getCustomerId() != masterCustomer && application.getCustomerId() != user.getCustomerId()) ||
+                return application == null || configuration == null ||
+                       (application.getCustomerId() != masterCustomer && application.getCustomerId() != user.getCustomerId()) ||
                        configuration.getCustomerId() != user.getCustomerId();
             });
             logger.info("Application configurations updated by user " + SecurityContext.get().getCurrentUserName());
@@ -575,6 +576,9 @@ public class ApplicationResource {
             }
 
             return Response.OK();
+        } catch (com.hmdm.security.SecurityException e) {
+            logger.warn("Unauthorized attempt to update application configurations: {}", e.getMessage());
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
             logger.error("Unexpected error when updating application configurations", e);
             return Response.INTERNAL_ERROR();

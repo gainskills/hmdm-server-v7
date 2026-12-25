@@ -1,8 +1,8 @@
-import {Component, inject, OnDestroy, OnInit} from '@angular/core';
+import {Component, effect, inject, OnDestroy, OnInit} from '@angular/core';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { RouterOutlet } from '@angular/router';
-import {finalize, forkJoin, Subscription, take} from 'rxjs';
+import {catchError, EMPTY, finalize, forkJoin, Subscription, take} from 'rxjs';
 import { CookieNotice } from '../../../shared/components/cookie-notice/cookie-notice';
 import { Header } from '../../../shared/components/header/header';
 import { SideMenu } from '../../../shared/components/side-menu/side-menu';
@@ -27,12 +27,36 @@ export class Wrapper implements OnInit, OnDestroy {
   private readonly globalLoaderService = inject(GlobalLoaderService);
   private readonly pushMessagesService = inject(PushMessagesService);
 
-  private wsSubscription!: Subscription;
+  private wsSubscription?: Subscription;
+  private connectedUserKey: string | null = null;
 
   private readonly DRAWER_STATE_KEY = 'drawerOpened';
 
   isLoading = this.globalLoaderService.isLoading;
   drawerOpened = localStorage.getItem(this.DRAWER_STATE_KEY) !== 'false';
+
+  constructor() {
+    effect(() => {
+      const user = this.authService.currentUser();
+      const canReceiveAlerts = !!user && this.authService.hasPermission('alerts');
+      const userKey = canReceiveAlerts ? `${user.customerId}:${user.id}` : null;
+
+      if (userKey === this.connectedUserKey) {
+        return;
+      }
+
+      this.wsSubscription?.unsubscribe();
+      this.wsSubscription = undefined;
+      this.connectedUserKey = userKey;
+
+      if (userKey) {
+        this.wsSubscription = this.pushMessagesService
+          .listenForPushMessages('ws/alerts')
+          .pipe(catchError(() => EMPTY))
+          .subscribe();
+      }
+    });
+  }
 
   onDrawerToggle(opened: boolean): void {
     localStorage.setItem(this.DRAWER_STATE_KEY, String(opened));
@@ -41,10 +65,6 @@ export class Wrapper implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.globalLoaderService.show();
     this.idleService.init();
-
-    this.wsSubscription =
-      this.pushMessagesService.listenForPushMessages('ws/alerts')
-      .subscribe();
 
     forkJoin({
       settings: this.settingsFacadeService.fetchSettings(),
@@ -58,8 +78,7 @@ export class Wrapper implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.wsSubscription) {
-      this.wsSubscription.unsubscribe();
-    }
+    this.wsSubscription?.unsubscribe();
+    this.connectedUserKey = null;
   }
 }

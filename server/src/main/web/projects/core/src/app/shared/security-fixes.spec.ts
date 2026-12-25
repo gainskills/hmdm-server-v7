@@ -9,7 +9,12 @@ import { isAuthenticatedGuard } from './guards/is-authenticated.guard';
 import { responseAlertInterceptor } from './interceptors/response-alert.interceptor';
 import { AuthStateService } from './services/auth-state.service';
 import { AuthService } from './services/auth.service';
+import { IdleService } from './services/idle.service';
+import { PushMessagesService } from './services/push-messages.service';
+import { SettingsFacadeService } from './services/settings-facade.service';
 import { SnackBarService } from './services/snack-bar.service';
+import { LicenseService } from '../auth/services/license.service';
+import { SnackBarService as UiKitSnackBarService } from 'hmdm-ui-kit';
 
 @Component({
   standalone: true,
@@ -99,5 +104,93 @@ describe('Frontend security & stability fixes', () => {
 
     expect(result instanceof UrlTree).toBeTrue();
     expect(router.serializeUrl(result as UrlTree)).toBe('/auth/sign-in?returnUrl=%2Fhome%2Fdevices');
+  });
+
+  it('resolves PushMessagesService WebSocket URL against document.baseURI', () => {
+    const uiSnack = jasmine.createSpyObj<UiKitSnackBarService>('SnackBarService', ['success', 'warning', 'error', 'info']);
+    TestBed.configureTestingModule({
+      providers: [{ provide: UiKitSnackBarService, useValue: uiSnack }],
+    });
+
+    const service = TestBed.inject(PushMessagesService);
+    const wsUrl = (service as any).getFullWsUrl('ws/alerts');
+    expect(wsUrl.startsWith('ws://') || wsUrl.startsWith('wss://')).toBeTrue();
+    expect(wsUrl.endsWith('/ws/alerts')).toBeTrue();
+    expect(wsUrl).not.toContain('/home/ws/alerts');
+  });
+
+  it('resets LicenseService cache on logout/403 and does not cache transient HTTP errors', () => {
+    const originalPlugins = (window as any).__DYNPLUGINS__;
+    (window as any).__DYNPLUGINS__ = [{ identifier: 'audit' }];
+    try {
+      TestBed.configureTestingModule({
+        providers: [provideHttpClient(), provideHttpClientTesting()],
+      });
+      const licenseService = TestBed.inject(LicenseService);
+      const authState = TestBed.inject(AuthStateService);
+      const httpMock = TestBed.inject(HttpTestingController);
+
+      // Transient HTTP error should not be cached permanently
+      let firstResult: Record<string, boolean> | undefined;
+      licenseService.getValidPluginLicenses().subscribe((r) => (firstResult = r));
+      httpMock
+        .expectOne('plugins/audit/rest/private/plugin-audit/license')
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      expect(firstResult).toEqual({ audit: false });
+
+      // Next call retries instead of returning stale error fallback
+      let secondResult: Record<string, boolean> | undefined;
+      licenseService.getValidPluginLicenses().subscribe((r) => (secondResult = r));
+      httpMock
+        .expectOne('plugins/audit/rest/private/plugin-audit/license')
+        .flush({ status: 'OK', data: { valid: true } });
+      expect(secondResult).toEqual({ audit: true });
+
+      // Session expiry resets cached license state
+      authState.isAuthenticated.next(false);
+      expect(licenseService.pluginLicenses()).toEqual({});
+
+      let thirdResult: Record<string, boolean> | undefined;
+      licenseService.getValidPluginLicenses().subscribe((r) => (thirdResult = r));
+      httpMock
+        .expectOne('plugins/audit/rest/private/plugin-audit/license')
+        .flush({ status: 'OK', data: { valid: false } });
+      expect(thirdResult).toEqual({ audit: false });
+      httpMock.verify();
+    } finally {
+      (window as any).__DYNPLUGINS__ = originalPlugins;
+    }
+  });
+
+  it('stops IdleService on logout and ignores zero or non-numeric idleLogout values', () => {
+    const settingsSignal = signal<any>({ idleLogout: undefined });
+    const logoutSpy = jasmine.createSpy('logout').and.returnValue(of(void 0));
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SettingsFacadeService, useValue: { settings: settingsSignal } },
+        { provide: AuthService, useValue: { logout: logoutSpy } },
+      ],
+    });
+
+    const idleService = TestBed.inject(IdleService);
+    const authState = TestBed.inject(AuthStateService);
+
+    idleService.init();
+    expect((idleService as any).timeoutId).toBeNull();
+    expect((idleService as any).activitySubscription).not.toBeNull();
+
+    // Calling init() again replaces previous subscription instead of leaking
+    const firstSub = (idleService as any).activitySubscription;
+    idleService.init();
+    expect(firstSub.closed).toBeTrue();
+
+    // Setting a valid positive timeout starts the interval, and logout stops everything
+    settingsSignal.set({ idleLogout: 60 });
+    TestBed.flushEffects();
+    expect((idleService as any).timeoutId).not.toBeNull();
+
+    authState.isAuthenticated.next(false);
+    expect((idleService as any).timeoutId).toBeNull();
+    expect((idleService as any).activitySubscription).toBeNull();
   });
 });

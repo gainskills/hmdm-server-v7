@@ -9,7 +9,6 @@ import com.hmdm.persistence.ConfigurationDAO;
 import com.hmdm.persistence.DeviceDAO;
 import com.hmdm.persistence.domain.Configuration;
 import com.hmdm.persistence.domain.Device;
-import org.mybatis.guice.transactional.Transactional;
 
 import java.util.List;
 
@@ -41,7 +40,6 @@ public class PushService {
      *
      * @param configurationId an ID of updated configuration.
      */
-    @Transactional
     public void notifyDevicesOnUpdate(Integer configurationId) {
         final Configuration configuration = this.configurationDAO.getConfigurationById(configurationId);
         if (configuration != null) {
@@ -62,7 +60,6 @@ public class PushService {
      *
      * @param deviceId an ID of device to be notified.
      */
-    @Transactional
     public void notifyDeviceOnSettingUpdate(Integer deviceId) {
         sendSimpleMessage(deviceId, PushMessage.TYPE_CONFIG_UPDATED);
     }
@@ -72,7 +69,6 @@ public class PushService {
      *
      * @param deviceId an ID of device to be notified.
      */
-    @Transactional
     public void notifyDeviceOnApplicationSettingUpdate(Integer deviceId) {
         sendSimpleMessage(deviceId, PushMessage.TYPE_APP_CONFIG_UPDATED);
     }

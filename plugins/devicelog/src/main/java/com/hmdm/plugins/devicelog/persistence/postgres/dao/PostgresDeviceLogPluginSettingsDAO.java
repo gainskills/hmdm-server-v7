@@ -179,7 +179,18 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
 
     @Transactional
     public DeviceLogRule getPluginSettingsRuleById(int id) {
-        return mapper.getPluginSettingsRule(id);
+        final PostgresDeviceLogPluginSettings settings = getSingleRecord(
+                () -> this.mapper.getPluginSettingsByRuleIdForAuthorization(id),
+                (s) -> SecurityException.onCustomerDataAccessViolation(id, "pluginDeviceLogRule")
+        );
+        if (settings == null) {
+            return null;
+        }
+        PostgresDeviceLogRule rule = mapper.getPluginSettingsRule(id);
+        if (rule != null) {
+            rule.setDevices(mapper.getPluginSettingsRuleDevices(id));
+        }
+        return rule;
     }
 
     @Transactional

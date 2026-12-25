@@ -37,6 +37,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -82,8 +83,12 @@ public class DeviceInfoExportService {
     public void exportDeviceDynamicInfo(DynamicInfoExportFilter request, OutputStream output) {
         SecurityContext.get().getCurrentUser().ifPresent(user -> {
             logger.debug("Starting device dynamic info export for request: {} ...", request);
-            try (Cursor<DeviceDynamicInfoRecord> records = this.mapper.searchDynamicDataForExport(request);
-                 CSVWriter writer = new CSVWriter(new OutputStreamWriter(output));) {
+            final String[] fieldNames = request.getFields();
+            if (fieldNames == null) {
+                return;
+            }
+            CSVWriter writer = new CSVWriter(new OutputStreamWriter(output, StandardCharsets.UTF_8));
+            try (Cursor<DeviceDynamicInfoRecord> records = this.mapper.searchDynamicDataForExport(request)) {
                 if (records != null) {
                     String locale = request.getLocale() == null ? Locale.ENGLISH.getLanguage() : request.getLocale();
                     if (locale.contains("_")) {
@@ -93,7 +98,6 @@ public class DeviceInfoExportService {
                             "plugin_deviceinfo_translations", new Locale(locale), new ResourceBundleUTF8Control()
                     );
 
-                    final String[] fieldNames = request.getFields();
                     final int fieldsCount = fieldNames.length;
 
                     // adding header to csv
@@ -126,6 +130,7 @@ public class DeviceInfoExportService {
 
                         writer.writeNext(recordLine, false);
                     });
+                    writer.flush();
                 }
             } catch (IOException e) {
                 throw new DeviceInfoExportServiceException("Failed to export device info records due to I/O error", e);

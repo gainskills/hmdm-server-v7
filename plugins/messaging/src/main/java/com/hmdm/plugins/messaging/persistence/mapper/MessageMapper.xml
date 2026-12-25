@@ -36,9 +36,18 @@
             resultType="com.hmdm.plugins.messaging.persistence.domain.Message">
         SELECT pmm.*, devices.number deviceNumber
         FROM plugin_messaging_messages pmm
-        LEFT JOIN devices ON devices.id = pmm.deviceId
+        INNER JOIN users ON users.id = #{userId}
+        LEFT JOIN devices ON devices.id = pmm.deviceId AND devices.customerId = pmm.customerId
         WHERE
             pmm.customerId = #{customerId}
+        AND (users.allDevicesAvailable = TRUE
+            OR (devices.id IS NOT NULL AND EXISTS (
+                SELECT 1
+                FROM deviceGroups dg
+                INNER JOIN userDeviceGroupsAccess access ON dg.groupId = access.groupId AND access.userId = users.id
+                WHERE dg.deviceId = pmm.deviceId
+            ))
+        )
         <if test="deviceFilter != null">
             AND (
             devices.number ILIKE #{deviceFilter}
@@ -62,7 +71,7 @@
         <if test="dateTo != null">
             AND ( pmm.ts &lt;= #{dateToMillis} )
         </if>
-        <if test="sortValue.equals('createTime')">
+        <if test="'createTime'.equals(sortValue)">
             <if test="export == true">
                 ORDER BY pmm.ts ASC
             </if>
@@ -70,7 +79,7 @@
                 ORDER BY pmm.ts DESC
             </if>
         </if>
-        <if test="sortValue.equals('deviceNumber')">
+        <if test="'deviceNumber'.equals(sortValue)">
             <if test="export == true">
                 ORDER BY devices.number ASC, pmm.ts ASC
             </if>
@@ -87,11 +96,18 @@
             resultType="long">
         SELECT COUNT(pmm.*) AS counter
         FROM plugin_messaging_messages pmm
-        <if test="deviceFilter != null">
-            LEFT JOIN devices ON devices.id = pmm.deviceId
-        </if>
+        INNER JOIN users ON users.id = #{userId}
+        LEFT JOIN devices ON devices.id = pmm.deviceId AND devices.customerId = pmm.customerId
         WHERE
             pmm.customerId = #{customerId}
+        AND (users.allDevicesAvailable = TRUE
+            OR (devices.id IS NOT NULL AND EXISTS (
+                SELECT 1
+                FROM deviceGroups dg
+                INNER JOIN userDeviceGroupsAccess access ON dg.groupId = access.groupId AND access.userId = users.id
+                WHERE dg.deviceId = pmm.deviceId
+            ))
+        )
         <if test="deviceFilter != null">
             AND (
             devices.number ILIKE #{deviceFilter}

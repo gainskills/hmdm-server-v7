@@ -62,6 +62,9 @@ public interface PushScheduleMapper {
     @Delete("DELETE FROM plugin_push_schedule WHERE id = #{id} AND customerId = #{customerId}")
     void delete(@Param("id") int id, @Param("customerId") int customerId);
 
+    @Select("SELECT * FROM plugin_push_schedule WHERE id = #{id} AND customerId = #{customerId}")
+    PluginPushSchedule findById(@Param("id") int id, @Param("customerId") int customerId);
+
     @Select("SELECT * FROM plugin_push_schedule WHERE " +
             "(minBit & CAST(#{minMask} AS BIT(60))) = CAST(#{minMask} AS BIT(60)) AND " +
             "(hourBit & CAST(#{hourMask} AS BIT(24))) = CAST(#{hourMask} AS BIT(24)) AND " +

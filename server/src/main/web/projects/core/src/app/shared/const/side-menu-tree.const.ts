@@ -33,41 +33,47 @@ export const SIDE_MENU_TREE: TSideMenuNode[] = [
   {
     name: 'tab.alerts',
     route: 'alerts',
-    icon: 'warning'
+    icon: 'warning',
+    permission: 'alerts',
   },
   {
     name: 'menu.settings',
-    permission: 'settings',
     children: [
       {
         name: 'tab.common.settings',
         route: 'settings/devices',
         icon: 'table_chart',
+        permission: 'settings',
       },
       {
         name: 'tab.users',
         route: 'settings/users',
         icon: 'people',
+        permission: 'settings',
       },
       {
         name: 'tab.roles',
         route: 'settings/roles',
         icon: 'security',
+        permission: 'settings',
       },
       {
         name: 'tab.groups',
         route: 'settings/groups',
         icon: 'group_work',
+        permission: 'settings',
       },
       {
         name: 'tab.icons',
         route: 'settings/icons',
         icon: 'insert_photo',
+        permission: 'settings',
       },
       {
         name: 'tab.language',
         route: 'settings/general',
         icon: 'settings',
+        permission: 'settings',
       },
       {
         name: 'tab.plugins',

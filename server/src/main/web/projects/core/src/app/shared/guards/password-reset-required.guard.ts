@@ -8,7 +8,6 @@ export const passwordResetRequiredGuard: CanActivateFn = (route) => {
 
   const hasPendingReset = authStateService.pendingPasswordReset.getValue() !== null;
   const hasToken = !!route.queryParamMap.get('token');
-  const isSignUp = route.routeConfig?.path === 'auth/sign-up-complete';
 
-  return hasPendingReset || hasToken || isSignUp ? true : router.createUrlTree(['/auth/sign-in']);
+  return hasPendingReset || hasToken ? true : router.createUrlTree(['/auth/sign-in']);
 };

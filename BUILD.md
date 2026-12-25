@@ -94,7 +94,7 @@ Run the installer script (as root)
 This script will deploy the compiled WAR file, configure the web application,
 and install the HTTPS certificate using Let's Encrypt.
 
-### 8. You're all set!
+### 7. You're all set!
 
 On success, the installer script provides you with the URL. Open 
 Headwind MDM in browser (use `admin:admin` for the first sign-in and 

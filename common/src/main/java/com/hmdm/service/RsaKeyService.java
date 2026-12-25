@@ -10,10 +10,11 @@ import org.slf4j.LoggerFactory;
 import javax.crypto.Cipher;
 import javax.crypto.NoSuchPaddingException;
 import jakarta.inject.Named;
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.*;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
@@ -38,35 +39,41 @@ public class RsaKeyService {
         this.baseDirectory = baseDirectory;
     }
 
-    public boolean generateKeys() {
+    public synchronized boolean generateKeys() {
         try {
             KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
             kpg.initialize(1024);
             KeyPair kp = kpg.generateKeyPair();
             Key pub = kp.getPublic();
-            logger.info("Public key format: " + pub.getFormat());
+            logger.info("Public key format: {}", pub.getFormat());
             Key pvt = kp.getPrivate();
-            logger.info("Private key format: " + pvt.getFormat());
-            if (baseDirectory.equals("")) {
+            logger.info("Private key format: {}", pvt.getFormat());
+            if (baseDirectory == null || baseDirectory.isEmpty()) {
                 logger.error("Failed to initialize RSA key: base.directory not initialized");
                 return false;
             }
-            FileUtils.writeByteArrayToFile(new File(baseDirectory, pubKeyFileName), pub.getEncoded());
-            FileUtils.writeByteArrayToFile(new File(baseDirectory, pvtKeyFileName), pvt.getEncoded());
+            File pubFile = new File(baseDirectory, pubKeyFileName);
+            File pvtFile = new File(baseDirectory, pvtKeyFileName);
+            FileUtils.writeByteArrayToFile(pubFile, pub.getEncoded());
+            FileUtils.writeByteArrayToFile(pvtFile, pvt.getEncoded());
+            try {
+                Files.setPosixFilePermissions(pvtFile.toPath(), PosixFilePermissions.fromString("rw-------"));
+            } catch (UnsupportedOperationException ignored) {
+                // Non-POSIX filesystem
+            }
         } catch (NoSuchAlgorithmException e) {
-            logger.error("Failed to initialize RSA key: no such algorithm");
-            e.printStackTrace();
+            logger.error("Failed to initialize RSA key: no such algorithm", e);
             return false;
         } catch (IOException e) {
-            logger.error("Failed to initialize RSA key: failed to save keys to a file");
-            e.printStackTrace();
+            logger.error("Failed to initialize RSA key: failed to save keys to a file", e);
+            return false;
         }
         return true;
     }
 
     // Return the private key for using asymmetric encryption at the front-end
     // If it doesn't exist, generate and save it
-    public PrivateKey getPrivateKey() {
+    public synchronized PrivateKey getPrivateKey() {
         File keyFile = new File(baseDirectory, pvtKeyFileName);
         if (!keyFile.exists()) {
             if (!generateKeys()) {
@@ -80,17 +87,16 @@ public class RsaKeyService {
             byte[] bytes = FileUtils.readFileToByteArray(keyFile);
             PKCS8EncodedKeySpec ks = new PKCS8EncodedKeySpec(bytes);
             KeyFactory kf = KeyFactory.getInstance("RSA");
-            PrivateKey pvt = kf.generatePrivate(ks);
-            return pvt;
+            return kf.generatePrivate(ks);
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("Failed to load RSA private key", e);
             return null;
         }
     }
 
     // Return the public key for using asymmetric encryption at the front-end
     // If it doesn't exist, generate and save it
-    public PublicKey getPublicKey() {
+    public synchronized PublicKey getPublicKey() {
         File keyFile = new File(baseDirectory, pubKeyFileName);
         if (!keyFile.exists()) {
             if (!generateKeys()) {
@@ -104,10 +110,9 @@ public class RsaKeyService {
             byte[] bytes = FileUtils.readFileToByteArray(keyFile);
             X509EncodedKeySpec ks = new X509EncodedKeySpec(bytes);
             KeyFactory kf = KeyFactory.getInstance("RSA");
-            PublicKey pub = kf.generatePublic(ks);
-            return pub;
+            return kf.generatePublic(ks);
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("Failed to load RSA public key", e);
             return null;
         }
     }

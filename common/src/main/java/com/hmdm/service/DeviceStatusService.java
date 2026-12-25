@@ -100,6 +100,7 @@ public class DeviceStatusService {
 
         final List<Application> configApplications = this.configurationMapper.getPlainConfigurationAppsOptimized(dbDevice.getConfigurationId());
 
+        final List<Application> deviceApps = info.getApplications() != null ? info.getApplications() : List.of();
         configApplications.forEach(configApp -> {
             // Do not test apps without URL (they are mostly system apps) as well as web pages
             if ((configApp.getUrl() == null && configApp.getUrlArm64() == null && configApp.getUrlArmeabi() == null)
@@ -107,21 +108,21 @@ public class DeviceStatusService {
                 return;
             }
 
-            final List<Application> deviceApps = info.getApplications();
             boolean foundOnDevice = false;
             for (int i = 0; i < deviceApps.size(); i++) {
                 final Application deviceApp = deviceApps.get(i);
-                if (deviceApp.getPkg().equals(configApp.getPkg())) {
+                if (deviceApp != null && deviceApp.getPkg() != null && deviceApp.getPkg().equals(configApp.getPkg())) {
                     foundOnDevice = true;
 
                     if (configApp.getAction() == 2) {
-                        if (configApp.getVersion().equals(deviceApp.getVersion())) {
+                        if (configApp.getVersion() != null && configApp.getVersion().equals(deviceApp.getVersion())) {
                             // Needs to be removed but not removed
                             notRemovedCount.incrementAndGet();
                         }
-                    } else if (!configApp.getVersion().equals("0")
+                    } else if (!"0".equals(configApp.getVersion())
                             && !configApp.isSkipVersion()
-                            && !isVersionUpToDate.test(deviceApp.getVersion(), configApp.getVersion())) {
+                            && (deviceApp.getVersion() == null || configApp.getVersion() == null
+                                || !isVersionUpToDate.test(deviceApp.getVersion(), configApp.getVersion()))) {
                         // Version mismatch
                         versionMismatchCount.incrementAndGet();
                     }
@@ -151,15 +152,16 @@ public class DeviceStatusService {
         AtomicInteger notInstalledCount = new AtomicInteger();
         AtomicInteger lastUpdateMismatchCount = new AtomicInteger();
 
+        final List<DeviceConfigurationFile> deviceFiles = info.getFiles() != null ? info.getFiles() : List.of();
         configurationFiles.forEach(configFile -> {
-            final List<DeviceConfigurationFile> deviceFiles = info.getFiles();
             boolean foundOnDevice = false;
             boolean skip = false;
             for (int i = 0; i < deviceFiles.size(); i++) {
                 final DeviceConfigurationFile deviceFile = deviceFiles.get(i);
-                if (deviceFile.getPath().equals(configFile.getDevicePath())) {
+                if (deviceFile != null && deviceFile.getPath() != null && deviceFile.getPath().equals(configFile.getDevicePath())) {
                     foundOnDevice = true;
-                    if (!configFile.getLastUpdate().equals(deviceFile.getLastUpdate())
+                    if (configFile.getLastUpdate() != null && deviceFile.getLastUpdate() != null
+                            && !configFile.getLastUpdate().equals(deviceFile.getLastUpdate())
                             && Math.abs(configFile.getLastUpdate() - deviceFile.getLastUpdate()) > 1 * 60 * 60 * 1000) {
                         lastUpdateMismatchCount.incrementAndGet();
                         skip = true;

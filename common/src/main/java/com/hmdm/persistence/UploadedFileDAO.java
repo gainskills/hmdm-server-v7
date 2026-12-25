@@ -39,8 +39,10 @@ import jakarta.inject.Named;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -134,28 +136,62 @@ public class UploadedFileDAO extends AbstractDAO<UploadedFile> {
 
     @Transactional
     public void updateFileConfigurations(List<FileConfigurationLink> linkList) {
+        if (linkList == null || linkList.isEmpty()) {
+            return;
+        }
+        final var currentUser = SecurityContext.get().getCurrentUser()
+                .orElseThrow(SecurityException::onAnonymousAccess);
+        final int customerId = currentUser.getCustomerId();
+
+        final Set<Integer> requestedConfigIds = new LinkedHashSet<>();
+        final Set<Integer> requestedFileIds = new LinkedHashSet<>();
+        for (FileConfigurationLink link : linkList) {
+            if (link == null) {
+                continue;
+            }
+            if (link.getConfigurationId() != 0) {
+                if (link.getConfigurationId() < 0) {
+                    throw SecurityException.onConfigurationAccessViolation(0);
+                }
+                requestedConfigIds.add(link.getConfigurationId());
+            }
+            if (link.getId() == null && link.isUpload()) {
+                if (link.getFileId() <= 0) {
+                    throw SecurityException.onCustomerDataAccessViolation(0, "file");
+                }
+                if (link.getConfigurationId() <= 0) {
+                    throw SecurityException.onConfigurationAccessViolation(0);
+                }
+                requestedFileIds.add(link.getFileId());
+            }
+        }
+        if (!requestedConfigIds.isEmpty()
+                && configurationFileMapper.countAccessibleConfigurations(
+                        customerId, currentUser.getId(), requestedConfigIds.toArray(Integer[]::new)) != requestedConfigIds.size()) {
+            throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "configuration");
+        }
+        if (!requestedFileIds.isEmpty()
+                && fileMapper.countOwnedFiles(customerId, requestedFileIds.toArray(Integer[]::new)) != requestedFileIds.size()) {
+            throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "file");
+        }
 
         final List<FileConfigurationLink> noUploadLinks = linkList
                 .stream()
-                .filter(c -> c.getId() != null && !c.isUpload())
+                .filter(c -> c != null && c.getId() != null && !c.isUpload())
                 .collect(Collectors.toList());
         // Link IDs come from the client: delete only links of the current customer's configurations
-        final int customerId = SecurityContext.get().getCurrentUser().get().getCustomerId();
         noUploadLinks.forEach(link -> {
             configurationFileMapper.deleteCustomerConfigurationFile(link.getId(), customerId);
         });
 
         final List<FileConfigurationLink> newUploadLinks = linkList
                 .stream()
-                .filter(c -> c.getId() == null && c.isUpload())
+                .filter(c -> c != null && c.getId() == null && c.isUpload())
                 .collect(Collectors.toList());
-        if (newUploadLinks.size() > 0) {
-            UploadedFile file = getById(newUploadLinks.get(0).getFileId());
-            newUploadLinks.forEach(link -> {
-                ConfigurationFile cf = new ConfigurationFile(link);
-                configurationFileMapper.insertConfigurationFile(cf);
-            });
-        }
+        newUploadLinks.forEach(link -> {
+            ConfigurationFile cf = new ConfigurationFile(link);
+            configurationFileMapper.insertConfigurationFile(cf);
+        });
     }
 
 }

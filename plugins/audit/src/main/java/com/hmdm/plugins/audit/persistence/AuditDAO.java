@@ -105,10 +105,17 @@ public class AuditDAO extends AbstractDAO<AuditLogRecord> {
      */
     private static void prepareFilter(AuditLogFilter filter) {
         if (filter.getMessageFilter() != null) {
-            if (filter.getMessageFilter().trim().isEmpty()) {
+            String term = filter.getMessageFilter().trim();
+            if (term.isEmpty()) {
                 filter.setMessageFilter(null);
             } else {
-                filter.setMessageFilter('%' + filter.getMessageFilter().trim() + '%');
+                if (!term.startsWith("%")) {
+                    term = "%" + term;
+                }
+                if (!term.endsWith("%")) {
+                    term = term + "%";
+                }
+                filter.setMessageFilter(term);
             }
         }
         if (filter.getUserFilter() != null) {

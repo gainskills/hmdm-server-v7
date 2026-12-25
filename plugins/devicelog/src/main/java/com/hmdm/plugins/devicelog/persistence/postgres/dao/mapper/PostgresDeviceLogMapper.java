@@ -25,6 +25,7 @@ import com.hmdm.plugins.devicelog.persistence.postgres.dao.domain.PostgresDevice
 import com.hmdm.plugins.devicelog.persistence.postgres.dao.domain.PostgresDeviceLogRecord;
 import com.hmdm.plugins.devicelog.persistence.postgres.dao.domain.PostgresDeviceLogRule;
 import com.hmdm.plugins.devicelog.rest.json.DeviceLogFilter;
+import com.hmdm.rest.json.LookupItem;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
@@ -108,6 +109,12 @@ public interface PostgresDeviceLogMapper {
 
     @Select("SELECT * FROM plugin_devicelog_settings_rules WHERE id = #{id}")
     PostgresDeviceLogRule getPluginSettingsRule(@Param("id") int id);
+
+    @Select("SELECT d.id, d.number AS name " +
+            "FROM plugin_devicelog_setting_rule_devices rd " +
+            "INNER JOIN devices d ON d.id = rd.deviceId " +
+            "WHERE rd.ruleId = #{id}")
+    List<LookupItem> getPluginSettingsRuleDevices(@Param("id") int ruleId);
 
     @Delete("DELETE FROM plugin_devicelog_setting_rule_devices WHERE ruleId = #{id}")
     void deletePluginSettingsRuleDevices(@Param("id") int ruleId);

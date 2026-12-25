@@ -168,6 +168,9 @@ public class DeviceLogResource {
         }
 
         filter.setPageNum(1);
+        if (filter.getPageSize() <= 0) {
+            filter.setPageSize(500);
+        }
         filter.setExport(true);
 
         ContentDisposition contentDisposition = ContentDisposition.type("attachment").fileName("logs.csv").creationDate(new Date()).build();

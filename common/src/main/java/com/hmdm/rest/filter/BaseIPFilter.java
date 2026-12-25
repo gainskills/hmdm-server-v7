@@ -18,22 +18,32 @@ public class BaseIPFilter {
         private byte[] mask = new byte[4];
 
         public Net(String net) throws Exception {
-            String[] s = net.split("/");
+            String[] s = net.trim().split("/");
             if (s.length > 2) {
                 throw new Exception("Wrong network description, should be at most one / sign");
             }
-            value = InetAddress.getByName(s[0]).getAddress();
+            value = InetAddress.getByName(s[0].trim()).getAddress();
+            if (value.length != 4) {
+                throw new Exception("Only IPv4 network descriptions are supported: " + net);
+            }
             int maskLength;
             if (s.length == 1) {
                 // Single IP address
                 maskLength = 32;
             } else {
-                maskLength = Integer.parseInt(s[1]);
+                maskLength = Integer.parseInt(s[1].trim());
             }
-            mask[0] = (byte)(maskLength < 8 ? (0xff << (8 - maskLength)) : 0xff);
-            mask[1] = (byte)(maskLength < 16 ? (0xff << (16 - maskLength)) : 0xff);
-            mask[2] = (byte)(maskLength < 24 ? (0xff << (24 - maskLength)) : 0xff);
-            mask[3] = (byte)(maskLength < 32 ? (0xff << (32 - maskLength)) : 0xff);
+            if (maskLength < 0 || maskLength > 32) {
+                throw new Exception("Invalid CIDR prefix length: " + maskLength);
+            }
+            int maskInt = maskLength == 0 ? 0 : (-1 << (32 - maskLength));
+            mask[0] = (byte) (maskInt >>> 24);
+            mask[1] = (byte) (maskInt >>> 16);
+            mask[2] = (byte) (maskInt >>> 8);
+            mask[3] = (byte) maskInt;
+            for (int i = 0; i < 4; i++) {
+                value[i] = (byte) (value[i] & mask[i]);
+            }
         }
 
         public boolean match(byte[] ip) {

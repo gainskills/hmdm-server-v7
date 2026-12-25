@@ -38,6 +38,8 @@ public class ServletOutputStreamWrapper extends ServletOutputStream {
     /**
      * <p>An original servlet response stream wrapped by this wrapper.</p>
      */
+    static final int MAX_CAPTURE_BYTES = 64 * 1024;
+
     private ServletOutputStream outputStream;
 
     /**
@@ -53,7 +55,18 @@ public class ServletOutputStreamWrapper extends ServletOutputStream {
     @Override
     public void write(int b) throws IOException {
         outputStream.write(b);
-        copy.write(b);
+        if (copy.size() < MAX_CAPTURE_BYTES) {
+            copy.write(b);
+        }
+    }
+
+    @Override
+    public void write(byte[] b, int off, int len) throws IOException {
+        outputStream.write(b, off, len);
+        int remaining = MAX_CAPTURE_BYTES - copy.size();
+        if (remaining > 0 && len > 0) {
+            copy.write(b, off, Math.min(len, remaining));
+        }
     }
 
     /**

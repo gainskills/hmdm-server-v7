@@ -45,7 +45,7 @@ Ubuntu Linux (24.04 LTS).
 
 Here's the deployment workflow:
 
-- Clone the project and build it (see BUILD.txt for details)
+- Clone the project and build it (see BUILD.md for details)
 - Deploy the built artifact to Tomcat using the installer script
 - Sign in to the web panel and generate a provisioning QR code
 - Factory-reset your Android device and tap the welcome screen 6 times

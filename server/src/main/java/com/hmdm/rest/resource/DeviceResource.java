@@ -432,6 +432,9 @@ public class DeviceResource {
             // Let the device reload its configuration with the new settings
             this.pushService.notifyDeviceOnSettingUpdate(id);
             return Response.OK();
+        } catch (SecurityException e) {
+            log.warn("Unauthorized attempt to save application settings for device #{}: {}", id, e.getMessage());
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
             log.error("Failed to save the application settings for device #{}", id, e);
             return Response.INTERNAL_ERROR();

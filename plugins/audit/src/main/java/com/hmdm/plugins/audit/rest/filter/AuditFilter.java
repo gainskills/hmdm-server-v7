@@ -163,6 +163,9 @@ public class AuditFilter implements Filter {
                 try {
                     IHmdmSession session = sessionProvider.getSession((HttpServletRequest) request);
                     com.hmdm.persistence.domain.User sessionUser = session != null ? session.getUser() : null;
+                    if (sessionUser == null) {
+                        sessionUser = com.hmdm.security.SecurityContext.get().getCurrentUser().orElse(null);
+                    }
                     AuditLogRecord logRecord = resourceAuditor.getAuditLogRecord(sessionUser);
                     if (logRecord != null) {
                         if (logRecord.getCustomerId() == 0 && unsecureDAO != null) {

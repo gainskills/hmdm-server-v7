@@ -26,6 +26,7 @@ class PushScheduleMapperTest {
             String sql = config.getMappedStatement(PushScheduleMapper.class.getName() + "." + method)
                     .getBoundSql(filter).getSql().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
             assertTrue(sql.contains("where tasks.customerid = ?"), sql);
+            assertTrue(sql.contains("userdevicegroupsaccess"), sql);
             for (String table : List.of("devices", "groups", "configurations")) {
                 assertTrue(sql.contains("and " + table + ".customerid = tasks.customerid"), sql);
             }
@@ -38,6 +39,7 @@ class PushScheduleMapperTest {
         var mapper = mock(PushScheduleMapper.class);
         var dao = new PushScheduleDAO(mapper);
         var user = new User();
+        user.setId(42);
         user.setCustomerId(10);
         SecurityContext.init(user);
         try {
@@ -48,6 +50,7 @@ class PushScheduleMapperTest {
                 dao.findAll(filter);
                 assertEquals(expected, filter.getMessageFilter());
                 assertEquals(10, filter.getCustomerId());
+                assertEquals(42, filter.getUserId());
                 dao.countAll(filter);
                 assertEquals(expected, filter.getMessageFilter());
                 verify(mapper).findAll(filter);
@@ -67,11 +70,15 @@ class PushScheduleMapperTest {
              var session = new SqlSessionFactoryBuilder().build(config).openSession(connection);
              var statement = connection.createStatement()) {
             statement.execute("""
+                    CREATE TEMP TABLE users(id int, allDevicesAvailable boolean);
+                    CREATE TEMP TABLE deviceGroups(deviceId int, groupId int);
+                    CREATE TEMP TABLE userDeviceGroupsAccess(userId int, groupId int);
                     CREATE TEMP TABLE devices(id int, customerId int, number text);
                     CREATE TEMP TABLE groups(id int, customerId int, name text);
                     CREATE TEMP TABLE configurations(id int, customerId int, name text);
                     CREATE TEMP TABLE plugin_push_schedule(id int, customerId int, scope text,
                         deviceId int, groupId int, configurationId int, messageType text, payload text, comment text);
+                    INSERT INTO users VALUES (1, true), (2, false);
                     INSERT INTO devices VALUES (1,10,'own'),(2,20,'foreign');
                     INSERT INTO groups VALUES (2,20,'foreign');
                     INSERT INTO configurations VALUES (2,20,'foreign');
@@ -81,12 +88,16 @@ class PushScheduleMapperTest {
             var mapper = session.getMapper(PushScheduleMapper.class);
             var filter = new PushScheduleFilter();
             filter.setCustomerId(10);
+            filter.setUserId(1);
             filter.setMessageFilter("%foreign%");
             assertEquals(0, mapper.countAll(filter));
             assertEquals(0, mapper.findAll(filter).size());
             filter.setMessageFilter("%own%");
             assertEquals(1, mapper.countAll(filter));
             assertEquals(1, mapper.findAll(filter).size());
+            filter.setUserId(2);
+            assertEquals(0, mapper.countAll(filter));
+            assertEquals(0, mapper.findAll(filter).size());
         }
     }
 }

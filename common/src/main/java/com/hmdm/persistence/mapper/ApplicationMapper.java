@@ -510,7 +510,8 @@ public interface ApplicationMapper {
             "WHERE apv1.applicationId = #{id} " +
             "AND (SELECT COUNT(*) " +
             "     FROM applicationVersions apv2 " +
-            "     WHERE mdm_app_version_comparison_index(apv2.version) > mdm_app_version_comparison_index(apv1.version)) = 1 " +
+            "     WHERE apv2.applicationId = apv1.applicationId " +
+            "     AND mdm_app_version_comparison_index(apv2.version) > mdm_app_version_comparison_index(apv1.version)) = 1 " +
             "LIMIT 1")
     Integer getPrecedingVersion(@Param("id") Integer applicationId);
 
@@ -645,4 +646,21 @@ public interface ApplicationMapper {
     Integer findReplacementVersionId(@Param("appId") Integer applicationId,
             @Param("excludeId") Integer excludeVersionId,
             @Param("customerId") Integer customerId);
+
+    @Select("SELECT COUNT(*) FROM configurations c " +
+            "INNER JOIN users u ON u.id = #{userId} " +
+            "LEFT JOIN userConfigurationAccess a ON a.configurationId = c.id AND a.userId = u.id " +
+            "WHERE c.customerId = #{customerId} " +
+            "AND (u.allConfigAvailable = TRUE OR a.id IS NOT NULL) " +
+            "AND c.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})")
+    int countAccessibleConfigurations(@Param("customerId") int customerId,
+                                      @Param("userId") int userId,
+                                      @Param("ids") Integer[] ids);
+
+    @Select("SELECT COUNT(*) FROM applications a " +
+            "INNER JOIN customers c ON c.id = a.customerId " +
+            "WHERE (a.customerId = #{customerId} OR c.master = TRUE) " +
+            "AND a.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})")
+    int countAccessibleApplications(@Param("customerId") int customerId,
+                                    @Param("ids") Integer[] ids);
 }

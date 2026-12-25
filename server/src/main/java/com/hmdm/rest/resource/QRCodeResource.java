@@ -312,7 +312,12 @@ public class QRCodeResource {
                                 "}\n");
                         final String s = sb.toString();
 
-                        logger.debug("The base for QR code generation:\n{}", s);
+                        if (logger.isDebugEnabled()) {
+                            String redacted = wifiPasswordEntry.isEmpty()
+                                    ? s
+                                    : s.replace(wifiPasswordEntry, "\"android.app.extra.PROVISIONING_WIFI_PASSWORD\":\"***\",\n");
+                            logger.debug("The base for QR code generation:\n{}", redacted);
+                        }
 
                         return jakarta.ws.rs.core.Response.ok( (StreamingOutput) output -> {
                             int imageSize = 250;

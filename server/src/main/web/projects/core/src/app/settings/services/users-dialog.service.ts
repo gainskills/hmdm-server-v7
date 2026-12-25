@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { Router } from '@angular/router';
 import { filter, switchMap, take } from 'rxjs';
 import { ConfirmDialog } from 'hmdm-ui-kit';
 import { TUserDTO } from '../../entity/user/types/user-dto.type';
@@ -12,6 +13,7 @@ import { UsersFacadeService } from './users-facade.service';
 })
 export class UsersDialogService {
   private readonly dialog: MatDialog = inject(MatDialog);
+  private readonly router = inject(Router);
   private readonly userFacadeService = inject(UsersFacadeService);
   private readonly authService = inject(AuthService);
 
@@ -75,6 +77,8 @@ export class UsersDialogService {
         switchMap(() => this.authService.getCurrentUser()),
         switchMap(() => this.authService.init()),
       )
-      .subscribe(() => {});
+      .subscribe(() => {
+        this.router.navigate(['/home/devices']);
+      });
   }
 }

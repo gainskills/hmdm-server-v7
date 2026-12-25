@@ -3,10 +3,12 @@ import {HttpClient, HttpContext, HttpHeaders} from '@angular/common/http';
 import {TPluginLicenseKey} from '../types/plugin-license-key.type';
 import {catchError, forkJoin, map, Observable, of, shareReplay, take, tap} from 'rxjs';
 import {SKIP_ALERT, THttpResponse} from 'hmdm-ui-kit';
+import {AuthStateService} from '../../shared/services/auth-state.service';
 
 @Injectable({providedIn: 'root'})
 export class LicenseService {
   private readonly http = inject(HttpClient);
+  private readonly authStateService = inject(AuthStateService);
 
   pluginLicenseKeyData: WritableSignal<TPluginLicenseKey | null> = signal<TPluginLicenseKey | null>(null);
   pluginLicenses = signal<Record<string, boolean>>({});
@@ -20,6 +22,17 @@ export class LicenseService {
     this.pluginNames = [
       ...((window as any).__DYNPLUGINS__?.map((plugin: any) => plugin.identifier) ?? [])
     ];
+    this.authStateService.isAuthenticated.subscribe((authenticated) => {
+      if (!authenticated) {
+        this.reset();
+      }
+    });
+  }
+
+  reset(): void {
+    this.validPluginLicenses$ = null;
+    this.pluginLicenses.set({});
+    this.pluginLicenseKeyData.set(null);
   }
 
   private getLicenseUrlByPlugin(plugin: string): string {
@@ -54,22 +67,33 @@ export class LicenseService {
         return this.validPluginLicenses$;
       }
 
+      let hadError = false;
       const requests$ = this.pluginNames.map(plugin =>
         this.http.get<THttpResponse<TPluginLicenseKey>>(this.getLicenseUrlByPlugin(plugin)).pipe(
           map(v => ({ plugin, valid: !!v?.data?.valid })),
-          catchError(() => of({ plugin, valid: false }))
+          catchError(() => {
+            hadError = true;
+            return of({ plugin, valid: false });
+          })
         )
       );
 
-      this.validPluginLicenses$ = forkJoin(requests$).pipe(
+      const request$ = forkJoin(requests$).pipe(
         map(results =>
           results.reduce(
             (acc, curr) =>
               ({ ...acc, [curr.plugin]: curr.valid }), {} as Record<string, boolean>)
         ),
-        tap(res => this.pluginLicenses.set(res)),
+        tap(res => {
+          this.pluginLicenses.set(res);
+          // Do not permanently cache transient HTTP/403 failures as invalid licenses
+          if (hadError && this.validPluginLicenses$ === request$) {
+            this.validPluginLicenses$ = null;
+          }
+        }),
         shareReplay(1)
       );
+      this.validPluginLicenses$ = request$;
     }
 
     return this.validPluginLicenses$;

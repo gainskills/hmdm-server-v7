@@ -119,6 +119,7 @@
     </select>
 
     <select id="searchDynamicDataForExport" parameterType="com.hmdm.plugins.deviceinfo.rest.json.DynamicInfoExportFilter"
+            fetchSize="500"
             resultOrdered="true"
             resultType="com.hmdm.plugins.deviceinfo.rest.json.DeviceDynamicInfoRecord">
 

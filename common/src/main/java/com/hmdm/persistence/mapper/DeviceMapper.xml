@@ -438,8 +438,11 @@
         <if test="maxOnlineTime != null">
             AND devices.lastUpdate &lt; #{maxOnlineTime}
         </if>
-        <if test="configIds != null">
-            AND configurations.id IN (#{configIds})
+        <if test="configIds != null and configIds.size() > 0">
+            AND configurations.id IN
+            <foreach item="item" collection="configIds" open="(" separator="," close=")">
+                #{item}
+            </foreach>
         </if>
         AND (users.allDevicesAvailable = TRUE OR NOT access.id IS NULL)
         GROUP BY configurations.id
@@ -455,17 +458,21 @@
 
     <select id="getDeviceByOldNumber" resultMap="deviceResult">
         <include refid="deviceWithGroupsSelect"/>
-        WHERE devices.oldNumber = #{number}
+        WHERE devices.id = (SELECT d.id FROM devices d WHERE d.oldNumber = #{number} ORDER BY d.id LIMIT 1)
     </select>
 
     <select id="getDeviceByNumberIgnoreCase" resultMap="deviceResult">
         <include refid="deviceWithGroupsSelect"/>
-        WHERE LOWER(devices.number) = LOWER(#{number})
+        WHERE devices.id = (SELECT d.id FROM devices d WHERE LOWER(d.number) = LOWER(#{number}) ORDER BY d.id LIMIT 1)
     </select>
 
     <select id="getDeviceByImeiOrSerial" resultMap="deviceResult">
         <include refid="deviceWithGroupsSelect"/>
-        WHERE devices.imei = #{number} OR devices.infojson -&gt;&gt; 'imei' = #{number} OR devices.infojson -&gt;&gt; 'serial' = #{number}
+        WHERE devices.id = (
+            SELECT d.id FROM devices d
+            WHERE d.imei = #{number} OR d.infojson -&gt;&gt; 'imei' = #{number} OR d.infojson -&gt;&gt; 'serial' = #{number}
+            ORDER BY d.id LIMIT 1
+        )
     </select>
 
     <select id="getDeviceById" resultMap="deviceResult">

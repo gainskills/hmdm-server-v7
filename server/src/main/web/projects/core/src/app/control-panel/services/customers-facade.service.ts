@@ -192,15 +192,12 @@ export class CustomersFacadeService {
         take(1),
         filter(Boolean),
         switchMap(() => this.customerService.impersonate(id)),
-        switchMap((user) => {
-          this.authService['_currentUser'].set(user);
-          return this.authService.init();
-        }),
+        switchMap(() => this.authService.init()),
         switchMap(() => this.authService.getCurrentUser()),
         take(1),
       )
       .subscribe(() => {
-        this.router.navigate(['/home']);
+        this.router.navigate(['/home/devices']);
       });
   }
 

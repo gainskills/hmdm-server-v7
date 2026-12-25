@@ -3,8 +3,8 @@ import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { SwUpdate } from '@angular/service-worker';
 import { ConfirmDialog } from 'hmdm-ui-kit';
-import { interval, Observable } from 'rxjs';
-import { filter, map, switchMap, take, tap } from 'rxjs/operators';
+import { EMPTY, interval, Observable } from 'rxjs';
+import { catchError, filter, map, switchMap, take, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { THttpResponse } from '../types/http-response.type';
 
@@ -27,7 +27,6 @@ export class VersionCheckerService {
     this.checkVersion()
       .pipe(
         tap((res: { version: string }) => {
-          console.log('Checked version:', res.version, 'Current version:', this.version);
           if (res?.version && this.version !== res?.version && !this.userPreventedReload) {
             this.version = res.version;
             this.clearCache();
@@ -45,8 +44,6 @@ export class VersionCheckerService {
       .pipe(
         switchMap(() => this.checkVersion()),
         tap((res: { version: string }) => {
-          console.log('Checked version:', res.version, 'Current version:', this.version);
-
           if (res?.version && this.version !== res?.version && !this.userPreventedReload) {
             this.version = res.version;
             this.clearCache();
@@ -85,7 +82,10 @@ export class VersionCheckerService {
   private checkVersion(): Observable<any> {
     return this.http
       .get<THttpResponse<{ version: string }>>('rest/public/about')
-      .pipe(map((res: THttpResponse<{ version: string }>) => res.data));
+      .pipe(
+        map((res: THttpResponse<{ version: string }>) => res.data),
+        catchError(() => EMPTY),
+      );
   }
 
   private clearCache(): void {

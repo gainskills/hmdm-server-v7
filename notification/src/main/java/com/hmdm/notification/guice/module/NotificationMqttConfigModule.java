@@ -66,25 +66,25 @@ public class NotificationMqttConfigModule extends AbstractModule {
         }
         this.bindConstant().annotatedWith(Names.named("mqtt.admin.password")).to(mqttAdminPassword);
 
-        String mqttDelayTag = this.context.getInitParameter("mqtt.message.delay");
+        String mqttDelayTag = setting("mqtt.message.delay", "");
         long mqttDelay = 0;
-        try {
-            if (mqttDelayTag != null) {
+        if (!mqttDelayTag.isEmpty()) {
+            try {
                 mqttDelay = Math.max(0, Long.parseLong(mqttDelayTag));
+            } catch (NumberFormatException ignored) {
+                mqttDelay = 0;
             }
-        } catch (NumberFormatException e) {
-            e.printStackTrace();
         }
         this.bindConstant().annotatedWith(Names.named("mqtt.message.delay")).to(mqttDelay);
 
-        String pollTimeoutTag = this.context.getInitParameter("polling.timeout");
+        String pollTimeoutTag = setting("polling.timeout", "");
         long pollTimeout = 60;
-        try {
-            if (pollTimeoutTag != null) {
-                pollTimeout = Long.parseLong(pollTimeoutTag);
+        if (!pollTimeoutTag.isEmpty()) {
+            try {
+                pollTimeout = Math.max(1, Long.parseLong(pollTimeoutTag));
+            } catch (NumberFormatException ignored) {
+                pollTimeout = 60;
             }
-        } catch (NumberFormatException e) {
-            e.printStackTrace();
         }
         this.bindConstant().annotatedWith(Names.named("polling.timeout")).to(pollTimeout);
 

@@ -71,6 +71,7 @@ public class MessagingDAO extends AbstractDAO<Message> {
 
         final List<Message> result = this.getListWithCurrentUser(currentUser -> {
             filter.setCustomerId(currentUser.getCustomerId());
+            filter.setUserId(currentUser.getId());
             return this.messageMapper.findAllMessages(filter);
         });
 
@@ -88,6 +89,7 @@ public class MessagingDAO extends AbstractDAO<Message> {
         return SecurityContext.get().getCurrentUser()
                 .map(user -> {
                     filter.setCustomerId(user.getCustomerId());
+                    filter.setUserId(user.getId());
                     return this.messageMapper.countAll(filter);
                 })
                 .orElse(0L);
@@ -147,20 +149,23 @@ public class MessagingDAO extends AbstractDAO<Message> {
      * @param filter a filter provided by request.
      */
     private static void prepareFilter(MessageFilter filter) {
-        if (filter.getDeviceFilter() != null) {
-            if (filter.getDeviceFilter().trim().isEmpty()) {
-                filter.setDeviceFilter(null);
-            } else {
-                filter.setDeviceFilter('%' + filter.getDeviceFilter().trim() + '%');
-            }
+        filter.setDeviceFilter(normalizeLikeFilter(filter.getDeviceFilter()));
+        filter.setMessageFilter(normalizeLikeFilter(filter.getMessageFilter()));
+    }
+
+    private static String normalizeLikeFilter(String value) {
+        if (value == null) {
+            return null;
         }
-        if (filter.getMessageFilter() != null) {
-            if (filter.getMessageFilter().trim().isEmpty()) {
-                filter.setMessageFilter(null);
-            } else {
-                filter.setMessageFilter('%' + filter.getMessageFilter().trim() + '%');
-            }
+        String trimmed = value.trim();
+        while (trimmed.startsWith("%")) {
+            trimmed = trimmed.substring(1);
         }
+        while (trimmed.endsWith("%")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        trimmed = trimmed.trim();
+        return trimmed.isEmpty() ? null : '%' + trimmed + '%';
     }
 
 }

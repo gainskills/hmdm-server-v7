@@ -443,6 +443,12 @@ public class PushResource {
             if (task.getId() == null || task.getId() == 0) {
                 pushScheduleDAO.insert(task);
             } else {
+                PluginPushSchedule existing = pushScheduleDAO.findById(task.getId());
+                if (existing == null || !isExistingScheduleAccessible(existing)) {
+                    logger.warn("Unauthorized attempt to overwrite scheduled push task {} by user {}",
+                            task.getId(), SecurityContext.get().getCurrentUserName());
+                    return Response.PERMISSION_DENIED();
+                }
                 pushScheduleDAO.update(task);
             }
 
@@ -451,6 +457,13 @@ public class PushResource {
             logger.error("Failed to create or update scheduled push task", e);
             return Response.INTERNAL_ERROR();
         }
+    }
+
+    private boolean isExistingScheduleAccessible(PluginPushSchedule existing) {
+        if ("device".equals(existing.getScope())) {
+            return existing.getDeviceId() > 0 && deviceDAO.getDeviceById(existing.getDeviceId()) != null;
+        }
+        return isScheduledScopeAllowed(existing);
     }
 
     /**

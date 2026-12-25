@@ -1,8 +1,6 @@
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import {
-  APP_INITIALIZER,
   ApplicationConfig,
-  inject,
   isDevMode,
   provideBrowserGlobalErrorListeners,
   provideZoneChangeDetection,

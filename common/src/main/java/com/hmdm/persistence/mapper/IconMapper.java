@@ -51,7 +51,7 @@ public interface IconMapper {
             "                 ELSE f.filePath " +
             "             END " +
             "    END AS fileName FROM icons " +
-            "    LEFT JOIN uploadedFiles f ON icons.fileId = f.id " +
+            "    LEFT JOIN uploadedFiles f ON icons.fileId = f.id AND f.customerId = icons.customerId " +
             "WHERE icons.customerId = #{customerId} ORDER BY icons.name")
     List<Icon> getAllIcons(@Param("customerId") int customerId);
 
@@ -63,7 +63,7 @@ public interface IconMapper {
             "                 ELSE f.filePath " +
             "             END " +
             "    END AS fileName FROM icons " +
-            "    LEFT JOIN uploadedFiles f ON icons.fileId = f.id " +
+            "    LEFT JOIN uploadedFiles f ON icons.fileId = f.id AND f.customerId = icons.customerId " +
             "WHERE icons.customerId = #{customerId} AND icons.name ILIKE #{value} ORDER BY icons.name")
     List<Icon> getAllIconsByValue(@Param("customerId") int customerId, @Param("value") String value);
 
@@ -73,6 +73,9 @@ public interface IconMapper {
     @Select({"SELECT * FROM icons WHERE id = #{id}"})
     Icon getById(@Param("id") Integer id);
 
+    @Select("SELECT COUNT(*) FROM uploadedFiles WHERE id = #{fileId} AND customerId = #{customerId}")
+    int countOwnedFile(@Param("customerId") int customerId, @Param("fileId") Integer fileId);
+
     @Select("SELECT COUNT(*) AS cnt " +
             "FROM icons ic " +
             "WHERE ic.fileId = #{fileId}")
@@ -80,6 +83,6 @@ public interface IconMapper {
 
     @Select("SELECT ic.name " +
             "FROM icons ic " +
-            "WHERE ic.fileId = #{fileId}")
+            "WHERE ic.fileId = #{fileId} AND ic.customerId = #{customerId}")
     List<String> getUsingIcons(@Param("customerId") int customerId, @Param("fileId") Integer fileId);
 }

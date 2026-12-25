@@ -121,6 +121,26 @@ public class NotificationMqttTaskModule {
                 actual.getBytes(StandardCharsets.UTF_8));
     }
 
+    static boolean isAllowedDeviceTopic(String address, RemotingConnection connection) {
+        if (connection == null || address == null || address.isEmpty()) {
+            return false;
+        }
+        String clientId = connection.getClientID();
+        if (clientId == null || clientId.isBlank()) {
+            return false;
+        }
+        if (containsWildcard(clientId) || containsWildcard(address)) {
+            return false;
+        }
+        // Artemis translates MQTT '/' to '.' internally when matching addresses; support exact match
+        // and '/' -> '.' normalized match so device IDs behave consistently with Mosquitto's "pattern read %c".
+        return clientId.equals(address) || clientId.replace('/', '.').equals(address);
+    }
+
+    private static boolean containsWildcard(String value) {
+        return value.indexOf('#') >= 0 || value.indexOf('+') >= 0 || value.indexOf('*') >= 0;
+    }
+
     private static boolean isSslScheme(URI uri) {
         return "ssl".equals(uri.getScheme());
     }
@@ -238,9 +258,12 @@ public class NotificationMqttTaskModule {
                         if (MQTT_ADMIN_USERNAME.equals(user)) {
                             return user;
                         }
-                        // Regular devices may subscribe/consume only, never publish or manage broker addresses.
+                        // Regular devices may subscribe/consume only their own device topic (matching client ID),
+                        // never wildcards, other devices' topics, or publish/manage broker addresses.
                         if (MQTT_USERNAME.equals(user)) {
-                            return MQTT_USER_PERMISSIONS.contains(checkType) ? user : null;
+                            return MQTT_USER_PERMISSIONS.contains(checkType)
+                                    && isAllowedDeviceTopic(address, connection)
+                                    ? user : null;
                         }
                         return null;
                     }

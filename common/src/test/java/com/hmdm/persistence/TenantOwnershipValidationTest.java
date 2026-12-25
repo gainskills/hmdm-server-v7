@@ -1,0 +1,176 @@
+package com.hmdm.persistence;
+
+import com.google.inject.Injector;
+import com.hmdm.event.EventService;
+import com.hmdm.persistence.domain.*;
+import com.hmdm.persistence.mapper.*;
+import com.hmdm.rest.json.ApplicationConfigurationLink;
+import com.hmdm.rest.json.FileConfigurationLink;
+import com.hmdm.rest.json.LinkConfigurationsToAppRequest;
+import com.hmdm.rest.json.LookupItem;
+import com.hmdm.security.SecurityContext;
+import com.hmdm.security.SecurityException;
+import com.hmdm.util.APKFileAnalyzer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+class TenantOwnershipValidationTest {
+
+    private User tenantUser;
+
+    @BeforeEach
+    void initContext() {
+        UserRole role = new UserRole();
+        role.setId(2);
+        role.setSuperAdmin(false);
+        tenantUser = new User();
+        tenantUser.setId(7);
+        tenantUser.setLogin("tenant-admin");
+        tenantUser.setCustomerId(10);
+        tenantUser.setAllDevicesAvailable(true);
+        tenantUser.setAllConfigAvailable(true);
+        tenantUser.setUserRole(role);
+        SecurityContext.init(tenantUser);
+    }
+
+    @AfterEach
+    void releaseContext() {
+        SecurityContext.release();
+    }
+
+    @Test
+    void configurationDaoRejectsForeignFileAndAppIdsBeforeMutation() {
+        ConfigurationMapper mapper = mock(ConfigurationMapper.class);
+        ApplicationMapper appMapper = mock(ApplicationMapper.class);
+        ConfigurationDAO dao = new ConfigurationDAO(mapper, appMapper, null, null, "https://mdm.example", mock(EventService.class));
+
+        Configuration cfg = new Configuration();
+        cfg.setName("cfg");
+        ConfigurationFile foreignFile = new ConfigurationFile();
+        foreignFile.setFileId(999);
+        cfg.setFiles(List.of(foreignFile));
+        when(mapper.countOwnedFiles(eq(10), any())).thenReturn(0);
+
+        assertThrows(SecurityException.class, () -> dao.insertConfiguration(cfg));
+        verify(mapper, never()).insertConfiguration(any());
+
+        Configuration cfgWithForeignMainApp = new Configuration();
+        cfgWithForeignMainApp.setName("cfg2");
+        cfgWithForeignMainApp.setMainAppId(888);
+        when(mapper.countAccessibleApplicationVersions(eq(10), any())).thenReturn(0);
+
+        assertThrows(SecurityException.class, () -> dao.insertConfiguration(cfgWithForeignMainApp));
+        verify(mapper, never()).insertConfiguration(any());
+    }
+
+    @Test
+    void iconDaoRejectsForeignFileOnInsertAndUpdate() {
+        IconMapper mapper = mock(IconMapper.class);
+        IconDAO dao = new IconDAO(mapper);
+        when(mapper.countOwnedFile(10, 500)).thenReturn(0);
+
+        Icon icon = new Icon();
+        icon.setName("stolen");
+        icon.setFileId(500);
+        assertThrows(SecurityException.class, () -> dao.insertIcon(icon));
+        verify(mapper, never()).insertIcon(any());
+
+        Icon stored = new Icon();
+        stored.setId(1);
+        stored.setCustomerId(10);
+        when(mapper.getById(1)).thenReturn(stored);
+        icon.setId(1);
+        icon.setCustomerId(10);
+        assertThrows(SecurityException.class, () -> dao.updateIcon(icon));
+        verify(mapper, never()).updateIcon(any());
+    }
+
+    @Test
+    void userDaoValidatesGroupsAndPersistsConfigurationAccessOnInsert() {
+        UserMapper mapper = mock(UserMapper.class);
+        UserDAO dao = new UserDAO(mapper, 2);
+
+        User newUser = new User();
+        newUser.setCustomerId(10);
+        newUser.setAllDevicesAvailable(false);
+        newUser.setAllConfigAvailable(false);
+        newUser.setGroups(List.of(new LookupItem(1, "g1")));
+        newUser.setConfigurations(List.of(new LookupItem(2, "c1")));
+
+        when(mapper.countOwnedGroups(eq(10), any())).thenReturn(1);
+        when(mapper.countOwnedConfigurations(eq(10), any())).thenReturn(0);
+        assertThrows(SecurityException.class, () -> dao.insert(newUser));
+        verify(mapper, never()).insert(any());
+
+        when(mapper.countOwnedConfigurations(eq(10), any())).thenReturn(1);
+        doAnswer(inv -> {
+            inv.getArgument(0, User.class).setId(55);
+            return 1;
+        }).when(mapper).insert(any(User.class));
+
+        dao.insert(newUser);
+        verify(mapper).insertUserDeviceGroupsAccess(55, List.of(1));
+        verify(mapper).insertUserConfigurationAccess(55, List.of(2));
+    }
+
+    @Test
+    void deviceDaoSaveApplicationSettingsRejectsForeignApplication() {
+        DeviceMapper mapper = mock(DeviceMapper.class);
+        DeviceDAO dao = new DeviceDAO(mapper, null, null, mock(Injector.class), mock(EventService.class), 4);
+        Device device = new Device();
+        device.setId(5);
+        device.setCustomerId(10);
+        when(mapper.getDeviceById(5)).thenReturn(device);
+        when(mapper.countAccessibleApplications(eq(10), any())).thenReturn(0);
+
+        ApplicationSetting setting = new ApplicationSetting();
+        setting.setApplicationId(777);
+        assertThrows(SecurityException.class, () -> dao.saveDeviceApplicationSettings(5, List.of(setting)));
+        verify(mapper, never()).deleteDeviceApplicationSettings(any());
+        verify(mapper, never()).insertDeviceApplicationSettings(any(), any());
+    }
+
+    @Test
+    void uploadedFileDaoUpdateFileConfigurationsRejectsForeignTarget() {
+        UploadedFileMapper fileMapper = mock(UploadedFileMapper.class);
+        ConfigurationFileMapper cfMapper = mock(ConfigurationFileMapper.class);
+        UploadedFileDAO dao = new UploadedFileDAO(fileMapper, cfMapper, mock(CustomerDAO.class), "/tmp");
+
+        FileConfigurationLink link = new FileConfigurationLink();
+        link.setFileId(100);
+        link.setConfigurationId(200);
+        link.setUpload(true);
+        when(cfMapper.countAccessibleConfigurations(eq(10), eq(7), any())).thenReturn(0);
+
+        assertThrows(SecurityException.class, () -> dao.updateFileConfigurations(List.of(link)));
+        verify(cfMapper, never()).insertConfigurationFile(any());
+    }
+
+    @Test
+    void applicationDaoUpdateApplicationConfigurationsRejectsForeignConfig() {
+        ApplicationMapper appMapper = mock(ApplicationMapper.class);
+        ApplicationDAO dao = new ApplicationDAO(appMapper, mock(CustomerDAO.class), "/tmp", "http://base", "http://trusted", mock(APKFileAnalyzer.class));
+
+        ApplicationConfigurationLink link = new ApplicationConfigurationLink();
+        link.setApplicationId(3);
+        link.setConfigurationId(999);
+        link.setAction(1);
+        LinkConfigurationsToAppRequest req = new LinkConfigurationsToAppRequest();
+        req.setApplicationId(3);
+        req.setConfigurations(List.of(link));
+
+        when(appMapper.countAccessibleApplications(eq(10), any())).thenReturn(1);
+        when(appMapper.countAccessibleConfigurations(eq(10), eq(7), any())).thenReturn(0);
+
+        assertThrows(SecurityException.class, () -> dao.updateApplicationConfigurations(req));
+        verify(appMapper, never()).deleteApplicationConfigurationLinksForSamePkg(anyInt(), anyInt());
+    }
+}

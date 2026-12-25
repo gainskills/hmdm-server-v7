@@ -29,23 +29,46 @@ import com.hmdm.guice.module.PersistenceModule;
 import com.hmdm.notification.guice.module.NotificationEngineSelectorModule;
 import com.hmdm.notification.guice.module.NotificationMqttConfigModule;
 import com.hmdm.notification.guice.module.NotificationPersistenceModule;
+import com.hmdm.plugin.PluginTaskModule;
 import com.hmdm.plugin.guice.module.PluginPlatformPersistenceModule;
 import com.hmdm.plugins.devicelog.guice.module.DeviceLogLiquibaseModule;
 import com.hmdm.plugins.devicelog.guice.module.DeviceLogRestModule;
 import com.hmdm.plugins.devicelog.guice.module.DeviceLogTaskModule;
+import com.hmdm.plugins.devicelog.persistence.DeviceLogPersistenceConfiguration;
+import com.hmdm.plugins.devicelog.persistence.postgres.DeviceLogPostgresPersistenceConfiguration;
 import jakarta.servlet.ServletContext;
+import java.util.ArrayList;
 import java.util.List;
 
 public final class Initializer extends AbstractPluginInitializer {
+
+    private DeviceLogPersistenceConfiguration persistenceConfig;
 
     @Override
     protected String getPluginName() {
         return "DEVICELOG";
     }
 
+    private DeviceLogPersistenceConfiguration resolvePersistenceConfig(ServletContext coreContext) {
+        if (persistenceConfig == null) {
+            final String configClass = coreContext.getInitParameter("plugin.devicelog.persistence.config.class");
+            if (configClass != null && !configClass.trim().isEmpty()) {
+                try {
+                    persistenceConfig = (DeviceLogPersistenceConfiguration) Class.forName(configClass.trim())
+                            .getDeclaredConstructor().newInstance();
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalArgumentException("Could not initialize persistence layer for Device Log plugin", e);
+                }
+            } else {
+                persistenceConfig = new DeviceLogPostgresPersistenceConfiguration();
+            }
+        }
+        return persistenceConfig;
+    }
+
     @Override
     protected List<Module> getModules(ServletContext context, ServletContext coreContext) {
-        return List.of(
+        List<Module> modules = new ArrayList<>(List.of(
                 // Core modules
                 new ConfigureModule(coreContext),
                 new PersistenceModule(coreContext),
@@ -55,13 +78,22 @@ public final class Initializer extends AbstractPluginInitializer {
                 new NotificationEngineSelectorModule(),
                 new NotificationMqttConfigModule(coreContext),
                 // Own modules
-                new DeviceLogLiquibaseModule(coreContext),
-                new DeviceLogRestModule()
-        );
+                new DeviceLogLiquibaseModule(coreContext)
+        ));
+        modules.addAll(resolvePersistenceConfig(coreContext).getPersistenceModules(coreContext));
+        modules.add(new DeviceLogRestModule());
+        return modules;
     }
 
     @Override
     protected void initTasks(Injector injector) {
         injector.getInstance(DeviceLogTaskModule.class).init();
+        if (persistenceConfig != null) {
+            persistenceConfig.getTaskModules(null).ifPresent(taskClasses -> {
+                for (Class<? extends PluginTaskModule> taskClass : taskClasses) {
+                    injector.getInstance(taskClass).init();
+                }
+            });
+        }
     }
 }

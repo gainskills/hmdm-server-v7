@@ -28,6 +28,7 @@ import com.hmdm.guice.module.ConfigureModule;
 import com.hmdm.guice.module.PersistenceModule;
 import com.hmdm.plugin.guice.module.PluginPlatformPersistenceModule;
 import com.hmdm.plugins.xtra.guice.module.XtraLiquibaseModule;
+import com.hmdm.plugins.xtra.guice.module.XtraRestModule;
 import com.hmdm.plugins.xtra.guice.module.XtraTaskModule;
 import jakarta.servlet.ServletContext;
 import java.util.List;
@@ -47,7 +48,8 @@ public final class Initializer extends AbstractPluginInitializer {
                 new PersistenceModule(coreContext),
                 new PluginPlatformPersistenceModule(coreContext),
                 // Own modules
-                new XtraLiquibaseModule(coreContext)
+                new XtraLiquibaseModule(coreContext),
+                new XtraRestModule()
         );
     }
 

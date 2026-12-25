@@ -36,10 +36,6 @@
         <if test="userFilter != null">
             AND ( users.name = #{userFilter} )
         </if>
-        <if test="dateFrom != null">
-            AND ( data.createTime &gt;= #{dateFromMillis} )
-        </if>
-
         <if test="messageFilter != null">
             AND (
                 data.ipAddress ILIKE #{messageFilter} OR data.login ILIKE #{messageFilter} or data.action ILIKE #{messageFilter}

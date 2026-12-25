@@ -252,7 +252,13 @@ public class PushSenderMqtt implements PushSender {
             if (!stopped) {
                 if (mqttDelay > 0) {
                     throttledSender.setClient(mqttClient);
-                    taskRunner.submitTask(throttledSender);
+                    try {
+                        taskRunner.submitTask(throttledSender);
+                    } catch (RuntimeException e) {
+                        throttledSender.setClient(null);
+                        disconnect(mqttClient);
+                        throw e;
+                    }
                 }
                 client = mqttClient;
                 return;

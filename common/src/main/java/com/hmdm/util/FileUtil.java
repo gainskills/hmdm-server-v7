@@ -138,6 +138,30 @@ public final class FileUtil {
      * @return a file referencing the moved file if operation was successful; <code>null</code> otherwise.
      * @throws FileExistsException if file already exists in
      */
+    private static File resolveCustomerFile(Customer customer, String baseDirectory, String relativePath) {
+        if (customer == null || baseDirectory == null || relativePath == null || relativePath.trim().isEmpty()) {
+            return null;
+        }
+        String customerDir = customer.getFilesDir() != null ? customer.getFilesDir() : "";
+        Path root = Path.of(baseDirectory).toAbsolutePath().normalize();
+        Path customerRoot = customerDir.isEmpty() ? root : root.resolve(customerDir).normalize();
+        if (!customerRoot.startsWith(root)) {
+            return null;
+        }
+        String normalizedRel = relativePath.replace("\\", "/");
+        while (normalizedRel.startsWith("/")) {
+            normalizedRel = normalizedRel.substring(1);
+        }
+        if (normalizedRel.isEmpty()) {
+            return null;
+        }
+        Path target = customerRoot.resolve(normalizedRel).normalize();
+        if (!target.startsWith(customerRoot) || target.equals(customerRoot)) {
+            return null;
+        }
+        return target.toFile();
+    }
+
     public static File moveFile(Customer customer, String filesDirectory, String localPath, String tmpFilePath, String newName) {
         File localFile = new File(tmpFilePath);
         String fileName = newName != null ? newName : getNameFromTmpPath(tmpFilePath);
@@ -145,13 +169,13 @@ public final class FileUtil {
             fileName = fileName.substring(1);
         }
 
-        String filePath;
-        if (localPath == null || localPath.isEmpty()) {
-            filePath = String.format("%s/%s/%s", filesDirectory, customer.getFilesDir(), fileName);
-        } else {
-            filePath = String.format("%s/%s/%s/%s", filesDirectory, customer.getFilesDir(), localPath, fileName);
+        String relPath = (localPath == null || localPath.isEmpty())
+                ? fileName
+                : localPath + "/" + fileName;
+        File file = resolveCustomerFile(customer, filesDirectory, relPath);
+        if (file == null) {
+            return null;
         }
-        File file = new File(filePath.replace("/", File.separator));
         file.getParentFile().mkdirs();
 
         if (file.exists()) {
@@ -198,8 +222,10 @@ public final class FileUtil {
      * @return <code>true</code> if file was deleted successfully; <code>false</code> otherwise.
      */
     public static boolean deleteFile(Customer customer, String baseDirectory, String path) {
-        String filePath = String.format("%s/%s", baseDirectory, customer.getFilesDir()).replace("/", File.separator);
-        final File fileToDelete = new File(filePath, path);
+        final File fileToDelete = resolveCustomerFile(customer, baseDirectory, path);
+        if (fileToDelete == null || !fileToDelete.isFile()) {
+            return false;
+        }
         return fileToDelete.delete();
     }
 
@@ -214,13 +240,19 @@ public final class FileUtil {
     }
 
     public static String downloadTextFile(URL url) throws IOException {
-        try (InputStream input = url.openStream()) {
+        URLConnection conn = url.openConnection();
+        conn.setConnectTimeout(10_000);
+        conn.setReadTimeout(30_000);
+        try (InputStream input = conn.getInputStream()) {
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
 
     public static void downloadFile(URL url, String directory, String name) throws IOException {
-        try (InputStream input = url.openStream()) {
+        URLConnection conn = url.openConnection();
+        conn.setConnectTimeout(10_000);
+        conn.setReadTimeout(30_000);
+        try (InputStream input = conn.getInputStream()) {
             File file = new File(directory, name);
             if (file.exists()) {
                 file.delete();

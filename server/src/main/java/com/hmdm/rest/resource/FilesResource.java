@@ -70,6 +70,7 @@ import jakarta.ws.rs.core.StreamingOutput;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.hmdm.security.SecurityContext;
+import com.hmdm.security.SecurityException;
 import com.hmdm.util.FileExistsException;
 import com.hmdm.util.FileUtil;
 
@@ -270,9 +271,6 @@ public class FilesResource {
             try {
                 File movedFile = FileUtil.moveFile(customer, filesDirectory, uploadedFile.getSubdir(), uploadedFile.getTmpPath(), fileName);
                 if (movedFile != null) {
-                    List<FileView> result = new LinkedList<>();
-                    handleFile(movedFile, result, null, customer);
-
                     BasicFileAttributes attrs = Files.readAttributes(movedFile.toPath(), BasicFileAttributes.class);
                     uploadedFile.setUploadTime(attrs.creationTime().toMillis());
                     uploadedFile.setCustomerId(customer.getId());
@@ -324,39 +322,60 @@ public class FilesResource {
             }
             uploadedFile.setCustomerId(dbFile.getCustomerId());
             if (!uploadedFile.isExternal()) {
+                if (uploadedFile.getFilePath() == null) {
+                    uploadedFile.setFilePath("");
+                }
+                String oldFilePath = dbFile.getFilePath() != null ? dbFile.getFilePath() : "";
+                boolean replacedContent = false;
                 if (!StringUtil.isEmpty(uploadedFile.getTmpPath())) {
                     // Only an uploaded temp file may replace the content; checked before the old file is deleted
                     if (!FileUtil.isUploadedTmpFile(uploadedFile.getTmpPath(), System.getProperty("java.io.tmpdir"))) {
                         logger.error("Attempt to update a file with unsafe tmp path: " + uploadedFile.getTmpPath());
                         return Response.PERMISSION_DENIED();
                     }
-                    // Renew the file content - remove the old file and overwrite with the new content
-                    FileUtil.deleteFile(customer, filesDirectory, dbFile.getFilePath());
-                    File movedFile = FileUtil.moveFile(customer, filesDirectory, dbFile.getSubdir(),
-                            uploadedFile.getTmpPath(), dbFile.getFileName());
+                    // Renew the file content - remove the old file (if local) and overwrite with the new content
+                    if (!oldFilePath.isEmpty()) {
+                        FileUtil.deleteFile(customer, filesDirectory, oldFilePath);
+                    }
+                    String targetSubdir = !oldFilePath.isEmpty() ? dbFile.getSubdir() : uploadedFile.getSubdir();
+                    String targetName = !oldFilePath.isEmpty() ? dbFile.getFileName() : uploadedFile.getFileName();
+                    if (StringUtil.isEmpty(targetName)) {
+                        targetName = FileUtil.getNameFromTmpPath(uploadedFile.getTmpPath());
+                        while (targetName.startsWith("/")) {
+                            targetName = targetName.substring(1);
+                        }
+                        if (StringUtil.isEmpty(uploadedFile.getFilePath())) {
+                            uploadedFile.setFilePath(targetName);
+                        }
+                    }
+                    File movedFile = FileUtil.moveFile(customer, filesDirectory, targetSubdir,
+                            uploadedFile.getTmpPath(), targetName);
                     if (movedFile == null) {
                         return Response.ERROR("error.file.save");
                     }
+                    replacedContent = true;
                     try {
                         BasicFileAttributes attrs = Files.readAttributes(movedFile.toPath(), BasicFileAttributes.class);
                         uploadedFile.setUploadTime(attrs.lastModifiedTime().toMillis());
                     } catch (IOException e) {
-                        e.printStackTrace();
+                        logger.error("Failed to read updated file attributes", e);
                         return Response.INTERNAL_ERROR();
                     }
                 }
-                if (!dbFile.getFilePath().equals(uploadedFile.getFilePath())) {
+                if (!oldFilePath.isEmpty() && !oldFilePath.equals(uploadedFile.getFilePath())) {
                     if (!FileUtil.isSafePath(uploadedFile.getFilePath())) {
                         logger.error("Attempt to move a file to unsafe path: " + uploadedFile.getFilePath());
                         return Response.PERMISSION_DENIED();
                     }
-                    String srcPath = String.format("%s/%s/%s", filesDirectory, customer.getFilesDir(), dbFile.getFilePath());
+                    String srcPath = String.format("%s/%s/%s", filesDirectory, customer.getFilesDir(), oldFilePath);
                     File movedFile = FileUtil.moveFile(customer, filesDirectory, "",
                             srcPath, uploadedFile.getFilePath());
                     if (movedFile == null) {
                         logger.error("Failed to move a file to path: " + uploadedFile.getFilePath());
                         return Response.ERROR("error.file.save");
                     }
+                } else if (oldFilePath.isEmpty() && !replacedContent) {
+                    return Response.ERROR("error.file.save");
                 }
             }
             uploadedFileDAO.update(uploadedFile);
@@ -502,7 +521,8 @@ public class FilesResource {
                 // So actually this code is a bit redundant, but it guards access to own objects anyway
                 UploadedFile file = uploadedFileDAO.getById(c.getFileId());
                 Configuration configuration = configurationDAO.getConfigurationById(c.getConfigurationId());
-                return file.getCustomerId() != user.getCustomerId() ||
+                return file == null || configuration == null ||
+                        file.getCustomerId() != user.getCustomerId() ||
                         configuration.getCustomerId() != user.getCustomerId();
             });
             logger.info("File configurations updated by user " + SecurityContext.get().getCurrentUserName());
@@ -515,6 +535,9 @@ public class FilesResource {
             }
 
             return Response.OK();
+        } catch (com.hmdm.security.SecurityException e) {
+            logger.warn("Unauthorized attempt to update file configurations: {}", e.getMessage());
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
             logger.error("Unexpected error when updating file configurations", e);
             return Response.INTERNAL_ERROR();

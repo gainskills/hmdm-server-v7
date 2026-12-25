@@ -19,7 +19,7 @@ export class SettingsService {
 
   getPublicPasswordResetSettings(token: string): Observable<TSettingsDTO> {
     return this.http
-      .get<THttpResponse<TSettingsDTO>>(`rest/public/passwordReset/settings/${token}`)
+      .get<THttpResponse<TSettingsDTO>>(`rest/public/passwordReset/settings/${encodeURIComponent(token)}`)
       .pipe(map((response) => response.data));
   }
 

@@ -198,8 +198,11 @@ public class CustomerResource {
                 return Response.OK(result);
             } else {
                 dbCustomer = customerDAO.findById(customer.getId());
-                dbUser = dbCustomer != null ? unsecureDAO.findByEmail(dbCustomer.getEmail()) : null;
-                if (dbUser != null) {
+                String existingEmail = dbCustomer != null ? dbCustomer.getEmail() : null;
+                dbUser = (existingEmail != null && !existingEmail.trim().isEmpty())
+                        ? unsecureDAO.findByEmail(existingEmail)
+                        : null;
+                if (dbUser != null && dbCustomer != null && dbUser.getCustomerId() == dbCustomer.getId()) {
                     dbUser.setLogin(CustomerDAO.transliterate(customer.getName()));
                     dbUser.setName(customer.getMainUserName());
                     dbUser.setEmail(customer.getEmail());

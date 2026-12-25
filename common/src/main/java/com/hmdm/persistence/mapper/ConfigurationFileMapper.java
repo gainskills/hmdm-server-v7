@@ -81,8 +81,18 @@ public interface ConfigurationFileMapper {
     @Select("SELECT c.name " +
             "FROM configurationFiles cf " +
             "INNER JOIN configurations c ON c.id = cf.configurationId " +
-            "WHERE cf.fileId = #{fileId}")
+            "WHERE cf.fileId = #{fileId} AND c.customerId = #{customerId}")
     List<String> getUsingConfigurations(@Param("customerId") int customerId, @Param("fileId") Integer fileId);
+
+    @Select("SELECT COUNT(*) FROM configurations c " +
+            "INNER JOIN users u ON u.id = #{userId} " +
+            "LEFT JOIN userConfigurationAccess a ON a.configurationId = c.id AND a.userId = u.id " +
+            "WHERE c.customerId = #{customerId} " +
+            "AND (u.allConfigAvailable = TRUE OR a.id IS NOT NULL) " +
+            "AND c.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})")
+    int countAccessibleConfigurations(@Param("customerId") int customerId,
+                                      @Param("userId") int userId,
+                                      @Param("ids") Integer[] ids);
 
     @Select({"SELECT configurationFiles.id             AS id, " +
             "       configurations.id                  AS configurationId, " +

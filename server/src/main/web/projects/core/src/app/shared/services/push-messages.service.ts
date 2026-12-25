@@ -10,7 +10,17 @@ export class PushMessagesService {
   private readonly snackBar = inject(SnackBarService);
 
   private getFullWsUrl(path: string): string {
-    return `${environment.baseApiUrl}${path}`;
+    const normalizedPath = path.replace(/^\/+/, '');
+    const base = environment.baseApiUrl
+      ? new URL(environment.baseApiUrl, document.baseURI)
+      : new URL(document.baseURI);
+    const url = new URL(normalizedPath, base);
+    if (url.protocol === 'https:') {
+      url.protocol = 'wss:';
+    } else if (url.protocol === 'http:') {
+      url.protocol = 'ws:';
+    }
+    return url.toString();
   }
 
   public listenForPushMessages(path: string): Observable<TAlertDTO> {

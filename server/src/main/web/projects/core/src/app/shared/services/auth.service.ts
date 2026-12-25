@@ -12,6 +12,8 @@ import { SnackBarService } from './snack-bar.service';
 import { PluginsStateService } from './plugins-state.service';
 import { UserStateService } from './user-state.service';
 import {TAuthFlow} from '../../auth/types/auth-flow.type';
+import { LicenseService } from '../../auth/services/license.service';
+import { ConfigurationsOptionsService, GroupsOptionsService } from 'hmdm-ui-kit';
 
 @Injectable({
   providedIn: 'root',
@@ -23,6 +25,9 @@ export class AuthService {
   private readonly snackbarService = inject(SnackBarService);
   private readonly plugins = inject(PluginsStateService);
   private readonly userStateService = inject(UserStateService);
+  private readonly licenseService = inject(LicenseService);
+  private readonly configurationsOptionsService = inject(ConfigurationsOptionsService, { optional: true });
+  private readonly groupsOptionsService = inject(GroupsOptionsService, { optional: true });
 
   private _authOptions: WritableSignal<TAuthConfig | null> = signal(null);
   private _currentUser: WritableSignal<TUserDTO | null> = signal(null);
@@ -32,6 +37,17 @@ export class AuthService {
 
   pendingUserId = signal<number | null>(null);
   private isTwoFactorPending = signal<boolean>(false);
+
+  constructor() {
+    this.authStateService.isAuthenticated.subscribe((authenticated) => {
+      if (!authenticated) {
+        this._currentUser.set(null);
+        this.userStateService.setCurrentUser(null);
+        this.configurationsOptionsService?.clear();
+        this.groupsOptionsService?.clear();
+      }
+    });
+  }
 
   init(): Observable<void> {
     this.authStateService.isAuthenticated.next(true);
@@ -55,8 +71,17 @@ export class AuthService {
     return this.http.get<THttpResponse<TUserDTO>>('rest/private/users/current').pipe(
       map((response) => response.data),
       tap((user) => {
+        const previous = this._currentUser();
+        const userChanged = !previous || previous.id !== user?.id || previous.customerId !== user?.customerId;
         this._currentUser.set(user);
         this.userStateService.setCurrentUser(user);
+        if (userChanged) {
+          this.licenseService.reset();
+          if (user) {
+            this.configurationsOptionsService?.reload();
+            this.groupsOptionsService?.reload();
+          }
+        }
       }),
     );
   }
@@ -123,7 +148,7 @@ export class AuthService {
     const userId = this.pendingUserId() || this.currentUser()?.id;
 
     return this.http.get<THttpResponse<any>>(
-      `rest/private/plugin-twofactor/verify/${userId}/${code}`
+      `rest/private/plugin-twofactor/verify/${userId}/${encodeURIComponent(code)}`
     ).pipe(
       take(1),
       switchMap((response) => {
@@ -189,15 +214,15 @@ export class AuthService {
 
   logout(): Observable<void> {
     this.plugins.reset();
+    this.licenseService.reset();
     return this.http.post<void>('rest/public/auth/logout', {}).pipe(
       take(1),
       tap(() => {
         this.authStateService.isAuthenticated.next(false);
         this._currentUser.set(null);
         this.userStateService.setCurrentUser(null);
-
-        document.cookie = 'hsid=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-        this.authStateService.isAuthenticated.next(false);
+        this.configurationsOptionsService?.clear();
+        this.groupsOptionsService?.clear();
         this.router.navigate(['/auth/sign-in']);
       }),
     );

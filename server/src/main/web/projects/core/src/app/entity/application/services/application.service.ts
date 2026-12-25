@@ -27,7 +27,7 @@ export class ApplicationService {
 
   search(name: string | null): Observable<TApplicationDTO[]> {
     const url = name
-      ? `rest/private/applications/search/${name}`
+      ? `rest/private/applications/search/${encodeURIComponent(name)}`
       : `rest/private/applications/search`;
     return this.http.get<THttpResponse<TApplicationDTO[]>>(url).pipe(
       map((response) => {
@@ -156,12 +156,16 @@ export class ApplicationService {
 
       xhr.addEventListener('load', () => {
         if (xhr.status >= 200 && xhr.status < 300) {
-          const response: THttpResponse<TFileUploadResult> = JSON.parse(xhr.responseText);
-          if (response.status === 'ERROR') {
-            observer.error(new Error(response.message ?? undefined));
-          } else {
-            observer.next(response.data);
-            observer.complete();
+          try {
+            const response: THttpResponse<TFileUploadResult> = JSON.parse(xhr.responseText);
+            if (response.status === 'ERROR') {
+              observer.error(new Error(response.message ?? undefined));
+            } else {
+              observer.next(response.data);
+              observer.complete();
+            }
+          } catch {
+            observer.error(new Error('Invalid upload response'));
           }
         } else {
           observer.error(new Error(`Upload failed with status ${xhr.status}`));

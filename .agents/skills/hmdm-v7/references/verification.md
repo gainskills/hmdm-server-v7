@@ -18,4 +18,4 @@ python3 -B -c "import ast; ast.parse(open('install/check-mqtt-uri.py').read())"
 git diff --check
 ```
 
-For HTTPS changes also run `/bin/bash tests/https-renewal.sh`. For packaging changes inspect `server/target/launcher.war` and `target/shared-libs/` together. Report what was verified from source, built artifacts and runtime tests separately.
+For HTTPS changes also run `/bin/bash tests/https-renewal.sh`. For packaging or config changes inspect `server/target/launcher.war`, `target/shared-libs/`, standalone plugin `web.xml` class references, and `server/target/context.xml` (confirm no unintended `${...}` placeholders remain). Report what was verified from source, built artifacts and runtime tests separately.

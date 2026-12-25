@@ -91,6 +91,7 @@ export const routes: Routes = [
       },
       {
         path: 'alerts',
+        canActivate: [hasPermissionGuard('alerts')],
         loadComponent: () => import('./alerts/pages/alerts/alerts').then((m) => m.Alerts),
       },
 

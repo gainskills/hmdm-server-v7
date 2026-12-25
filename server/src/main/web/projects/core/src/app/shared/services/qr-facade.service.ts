@@ -61,7 +61,7 @@ export class QrFacadeService {
 
   fetchQrCodeJson(qrCodeKey: string, params?: TQrCodeParams): Observable<QrCodeData> {
     const urlParams = this.buildUrlParams(params || {});
-    const url = `rest/public/qr/json/${qrCodeKey}?${urlParams}`;
+    const url = `rest/public/qr/json/${encodeURIComponent(qrCodeKey)}?${urlParams}`;
 
     return this.qrService.fetchQrCodeParams(url);
   }
@@ -71,14 +71,12 @@ export class QrFacadeService {
     deviceId: string | null;
     params: TQrCodeParams;
   }): string {
-    console.log(opts);
-
     const baseApiUrl = environment.baseApiUrl;
     const size = this.calculateOptimalSize();
-    let url = `rest/public/qr/${opts.qrCodeKey}?size=${size}`;
+    let url = `rest/public/qr/${encodeURIComponent(opts.qrCodeKey)}?size=${size}`;
 
     if (opts.deviceId) {
-      url += `&deviceId=${opts.deviceId}`;
+      url += `&deviceId=${encodeURIComponent(opts.deviceId)}`;
     }
 
     url += this.buildUrlParams(opts.params);
@@ -94,11 +92,11 @@ export class QrFacadeService {
     let urlParams = '';
 
     if (params.deviceId) {
-      urlParams += `&deviceId=${params.deviceId}`;
+      urlParams += `&deviceId=${encodeURIComponent(params.deviceId)}`;
     }
 
     if (params.useId) {
-      urlParams += `&useId=${params.useId}`;
+      urlParams += `&useId=${encodeURIComponent(params.useId)}`;
     }
 
     if (params.create) {

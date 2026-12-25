@@ -13,7 +13,8 @@ TOMCAT_HOME=$(printf '%s\n' "${tomcat_dirs[@]}" | sort -V | tail -n1)
 TOMCAT_SERVICE=$(basename "$TOMCAT_HOME")
 TOMCAT_USER=$(stat -c '%U' "$TOMCAT_HOME/webapps" 2>/dev/null || ls -ld "$TOMCAT_HOME/webapps" | awk '{print $3}')
 FILES_DIRECTORY=$(realpath -e -- "$TOMCAT_HOME/work/files")
-WAR_FILE="$TOMCAT_HOME/webapps/ROOT.war"
+WAR_NAME="${WAR_NAME:-ROOT.war}"
+WAR_FILE="$TOMCAT_HOME/webapps/$WAR_NAME"
 MANIFEST_FILE="$FILES_DIRECTORY/hmdm_web_update_manifest.txt"
 
 if [[ ! -f "$MANIFEST_FILE" || -L "$MANIFEST_FILE" ]]; then
@@ -52,8 +53,9 @@ if [[ ! "$REPLY" =~ ^[Yy]$ ]]; then
 fi
 
 # Note: major upgrades that update shared-libs require running install/check-shared-libs.sh and syncing $TOMCAT_HOME/lib.
+service "$TOMCAT_SERVICE" stop
 install -m 0644 -o root -g "$TOMCAT_USER" -- "$NEW_WAR_FILE" "$WAR_FILE"
 rm -f -- "$NEW_WAR_FILE" "$MANIFEST_FILE"
-service "$TOMCAT_SERVICE" restart
+service "$TOMCAT_SERVICE" start
 
 echo "Update successful. Please check the web panel version in 'admin - About'."

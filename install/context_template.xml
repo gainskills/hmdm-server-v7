@@ -53,10 +53,6 @@
     <!-- Don't change this -->
     <Parameter name="role.orgadmin.id" value="2"/>
 
-    <!-- Swagger Docs UI location -->
-    <Parameter name="swagger.host" value="_BASE_HOST_"/>
-    <Parameter name="swagger.base.path" value="_BASE_PATH_/rest"/>
-
     <Parameter name="initialization.completion.signal.file" value="_INSTALL_FLAG_"/>
 
     <Parameter name="logback.config" value="file://_BASE_DIRECTORY_/logback-hmdm.xml"/>

@@ -32,7 +32,7 @@ export class SignupService {
 
   verifyToken(token: string): Observable<THttpResponse<void>> {
     return this.http
-      .get<THttpResponse<void>>(`rest/public/signup/verifyToken/${token}`)
+      .get<THttpResponse<void>>(`rest/public/signup/verifyToken/${encodeURIComponent(token)}`)
       .pipe(take(1));
   }
 

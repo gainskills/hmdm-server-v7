@@ -58,4 +58,33 @@ class PluginIndexMigrationTest {
         assertEquals(9, guards, "guard indexes");
         assertAll(checks);
     }
+
+    @Test void coreAndNotificationConcurrentIndexesSupportRollbackAndRecovery() throws Exception {
+        var db = new PostgresDatabase();
+        var checks = new ArrayList<Executable>();
+        Path root = Path.of("").toAbsolutePath();
+        if (!Files.isDirectory(root.resolve("server"))) root = root.getParent();
+        int creates = 0, cleanups = 0;
+        try (var files = new DirectoryResourceAccessor(root)) {
+            for (String path : List.of(
+                    "server/src/main/resources/liquibase/db.changelog.xml",
+                    "notification/src/main/resources/liquibase/notification.changelog.xml")) {
+                var parser = ChangeLogParserFactory.getInstance().getParser(path, files);
+                var log = parser.parse(path, new ChangeLogParameters(db), files);
+                for (var change : log.getChangeSets()) {
+                    String id = change.getId();
+                    if (!id.contains("2026.12.23-idx-")) continue;
+                    checks.add(() -> assertTrue(change.supportsRollback(db), id));
+                    checks.add(() -> assertTrue(change.isAlwaysRun(), id));
+                    checks.add(() -> assertFalse(change.isRunInTransaction(), id));
+                    checks.add(() -> assertEquals(FailOption.CONTINUE, change.getPreconditions().getOnFail(), id));
+                    if (id.endsWith("-cleanup")) cleanups++;
+                    else creates++;
+                }
+            }
+        }
+        assertEquals(12, creates, "core + notification create indexes");
+        assertEquals(12, cleanups, "core + notification cleanup indexes");
+        assertAll(checks);
+    }
 }

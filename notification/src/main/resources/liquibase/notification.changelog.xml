@@ -59,4 +59,106 @@
         </rollback>
     </changeSet>
 
+    <changeSet id="notification-2026.12.23-idx-pushmessages-device-cleanup" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="1">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i    ON i.indexrelid = idx.oid
+                JOIN pg_class tbl  ON tbl.oid = i.indrelid AND tbl.relnamespace = n.oid
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'pushmessages_deviceid_idx'
+                  AND tbl.relname = 'pushmessages'
+                  AND (NOT i.indisvalid OR NOT i.indisready)
+            </sqlCheck>
+        </preConditions>
+        <comment>Drop pushmessages_deviceid_idx only if it was left invalid or not ready</comment>
+        <sql>DROP INDEX CONCURRENTLY IF EXISTS pushmessages_deviceid_idx;</sql>
+        <rollback/>
+    </changeSet>
+
+    <changeSet id="notification-2026.12.23-idx-pushmessages-device" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'pushmessages_deviceid_idx'
+            </sqlCheck>
+        </preConditions>
+        <comment>Index pushMessages(deviceId) for polling lookups and device deletes</comment>
+        <sql>CREATE INDEX CONCURRENTLY pushmessages_deviceid_idx ON pushMessages (deviceId);</sql>
+        <rollback>DROP INDEX CONCURRENTLY IF EXISTS pushmessages_deviceid_idx;</rollback>
+    </changeSet>
+
+    <changeSet id="notification-2026.12.23-idx-pending-status-create-cleanup" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="1">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i    ON i.indexrelid = idx.oid
+                JOIN pg_class tbl  ON tbl.oid = i.indrelid AND tbl.relnamespace = n.oid
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'pendingpushes_status_createtime_idx'
+                  AND tbl.relname = 'pendingpushes'
+                  AND (NOT i.indisvalid OR NOT i.indisready)
+            </sqlCheck>
+        </preConditions>
+        <comment>Drop pendingpushes_status_createtime_idx only if it was left invalid or not ready</comment>
+        <sql>DROP INDEX CONCURRENTLY IF EXISTS pendingpushes_status_createtime_idx;</sql>
+        <rollback/>
+    </changeSet>
+
+    <changeSet id="notification-2026.12.23-idx-pending-status-create" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'pendingpushes_status_createtime_idx'
+            </sqlCheck>
+        </preConditions>
+        <comment>Index pendingPushes(status, createTime) for queue polling and purge sweeps</comment>
+        <sql>CREATE INDEX CONCURRENTLY pendingpushes_status_createtime_idx ON pendingPushes (status, createTime);</sql>
+        <rollback>DROP INDEX CONCURRENTLY IF EXISTS pendingpushes_status_createtime_idx;</rollback>
+    </changeSet>
+
+    <changeSet id="notification-2026.12.23-idx-pending-status-send-cleanup" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="1">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i    ON i.indexrelid = idx.oid
+                JOIN pg_class tbl  ON tbl.oid = i.indrelid AND tbl.relnamespace = n.oid
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'pendingpushes_status_sendtime_idx'
+                  AND tbl.relname = 'pendingpushes'
+                  AND (NOT i.indisvalid OR NOT i.indisready)
+            </sqlCheck>
+        </preConditions>
+        <comment>Drop pendingpushes_status_sendtime_idx only if it was left invalid or not ready</comment>
+        <sql>DROP INDEX CONCURRENTLY IF EXISTS pendingpushes_status_sendtime_idx;</sql>
+        <rollback/>
+    </changeSet>
+
+    <changeSet id="notification-2026.12.23-idx-pending-status-send" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM pg_class idx
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND idx.relname = 'pendingpushes_status_sendtime_idx'
+            </sqlCheck>
+        </preConditions>
+        <comment>Index pendingPushes(status, sendTime) for delivery timeout sweeps</comment>
+        <sql>CREATE INDEX CONCURRENTLY pendingpushes_status_sendtime_idx ON pendingPushes (status, sendTime);</sql>
+        <rollback>DROP INDEX CONCURRENTLY IF EXISTS pendingpushes_status_sendtime_idx;</rollback>
+    </changeSet>
+
 </databaseChangeLog>

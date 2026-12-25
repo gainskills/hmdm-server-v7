@@ -41,6 +41,7 @@ import com.hmdm.persistence.domain.*;
 import com.hmdm.rest.json.LookupItem;
 import com.hmdm.rest.json.UpgradeConfigurationApplicationRequest;
 import com.hmdm.security.SecurityContext;
+import com.hmdm.security.SecurityException;
 import com.hmdm.util.FileUtil;
 import com.hmdm.rest.json.Response;
 import org.slf4j.Logger;
@@ -227,9 +228,11 @@ public class ConfigurationResource {
 
                 return Response.OK(configuration);
             }
+        } catch (com.hmdm.security.SecurityException e) {
+            log.warn("Unauthorized attempt to save configuration: {}", e.getMessage());
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
             log.error("Unexpected error when saving the configuration", e);
-            e.printStackTrace();
             return Response.INTERNAL_ERROR();
         }
     }
@@ -334,6 +337,11 @@ public class ConfigurationResource {
     @Path("/applications")
     @Produces(MediaType.APPLICATION_JSON)
     public Response getAllApplications() {
+        if (!SecurityContext.get().hasPermission("configurations") &&
+                !SecurityContext.get().hasPermission("applications")) {
+            log.error("Unauthorized attempt to access applications list");
+            return Response.PERMISSION_DENIED();
+        }
         return Response.OK(this.applicationDAO.getAllApplications());
     }
 

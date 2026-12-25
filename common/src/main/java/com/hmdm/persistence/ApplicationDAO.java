@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -376,13 +377,18 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
      * @throws SecurityException if current user is not granted a permission to delete the specified application.
      */
     public void removeApplicationById(Integer id, boolean removeApk) {
+        Application existing = this.mapper.findById(id);
+        Integer ownerCustomerId = existing != null ? existing.getCustomerId() : null;
         List<ApplicationVersion> versions = this.removeApplicationRecordById(id);
 
         if (removeApk) {
-            SecurityContext.get().getCurrentCustomerId().ifPresent(customerId -> {
+            Integer customerId = ownerCustomerId != null
+                    ? ownerCustomerId
+                    : SecurityContext.get().getCurrentCustomerId().orElse(null);
+            if (customerId != null) {
                 Customer customer = customerDAO.findById(customerId);
                 removeUnusedApks(customer, versions);
-            });
+            }
         }
     }
 
@@ -477,8 +483,42 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
 
     @Transactional
     public void updateApplicationConfigurations(LinkConfigurationsToAppRequest request) {
+        final User currentUser = SecurityContext.get().getCurrentUser()
+                .orElseThrow(SecurityException::onAnonymousAccess);
+        final int customerId = currentUser.getCustomerId();
+        final Set<Integer> appIds = new LinkedHashSet<>();
+        if (request.getApplicationId() <= 0) {
+            throw SecurityException.onApplicationAccessViolation(0);
+        }
+        appIds.add(request.getApplicationId());
+        final Set<Integer> configIds = new LinkedHashSet<>();
+        if (request.getConfigurations() != null) {
+            for (ApplicationConfigurationLink link : request.getConfigurations()) {
+                if (link == null) {
+                    continue;
+                }
+                if (link.getConfigurationId() <= 0) {
+                    throw SecurityException.onConfigurationAccessViolation(0);
+                }
+                configIds.add(link.getConfigurationId());
+                if (link.getApplicationId() != 0) {
+                    if (link.getApplicationId() < 0) {
+                        throw SecurityException.onApplicationAccessViolation(0);
+                    }
+                    appIds.add(link.getApplicationId());
+                }
+            }
+        }
+        if (this.mapper.countAccessibleApplications(customerId, appIds.toArray(Integer[]::new)) != appIds.size()) {
+            throw SecurityException.onCustomerDataAccessViolation(customerId, request.getApplicationId(), "application");
+        }
+        if (!configIds.isEmpty()
+                && this.mapper.countAccessibleConfigurations(
+                        customerId, currentUser.getId(), configIds.toArray(Integer[]::new)) != configIds.size()) {
+            throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "configuration");
+        }
+
         // Existing links are referenced by IDs from the client: restrict them to the current customer
-        final int customerId = SecurityContext.get().getCurrentUser().get().getCustomerId();
         final List<ApplicationConfigurationLink> activeLinks = request.getConfigurations()
                 .stream()
                 .filter(c -> c.getAction() == 1)

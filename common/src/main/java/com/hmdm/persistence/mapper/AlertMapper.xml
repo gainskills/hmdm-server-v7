@@ -28,7 +28,7 @@
             resultType="Alert">
         SELECT alerts.*, devices.number AS deviceNumber
         FROM alerts
-        LEFT JOIN devices ON devices.id = alerts.deviceId
+        LEFT JOIN devices ON devices.id = alerts.deviceId AND devices.customerId = #{customerId}
         INNER JOIN users ON users.id = #{userId}
         WHERE alerts.customerId = #{customerId}
         AND (users.allDevicesAvailable = TRUE
@@ -58,7 +58,7 @@
             AND (alerts.createTime &lt;= #{dateToMillis})
         </if>
 
-        <if test="sortValue.equals('createTime')">
+        <if test="'createTime'.equals(sortValue)">
             <if test="export == true">
                 ORDER BY alerts.createTime ASC
             </if>
@@ -66,7 +66,7 @@
                 ORDER BY alerts.createTime DESC
             </if>
         </if>
-        <if test="sortValue.equals('deviceNumber')">
+        <if test="'deviceNumber'.equals(sortValue)">
             <if test="export == true">
                 ORDER BY devices.number ASC, alerts.createTime ASC
             </if>
@@ -83,7 +83,7 @@
             resultType="long">
         SELECT COUNT(alerts.*) AS counter
         FROM alerts
-        LEFT JOIN devices ON devices.id = alerts.deviceId
+        LEFT JOIN devices ON devices.id = alerts.deviceId AND devices.customerId = #{customerId}
         INNER JOIN users ON users.id = #{userId}
         WHERE alerts.customerId = #{customerId}
         AND (users.allDevicesAvailable = TRUE

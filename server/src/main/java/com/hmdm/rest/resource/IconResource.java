@@ -25,6 +25,7 @@ import com.hmdm.persistence.IconDAO;
 import com.hmdm.persistence.domain.Icon;
 import com.hmdm.rest.json.Response;
 import com.hmdm.security.SecurityContext;
+import com.hmdm.security.SecurityException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -84,6 +85,9 @@ public class IconResource {
                         iconDAO.insertIcon(icon) :
                         iconDAO.updateIcon(icon);
             return Response.OK(newIcon);
+        } catch (com.hmdm.security.SecurityException e) {
+            logger.warn("Unauthorized attempt to create or update icon: {}", e.getMessage());
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
             return Response.INTERNAL_ERROR();
         }

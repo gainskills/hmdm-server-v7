@@ -116,7 +116,7 @@ class EmbeddedMqttTest {
                 temp.resolve("acl.pemcfg").toString(), hashSecret, sender);
         Mqtt3BlockingClient deviceClient = MqttClient.builder()
                 .useMqttVersion3()
-                .identifier("device-acl-test")
+                .identifier("dev-1")
                 .serverHost("127.0.0.1")
                 .serverPort(port)
                 .buildBlocking();
@@ -129,6 +129,7 @@ class EmbeddedMqttTest {
                     .applySimpleAuth()
                     .send();
             try (var publishes = deviceClient.publishes(com.hivemq.client.mqtt.MqttGlobalPublishFilter.ALL)) {
+                // Device can subscribe to its own topic (client ID == topic)
                 deviceClient.subscribeWith().topicFilter("dev-1").qos(MqttQos.AT_LEAST_ONCE).send();
                 sender.send(new PushMessage("configUpdated", null, 1));
                 sender.send(new PushMessage("custom\"command", "{\"text\":\"Héllo\"}", 1));
@@ -140,6 +141,11 @@ class EmbeddedMqttTest {
                 assertEquals("custom\"command", second.path("messageType").textValue());
                 assertEquals("Héllo", second.path("payload").path("text").textValue());
             }
+            // Device attempting to subscribe to another device's topic or wildcard must be rejected by Artemis ACL.
+            assertThrows(com.hivemq.client.mqtt.mqtt3.exceptions.Mqtt3SubAckException.class,
+                    () -> deviceClient.subscribeWith().topicFilter("dev-2").qos(MqttQos.AT_LEAST_ONCE).send());
+            assertThrows(com.hivemq.client.mqtt.mqtt3.exceptions.Mqtt3SubAckException.class,
+                    () -> deviceClient.subscribeWith().topicFilter("#").qos(MqttQos.AT_LEAST_ONCE).send());
             // Device attempting to publish must be rejected by Artemis ACL.
             assertThrows(Exception.class, () -> deviceClient.publishWith()
                     .topic("dev-1")

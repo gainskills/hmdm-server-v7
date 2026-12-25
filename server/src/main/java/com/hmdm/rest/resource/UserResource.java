@@ -44,6 +44,7 @@ import com.hmdm.persistence.domain.User;
 import com.hmdm.persistence.domain.UserRole;
 import com.hmdm.rest.json.Response;
 import com.hmdm.security.SecurityContext;
+import com.hmdm.security.SecurityException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -272,7 +273,9 @@ public class UserResource {
                     }
                     // Preserve server-managed 2FA state: twoFactorSecret is WRITE_ONLY and omitted from GET responses,
                     // so editing a user without changing password must not wipe or overwrite it.
-                    User existingUser = this.userDAO.getUserDetails(user.getId());
+                    User existingUser = u.isSuperAdmin()
+                            ? this.unsecureDAO.findById(user.getId())
+                            : this.userDAO.getUserDetails(user.getId());
                     if (existingUser != null) {
                         user.setTwoFactorSecret(existingUser.getTwoFactorSecret());
                         user.setTwoFactorAccepted(existingUser.isTwoFactorAccepted());
@@ -286,9 +289,11 @@ public class UserResource {
                 }
 
                 return Response.OK();
+            } catch (SecurityException e) {
+                logger.warn("Unauthorized attempt to save user {}: {}", user.getLogin(), e.getMessage());
+                return Response.PERMISSION_DENIED();
             } catch (Exception e) {
                 logger.error("Failed to create user {}: ", user.getLogin(), e);
-                e.printStackTrace();
                 return Response.ERROR("error.duplicate.login");
             }
         }).orElse(Response.PERMISSION_DENIED());

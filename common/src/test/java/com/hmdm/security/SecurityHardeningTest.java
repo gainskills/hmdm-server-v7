@@ -1,9 +1,11 @@
 package com.hmdm.security;
 
+import com.hmdm.persistence.domain.Customer;
 import com.hmdm.persistence.domain.User;
 import com.hmdm.service.EmailService;
 import com.hmdm.util.BackgroundTaskRunnerService;
 import com.hmdm.util.CryptoUtil;
+import com.hmdm.util.FileUtil;
 import com.hmdm.util.SerializationUtil;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -85,6 +87,39 @@ class SecurityHardeningTest {
         assertNotNull(body);
         assertFalse(body.contains("TOP-SECRET-CONTENT"));
         assertTrue(body.contains("Welcome to HMDM"));
+    }
+
+    @Test
+    void fileUtilMoveAndDeleteEnforceCustomerDirectoryContainment(@TempDir Path tempDir) throws Exception {
+        Path filesRoot = tempDir.resolve("files");
+        Path tenantA = filesRoot.resolve("tenantA");
+        Path tenantB = filesRoot.resolve("tenantB");
+        Files.createDirectories(tenantA);
+        Files.createDirectories(tenantB);
+        Path victim = tenantB.resolve("victim.txt");
+        Files.writeString(victim, "keep-me");
+
+        Customer customerA = new Customer();
+        customerA.setFilesDir("tenantA");
+
+        // Deleting outside tenantA or targeting tenantA's own root directory must fail
+        assertFalse(FileUtil.deleteFile(customerA, filesRoot.toString(), "../tenantB/victim.txt"));
+        assertFalse(FileUtil.deleteFile(customerA, filesRoot.toString(), ""));
+        assertTrue(Files.exists(victim));
+        assertTrue(Files.isDirectory(tenantA));
+
+        // Moving into another tenant's directory via traversal must fail
+        Path tmpUpload = tempDir.resolve("upload.tmp");
+        Files.writeString(tmpUpload, "payload");
+        assertNull(FileUtil.moveFile(customerA, filesRoot.toString(), "../tenantB", tmpUpload.toString(), "pwn.txt"));
+        assertFalse(Files.exists(tenantB.resolve("pwn.txt")));
+
+        // Valid move and delete inside tenantA succeed
+        var moved = FileUtil.moveFile(customerA, filesRoot.toString(), "sub", tmpUpload.toString(), "ok.txt");
+        assertNotNull(moved);
+        assertTrue(Files.isRegularFile(tenantA.resolve("sub/ok.txt")));
+        assertTrue(FileUtil.deleteFile(customerA, filesRoot.toString(), "sub/ok.txt"));
+        assertFalse(Files.exists(tenantA.resolve("sub/ok.txt")));
     }
 
     private static class DisallowedPayload implements Serializable {
