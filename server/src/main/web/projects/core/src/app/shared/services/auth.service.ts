@@ -78,8 +78,11 @@ export class AuthService {
         if (userChanged) {
           this.licenseService.reset();
           if (user) {
-            this.configurationsOptionsService?.reload();
-            this.groupsOptionsService?.reload();
+            this.configurationsOptionsService?.reloadIfLoaded();
+            this.groupsOptionsService?.reloadIfLoaded();
+          } else {
+            this.configurationsOptionsService?.clear();
+            this.groupsOptionsService?.clear();
           }
         }
       }),

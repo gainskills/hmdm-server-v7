@@ -6,7 +6,9 @@ import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRo
 import { firstValueFrom, Observable, of } from 'rxjs';
 import { HasPermissionDirective } from './directives/has-permission.directive';
 import { isAuthenticatedGuard } from './guards/is-authenticated.guard';
+import { addPluginPrefix } from './interceptors/base-url.interceptor';
 import { responseAlertInterceptor } from './interceptors/response-alert.interceptor';
+import { responseInterceptor } from './interceptors/response.interceptor';
 import { AuthStateService } from './services/auth-state.service';
 import { AuthService } from './services/auth.service';
 import { IdleService } from './services/idle.service';
@@ -14,7 +16,11 @@ import { PushMessagesService } from './services/push-messages.service';
 import { SettingsFacadeService } from './services/settings-facade.service';
 import { SnackBarService } from './services/snack-bar.service';
 import { LicenseService } from '../auth/services/license.service';
-import { SnackBarService as UiKitSnackBarService } from 'hmdm-ui-kit';
+import {
+  ConfigurationsOptionsService,
+  GroupsOptionsService,
+  SnackBarService as UiKitSnackBarService,
+} from 'hmdm-ui-kit';
 
 @Component({
   standalone: true,
@@ -192,5 +198,113 @@ describe('Frontend security & stability fixes', () => {
     authState.isAuthenticated.next(false);
     expect((idleService as any).timeoutId).toBeNull();
     expect((idleService as any).activitySubscription).toBeNull();
+  });
+
+  it('does not fire unauthenticated requests in ConfigurationsOptionsService and GroupsOptionsService constructors', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        ConfigurationsOptionsService,
+        GroupsOptionsService,
+      ],
+    });
+    const configOpts = TestBed.inject(ConfigurationsOptionsService);
+    const groupOpts = TestBed.inject(GroupsOptionsService);
+    const httpMock = TestBed.inject(HttpTestingController);
+
+    // Merely injecting the services (e.g. from AuthService on /auth/sign-in) must emit zero HTTP calls
+    httpMock.expectNone('rest/private/configurations/list');
+    httpMock.expectNone('rest/private/groups/search');
+
+    // First read lazily triggers the HTTP load
+    expect(configOpts.configurationsOptions()).toEqual([]);
+    httpMock
+      .expectOne('rest/private/configurations/list')
+      .flush({ status: 'OK', data: [{ id: 1, name: 'Default' }] });
+    expect(configOpts.configurationsOptions()).toEqual([{ value: 1, viewValue: 'Default' }]);
+
+    expect(groupOpts.groupsOptions()).toEqual([]);
+    httpMock
+      .expectOne('rest/private/groups/search')
+      .flush({ status: 'OK', data: [{ id: 2, name: 'Group A' }] });
+    expect(groupOpts.groupsOptions()).toEqual([{ value: 2, viewValue: 'Group A' }]);
+
+    configOpts.clear();
+    groupOpts.clear();
+    expect(configOpts.configurationsOptions()).toEqual([]);
+    httpMock.expectOne('rest/private/configurations/list').flush({ status: 'OK', data: [] });
+    httpMock.verify();
+  });
+
+  it('prefixes standalone plugin paths via addPluginPrefix for twofactor QR images', () => {
+    const originalPlugins = (window as any).__DYNPLUGINS__;
+    try {
+      (window as any).__DYNPLUGINS__ = [{ identifier: 'twofactor' }];
+      expect(addPluginPrefix('rest/private/plugin-twofactor/qr/42?timestampMs=1')).toBe(
+        'plugins/twofactor/rest/private/plugin-twofactor/qr/42?timestampMs=1',
+      );
+      (window as any).__DYNPLUGINS__ = [];
+      expect(addPluginPrefix('rest/private/plugin-twofactor/qr/42?timestampMs=1')).toBe(
+        'rest/private/plugin-twofactor/qr/42?timestampMs=1',
+      );
+    } finally {
+      (window as any).__DYNPLUGINS__ = originalPlugins;
+    }
+  });
+
+  it('does not log out authenticated user when 403 carries X-HMDM-Permission-Denied header', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(withInterceptors([responseInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    const http = TestBed.inject(HttpClient);
+    const httpMock = TestBed.inject(HttpTestingController);
+    const authState = TestBed.inject(AuthStateService);
+    const authEvents: boolean[] = [];
+    authState.isAuthenticated.subscribe((v) => authEvents.push(v));
+
+    http.post('rest/private/alerts/export', {}).subscribe({ error: () => {} });
+    httpMock.expectOne('rest/private/alerts/export').flush(null, {
+      status: 403,
+      statusText: 'Forbidden',
+      headers: { 'X-HMDM-Permission-Denied': '1' },
+    });
+    expect(authEvents).toEqual([]);
+
+    http.get('rest/private/users/current').subscribe({ error: () => {} });
+    httpMock.expectOne('rest/private/users/current').flush(null, {
+      status: 403,
+      statusText: 'Forbidden',
+    });
+    expect(authEvents).toEqual([false]);
+    httpMock.verify();
+  });
+
+  it('ignores stale in-flight LicenseService response after reset()', () => {
+    const originalPlugins = (window as any).__DYNPLUGINS__;
+    (window as any).__DYNPLUGINS__ = [{ identifier: 'audit' }];
+    try {
+      TestBed.configureTestingModule({
+        providers: [provideHttpClient(), provideHttpClientTesting()],
+      });
+      const licenseService = TestBed.inject(LicenseService);
+      const httpMock = TestBed.inject(HttpTestingController);
+
+      licenseService.getValidPluginLicenses().subscribe();
+      const pendingReq = httpMock.expectOne('plugins/audit/rest/private/plugin-audit/license');
+
+      // Reset before previous tenant's response returns
+      licenseService.reset();
+      pendingReq.flush({ status: 'OK', data: { valid: true } });
+
+      expect(licenseService.pluginLicenses()).toEqual({});
+      httpMock.verify();
+    } finally {
+      (window as any).__DYNPLUGINS__ = originalPlugins;
+    }
   });
 });

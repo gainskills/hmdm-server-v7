@@ -45,6 +45,7 @@ export class Users extends BaseComponent implements OnInit {
         this.usersFacadeService.searchUsers();
       });
 
+    this.usersFacadeService.fetchUserRoles();
     this.usersFacadeService.searchUsers();
   }
 

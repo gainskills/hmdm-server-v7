@@ -173,8 +173,7 @@ public class UnsecureDAO {
     }
 
     public boolean userHasDeviceAccess(Integer userId, Integer deviceId) {
-        // userMapper.hasDeviceAccess method returns true or null
-        return userMapper.hasDeviceAccess(userId, deviceId) != null;
+        return Boolean.TRUE.equals(userMapper.hasDeviceAccess(userId, deviceId));
     }
 
     public Device getDeviceByNumber(String number) {
@@ -219,11 +218,8 @@ public class UnsecureDAO {
         }
     }
 
-    @Transactional
     public List<Application> getPlainConfigurationApplications(Integer customerId, Integer id) {
-        String tblName = "ca" + CryptoUtil.randomHexString(8);
-        configurationMapper.createTempConfigAppTable(tblName, id);
-        return this.configurationMapper.getPlainConfigurationApplications(customerId, tblName, id);
+        return this.configurationMapper.getPlainConfigurationApplications(customerId, "", id);
     }
 
     public Configuration getConfigurationById(Integer id) {

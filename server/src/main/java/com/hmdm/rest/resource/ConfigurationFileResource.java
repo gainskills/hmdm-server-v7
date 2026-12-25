@@ -148,20 +148,17 @@ public class ConfigurationFileResource {
 //                        return Response.FILE_EXISTS();
                     }
 
-                    FileOutputStream fos = new FileOutputStream(configFile);
-                    BufferedOutputStream bos = new BufferedOutputStream(fos);
-                    IOUtils.copy(uploadedInputStream, bos);
-                    uploadedInputStream.close();
-                    bos.close();
-                    fos.close();
+                    try (InputStream in = uploadedInputStream;
+                         FileOutputStream fos = new FileOutputStream(configFile);
+                         BufferedOutputStream bos = new BufferedOutputStream(fos)) {
+                        IOUtils.copy(in, bos);
+                    }
 
                     if (!unsecureDAO.isSingleCustomer()) {
-                        // Check the disk size in multi-tenant mode
+                        // Check the disk size in multi-tenant mode (customerFilesDirectory already includes configFile)
                         if (!customer.isMaster() && customer.getSizeLimit() > 0) {
-                            long userDirSize = 0;
-                            long uploadFileSize = configFile.length();
-                            userDirSize = FileUtils.sizeOfDirectory(customerFilesDirectory);
-                            long totalSizeMb = (userDirSize + uploadFileSize) / 1048576l;
+                            long userDirSize = FileUtils.sizeOfDirectory(customerFilesDirectory);
+                            long totalSizeMb = userDirSize / 1048576L;
                             if (totalSizeMb > customer.getSizeLimit()) {
                                 configFile.delete();
                                 return Response.ERROR("error.size.limit.exceeded",

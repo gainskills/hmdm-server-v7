@@ -80,6 +80,9 @@ public class GroupDAO extends AbstractDAO<Group> {
     }
 
     public Long countDevicesByGroupId(Integer id) {
+        if (getGroupById(id) == null) {
+            return 0L;
+        }
         return this.mapper.countDevicesByGroupId(id);
     }
 

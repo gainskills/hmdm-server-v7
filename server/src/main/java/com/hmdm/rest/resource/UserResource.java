@@ -122,9 +122,17 @@ public class UserResource {
                 u.getLogin());
                 return Response.PERMISSION_DENIED();
             }
-            User userDetails = userDAO.getUserDetails(id);
-            userDetails.setPassword(null);
-            return Response.OK(userDetails);
+            try {
+                User userDetails = u.isSuperAdmin() ? unsecureDAO.findById(id) : userDAO.getUserDetails(id);
+                if (userDetails == null) {
+                    return Response.ERROR("error.user.not.found");
+                }
+                userDetails.setPassword(null);
+                return Response.OK(userDetails);
+            } catch (SecurityException e) {
+                logger.warn("Unauthorized attempt to access user {}: {}", id, e.getMessage());
+                return Response.PERMISSION_DENIED();
+            }
         })
         .orElse(Response.PERMISSION_DENIED());
     }
@@ -334,9 +342,12 @@ public class UserResource {
             try {
                 userDAO.deleteUser(id);
                 return Response.OK();
+            } catch (SecurityException e) {
+                logger.warn("Unauthorized attempt to delete user {}: {}", id, e.getMessage());
+                return Response.PERMISSION_DENIED();
             } catch (Exception e) {
                 logger.warn("Failed to delete user", e);
-                return Response.ERROR(e.getMessage());
+                return Response.ERROR("error.internal.server");
             }
         }).orElse(Response.PERMISSION_DENIED());
     }
@@ -362,7 +373,13 @@ public class UserResource {
                 logger.warn("Failed to update details of user {}: not allowed for user {}", user.getId(), u.getLogin());
                 return Response.PERMISSION_DENIED();
             }
-            User dbUser = userDAO.getUserDetails(user.getId());
+            User dbUser;
+            try {
+                dbUser = u.isSuperAdmin() ? unsecureDAO.findById(user.getId()) : userDAO.getUserDetails(user.getId());
+            } catch (SecurityException e) {
+                logger.warn("Unauthorized attempt to update details of user {}: {}", user.getId(), e.getMessage());
+                return Response.PERMISSION_DENIED();
+            }
             if (dbUser == null) {
                 return Response.ERROR("error.user.not.found");
             }
@@ -468,7 +485,15 @@ public class UserResource {
                 return Response.PERMISSION_DENIED();
             }
 
-            User user = this.userDAO.getUserDetails(id);
+            User user;
+            try {
+                user = u.getUserRole().isSuperAdmin()
+                        ? this.unsecureDAO.findById(id)
+                        : this.userDAO.getUserDetails(id);
+            } catch (SecurityException e) {
+                logger.warn("Unauthorized attempt to impersonate user {}: {}", id, e.getMessage());
+                return Response.PERMISSION_DENIED();
+            }
             if (user == null) {
                 logger.warn("Failed to impersonate as user {}: user not found", id);
                 return Response.INTERNAL_ERROR();

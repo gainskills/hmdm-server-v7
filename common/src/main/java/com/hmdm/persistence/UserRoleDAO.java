@@ -27,6 +27,8 @@ import com.hmdm.persistence.domain.UserRole;
 import com.hmdm.persistence.domain.UserRolePermission;
 import com.hmdm.persistence.mapper.UserRoleMapper;
 import com.hmdm.security.SecurityContext;
+import com.hmdm.security.SecurityException;
+import org.mybatis.guice.transactional.Transactional;
 
 import jakarta.inject.Named;
 import java.util.List;
@@ -122,6 +124,7 @@ public class UserRoleDAO {
         return mapper.findById(id);
     }
 
+    @Transactional
     public void insert(UserRole userRole) {
         checkAccess();
         mapper.insert(userRole);
@@ -131,6 +134,7 @@ public class UserRoleDAO {
         }
     }
 
+    @Transactional
     public void update(UserRole userRole) {
         checkAccess();
         mapper.update(userRole);
@@ -141,12 +145,19 @@ public class UserRoleDAO {
         }
     }
 
+    @Transactional
     public void delete(int id) {
         checkAccess();
-        if (id != orgAdminRoleId) {
-            mapper.delete(id);
-        } else {
+        if (id == orgAdminRoleId) {
             throw new IllegalArgumentException("Cannot delete the admin role");
         }
+        UserRole stored = mapper.findById(id);
+        if (stored == null) {
+            throw new IllegalArgumentException("Role not found");
+        }
+        if (stored.isSuperAdmin()) {
+            throw SecurityException.onAdminDataAccessViolation("delete super-admin role");
+        }
+        mapper.delete(id);
     }
 }

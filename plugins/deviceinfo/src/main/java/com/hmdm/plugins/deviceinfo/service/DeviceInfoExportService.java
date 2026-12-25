@@ -122,7 +122,7 @@ public class DeviceInfoExportService {
                             String fieldName = fieldNames[i];
                             final BiFunction<DeviceDynamicInfoRecord, ResourceBundle, String> valueExtractor = valueExtractors.get(fieldName);
                             if (valueExtractor != null) {
-                                recordLine[i + 1] = valueExtractor.apply(record, translations);
+                                recordLine[i + 1] = sanitizeCsvFormula(valueExtractor.apply(record, translations));
                             } else {
                                 logger.warn("No value extractor for field: {}", fieldName);
                             }
@@ -138,6 +138,17 @@ public class DeviceInfoExportService {
                 logger.debug("Finished device info export for request: {}", request);
             }
         });
+    }
+
+    private static String sanitizeCsvFormula(String value) {
+        if (value == null || value.isEmpty()) {
+            return value;
+        }
+        char first = value.charAt(0);
+        if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+            return "'" + value;
+        }
+        return value;
     }
 
     private static final Function<Function<DeviceDynamicInfoRecord, Integer>, BiFunction<DeviceDynamicInfoRecord, ResourceBundle, String>> integerValueExtractorFactory

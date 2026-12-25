@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
+import { computed, effect, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
 import { finalize, forkJoin, map, Observable, switchMap, take } from 'rxjs';
 import { TOption } from 'hmdm-ui-kit';
 import { TRoleDTO } from '../../entity/role/types/role-dto.type';
@@ -6,6 +6,7 @@ import { UserService } from '../../entity/user/services/user.service';
 import { TCreateUserRequest } from '../../entity/user/types/create-user.request.type';
 import { TUserDTO } from '../../entity/user/types/user-dto.type';
 import { AuthService } from '../../shared/services/auth.service';
+import { UserStateService } from '../../shared/services/user-state.service';
 import { TUserFormValue } from '../types/user-form.type';
 import { TUpdateUserRequest } from '../../entity/user/types/update-user.request.type';
 
@@ -15,10 +16,13 @@ import { TUpdateUserRequest } from '../../entity/user/types/update-user.request.
 export class UsersFacadeService {
   private readonly userService: UserService = inject(UserService);
   private readonly authService = inject(AuthService);
+  private readonly userStateService = inject(UserStateService);
 
   private readonly _users: WritableSignal<TUserDTO[]> = signal([]);
   private readonly _userRoles: WritableSignal<TRoleDTO[]> = signal([]);
   private searchterm: string = '';
+  private generation = 0;
+  private lastUserKey: string | null = null;
 
   users = this._users.asReadonly();
   userRoles = this._userRoles.asReadonly();
@@ -31,16 +35,30 @@ export class UsersFacadeService {
   isLoadingUsers = signal(false);
 
   constructor() {
-    this.searchUsers();
-    this.fetchUserRoles();
+    effect(() => {
+      const user = this.userStateService.currentUser();
+      const userKey = user ? `${user.customerId}:${user.id}` : null;
+      if (userKey === this.lastUserKey) {
+        return;
+      }
+      this.lastUserKey = userKey;
+      this.generation++;
+      this._users.set([]);
+      this._userRoles.set([]);
+      this.searchterm = '';
+      this.isLoadingUsers.set(false);
+    });
   }
 
   fetchUserRoles() {
+    const gen = this.generation;
     this.userService
       .getUsersRoles()
       .pipe(take(1))
       .subscribe((roles) => {
-        this._userRoles.set(roles);
+        if (gen === this.generation) {
+          this._userRoles.set(roles);
+        }
       });
   }
 
@@ -49,15 +67,22 @@ export class UsersFacadeService {
   }
 
   searchUsers(): void {
+    const gen = this.generation;
     this.isLoadingUsers.set(true);
     this.userService
       .searchUsers(this.searchterm)
       .pipe(
         take(1),
-        finalize(() => this.isLoadingUsers.set(false)),
+        finalize(() => {
+          if (gen === this.generation) {
+            this.isLoadingUsers.set(false);
+          }
+        }),
       )
       .subscribe((users) => {
-        this._users.set(users);
+        if (gen === this.generation) {
+          this._users.set(users);
+        }
       });
   }
 

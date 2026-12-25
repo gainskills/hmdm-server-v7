@@ -237,7 +237,7 @@
             )
         </if>
         ) allowedDevicesInner
-        ORDER BY sortingValue <if test="sortDir.equalsIgnoreCase(&quot;desc&quot;)">DESC</if>,
+        ORDER BY sortingValue <if test="'desc'.equalsIgnoreCase(sortDir)">DESC</if>,
                  searchPriority, LOWER(deviceNumber)
         OFFSET (#{pageNum} - 1) * #{pageSize}
         LIMIT #{pageSize}
@@ -268,7 +268,7 @@
         LEFT JOIN groups ON deviceGroups.groupId = groups.id
         LEFT JOIN applicationVersions ON configurations.mainAppId = applicationVersions.id
         LEFT JOIN applications ON applications.id = applicationVersions.applicationid
-        ORDER BY allowedDevices.sortingValue <if test="sortDir.equalsIgnoreCase(&quot;desc&quot;)">DESC</if>,
+        ORDER BY allowedDevices.sortingValue <if test="'desc'.equalsIgnoreCase(sortDir)">DESC</if>,
                  allowedDevices.searchPriority DESC, LOWER(devices.number), LOWER(groups.name);
     </select>
 
@@ -551,7 +551,7 @@
         VALUES
         <foreach item="item" index="index" collection="appSettings"
                  open="" separator="," close="">
-            (${id}, #{item.applicationId}, #{item.name}, #{item.type}, #{item.value},
+            (#{id}, #{item.applicationId}, #{item.name}, #{item.type}, #{item.value},
              #{item.comment}, #{item.readonly}, #{item.lastUpdate}, #{item.variable})
         </foreach>
     </insert>

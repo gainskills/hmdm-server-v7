@@ -62,12 +62,20 @@ export class SideMenu implements OnInit {
     return this.filterMenuTree(SIDE_MENU_TREE);
   });
 
+  private lastUserKey: string | null = null;
+
   constructor() {
     effect(() => {
       const user = this.authService.currentUser();
+      const userKey = user ? `${user.customerId}:${user.id}` : null;
+      if (userKey === this.lastUserKey) {
+        return;
+      }
+      this.lastUserKey = userKey;
 
       if (user) {
         this.pluginsStateService.loadForUser(user.id).pipe(take(1)).subscribe();
+        this.licenseService.getValidPluginLicenses().pipe(take(1)).subscribe();
       } else {
         this.pluginsStateService.reset();
       }
@@ -75,7 +83,9 @@ export class SideMenu implements OnInit {
   }
 
   ngOnInit() {
-    this.licenseService.getValidPluginLicenses().pipe(take(1)).subscribe();
+    if (this.authService.currentUser()) {
+      this.licenseService.getValidPluginLicenses().pipe(take(1)).subscribe();
+    }
   }
 
   childrenAccessor = (node: TSideMenuNode) => node.children ?? [];

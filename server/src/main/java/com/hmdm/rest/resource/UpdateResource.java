@@ -188,7 +188,7 @@ public class UpdateResource {
         }
         java.nio.file.Path root = java.nio.file.Path.of(filesDirectory).toRealPath();
         java.nio.file.Path target = root.resolve(rawName).normalize();
-        if (!target.startsWith(root) || target.equals(root)) {
+        if (!target.startsWith(root) || target.equals(root) || java.nio.file.Files.isSymbolicLink(target)) {
             throw new IOException("Update target escapes files directory: " + rawName);
         }
         return target.toFile();
@@ -204,7 +204,11 @@ public class UpdateResource {
             return Response.PERMISSION_DENIED();
         }
 
-        boolean needsDownload = request.getUpdates() != null && request.getUpdates().stream()
+        if (request == null || request.getUpdates() == null) {
+            return Response.OK(java.util.Collections.emptyList());
+        }
+
+        boolean needsDownload = request.getUpdates().stream()
                 .anyMatch(app -> app.isOutdated() && !app.isUpdateDisabled() && !app.isDownloaded());
         java.util.Map<String, String> manifestUrls = java.util.Collections.emptyMap();
         if (needsDownload) {
@@ -280,10 +284,7 @@ public class UpdateResource {
 
             final int maxRedirects = 5;
             for (int redirects = 0; redirects <= maxRedirects; redirects++) {
-                if (!"http".equalsIgnoreCase(currentUrl.getProtocol()) && !"https".equalsIgnoreCase(currentUrl.getProtocol())) {
-                    logger.warn("Unsupported update URL protocol: {}", currentUrl.getProtocol());
-                    return false;
-                }
+                FileUtil.validateHttpTarget(currentUrl, true);
                 conn = (HttpURLConnection) currentUrl.openConnection();
                 conn.setInstanceFollowRedirects(false);
                 conn.setReadTimeout(30000);
@@ -365,18 +366,24 @@ public class UpdateResource {
 
             // We download to the temp file to reuse the existing Application management API
             File tempFile = FileUtil.createTempFile(FileUtil.adjustFileName(name));
-            try (InputStream apkStream = FileUtil.openHttpUrl(app.getUrl())) {
-                FileUtil.writeToFile(apkStream, tempFile.getAbsolutePath());
+            try {
+                try (InputStream apkStream = FileUtil.openHttpUrl(app.getUrl())) {
+                    FileUtil.writeToFile(apkStream, tempFile.getAbsolutePath());
+                }
+
+                APKFileDetails fileDetails = apkFileAnalyzer.analyzeFile(tempFile.getAbsolutePath());
+
+                ApplicationVersion version = new ApplicationVersion();
+                version.setFilePath(tempFile.getAbsolutePath());
+                version.setApplicationId(appList.get(0).getId());
+                version.setVersion(fileDetails.getVersion());
+                version.setVersionCode(fileDetails.getVersionCode());
+                applicationDAO.insertApplicationVersion(version);
+            } finally {
+                if (tempFile.exists()) {
+                    tempFile.delete();
+                }
             }
-
-            APKFileDetails fileDetails = apkFileAnalyzer.analyzeFile(tempFile.getAbsolutePath());
-
-            ApplicationVersion version = new ApplicationVersion();
-            version.setFilePath(tempFile.getAbsolutePath());
-            version.setApplicationId(appList.get(0).getId());
-            version.setVersion(fileDetails.getVersion());
-            version.setVersionCode(fileDetails.getVersionCode());
-            applicationDAO.insertApplicationVersion(version);
 
         } catch (Exception e) {
             logger.error("Failed to download APK update from {}", app.getUrl(), e);

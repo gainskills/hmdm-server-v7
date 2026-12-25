@@ -59,7 +59,7 @@ class MqttThrottledSenderTest {
         }
     }
 
-    @Test void disconnectedAtDequeueSkipsPublish() throws Exception {
+    @Test void disconnectedPausesDrainingUntilReconnected() throws Exception {
         when(client.getState()).thenReturn(MqttClientState.CONNECTED, MqttClientState.CONNECTED,
                 MqttClientState.DISCONNECTED, MqttClientState.CONNECTED);
         sender.setClient(client);
@@ -67,8 +67,8 @@ class MqttThrottledSenderTest {
         sender.send(new MqttEnvelope("next", new byte[]{2}, MqttQos.EXACTLY_ONCE));
         Thread worker = Thread.startVirtualThread(sender);
         try {
+            verify(client.publishWith(), timeout(3000)).topic("device");
             verify(client.publishWith(), timeout(3000)).topic("next");
-            verify(client.publishWith(), never()).topic("device");
         } finally {
             sender.shutdown();
             worker.join(2000);

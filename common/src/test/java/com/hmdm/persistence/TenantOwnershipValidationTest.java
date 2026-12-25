@@ -17,7 +17,9 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -172,5 +174,81 @@ class TenantOwnershipValidationTest {
 
         assertThrows(SecurityException.class, () -> dao.updateApplicationConfigurations(req));
         verify(appMapper, never()).deleteApplicationConfigurationLinksForSamePkg(anyInt(), anyInt());
+    }
+
+    @Test
+    void unsecureDaoUserHasDeviceAccessHonorsBooleanFalse() {
+        UserMapper userMapper = mock(UserMapper.class);
+        UnsecureDAO dao = new UnsecureDAO(
+                mock(DeviceMapper.class),
+                userMapper,
+                mock(ConfigurationMapper.class),
+                mock(CommonMapper.class),
+                mock(ApplicationMapper.class),
+                mock(UploadedFileMapper.class),
+                mock(ApplicationDAO.class),
+                mock(ApplicationSettingDAO.class),
+                mock(UserDAO.class),
+                mock(CommonDAO.class),
+                mock(CustomerDAO.class),
+                mock(ConfigurationFileMapper.class),
+                mock(CustomerMapper.class),
+                mock(EventService.class),
+                "/tmp",
+                2,
+                "com.hmdm.launcher"
+        );
+        when(userMapper.hasDeviceAccess(7, 100)).thenReturn(Boolean.FALSE);
+        when(userMapper.hasDeviceAccess(7, 101)).thenReturn(Boolean.TRUE);
+        when(userMapper.hasDeviceAccess(7, 102)).thenReturn(null);
+
+        assertFalse(dao.userHasDeviceAccess(7, 100));
+        assertTrue(dao.userHasDeviceAccess(7, 101));
+        assertFalse(dao.userHasDeviceAccess(7, 102));
+    }
+
+    @Test
+    void userRoleDaoDeleteRejectsSuperAdminRole() {
+        UnsecureDAO unsecureDAO = mock(UnsecureDAO.class);
+        UserDAO userDAO = mock(UserDAO.class);
+        UserRoleMapper roleMapper = mock(UserRoleMapper.class);
+        when(unsecureDAO.isSingleCustomer()).thenReturn(true);
+        when(userDAO.isOrgAdmin(any())).thenReturn(true);
+
+        UserRole superRole = new UserRole();
+        superRole.setId(1);
+        superRole.setSuperAdmin(true);
+        when(roleMapper.findById(1)).thenReturn(superRole);
+
+        UserRoleDAO roleDAO = new UserRoleDAO(unsecureDAO, userDAO, roleMapper, 2);
+        assertThrows(SecurityException.class, () -> roleDAO.delete(1));
+        verify(roleMapper, never()).delete(1);
+    }
+
+    @Test
+    void authFilterRejectsTwoFactorSubstringBypass() throws Exception {
+        SecurityContext.release();
+        com.hmdm.session.IHmdmSessionProvider sessionProvider = mock(com.hmdm.session.IHmdmSessionProvider.class);
+        com.hmdm.session.IHmdmSession session = mock(com.hmdm.session.IHmdmSession.class);
+        UserDAO userDAO = mock(UserDAO.class);
+
+        User user = new User();
+        user.setId(7);
+        user.setCustomerId(10);
+        user.setAuthToken("tok");
+        when(session.getUser()).thenReturn(user);
+        when(session.isTwoFactorNeeded()).thenReturn(true);
+
+        jakarta.servlet.http.HttpServletRequest req = mock(jakarta.servlet.http.HttpServletRequest.class);
+        jakarta.servlet.http.HttpServletResponse resp = mock(jakarta.servlet.http.HttpServletResponse.class);
+        jakarta.servlet.FilterChain chain = mock(jakarta.servlet.FilterChain.class);
+        when(sessionProvider.getSession(req)).thenReturn(session);
+        when(req.getServletPath()).thenReturn("/rest/private/devices/number/rest/private/plugin-twofactor");
+
+        com.hmdm.rest.filter.AuthFilter filter = new com.hmdm.rest.filter.AuthFilter(userDAO, sessionProvider);
+        filter.doFilter(req, resp, chain);
+
+        verify(resp).sendError(403);
+        verify(chain, never()).doFilter(any(), any());
     }
 }

@@ -11,7 +11,7 @@ export const responseInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 403) {
+      if (error.status === 403 && !error.headers.has('X-HMDM-Permission-Denied')) {
         // Remove hsid cookie
         document.cookie = 'hsid=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
         authStateService.isAuthenticated.next(false);

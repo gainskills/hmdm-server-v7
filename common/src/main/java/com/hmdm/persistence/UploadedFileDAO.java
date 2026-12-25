@@ -179,9 +179,9 @@ public class UploadedFileDAO extends AbstractDAO<UploadedFile> {
                 .stream()
                 .filter(c -> c != null && c.getId() != null && !c.isUpload())
                 .collect(Collectors.toList());
-        // Link IDs come from the client: delete only links of the current customer's configurations
+        // Link IDs come from the client: delete only links of configurations accessible to the current user
         noUploadLinks.forEach(link -> {
-            configurationFileMapper.deleteCustomerConfigurationFile(link.getId(), customerId);
+            configurationFileMapper.deleteAccessibleCustomerConfigurationFile(link.getId(), customerId, currentUser.getId());
         });
 
         final List<FileConfigurationLink> newUploadLinks = linkList

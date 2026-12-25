@@ -110,6 +110,7 @@ public class JWTFilter implements Filter {
             }
 
             // Set-up the security context
+            httpServletRequest.setAttribute("hmdm.jwt.user", dbUser);
             try {
                 SecurityContext.init(dbUser);
                 filterChain.doFilter(servletRequest, servletResponse);

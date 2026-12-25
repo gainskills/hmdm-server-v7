@@ -157,6 +157,9 @@ public class GroupResource {
                 User user = SecurityContext.get().getCurrentUser().get();
                 if (!user.isAllDevicesAvailable()) {
                     // User should get permissions to view and edit a group he created
+                    if (user.getGroups() == null) {
+                        user.setGroups(new java.util.LinkedList<>());
+                    }
                     user.getGroups().add(new LookupItem(group.getId(), null));
                     userDAO.updateUserMainDetails(user);
                 }

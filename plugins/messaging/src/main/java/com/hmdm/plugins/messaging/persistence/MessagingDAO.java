@@ -124,7 +124,7 @@ public class MessagingDAO extends AbstractDAO<Message> {
      */
     public void deleteMessage(int id) {
         SecurityContext.get().getCurrentUser().ifPresent(user ->
-                this.messageMapper.deleteMessage(id, user.getCustomerId())
+                this.messageMapper.deleteAccessibleMessage(id, user.getCustomerId(), user.getId())
         );
     }
 
@@ -134,12 +134,15 @@ public class MessagingDAO extends AbstractDAO<Message> {
      * @param days age of messages in days
      */
     public void purgeOldMessages(int days) {
+        if (days < 0) {
+            throw new IllegalArgumentException("days must be >= 0");
+        }
         SecurityContext.get().getCurrentUser().ifPresent(user -> {
             long ts = 0;
             if (days > 0) {
                 ts = System.currentTimeMillis() - days * 86400000L;
             }
-            this.messageMapper.purgeOldMessages(ts, user.getCustomerId());
+            this.messageMapper.purgeAccessibleOldMessages(ts, user.getCustomerId(), user.getId());
         });
     }
 

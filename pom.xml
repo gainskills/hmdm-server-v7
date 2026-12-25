@@ -656,7 +656,7 @@
                             <includeScope>provided</includeScope>
                             <!-- jakarta.servlet/websocket are provided by Tomcat; Lombok and static-analysis annotations are compile-only; jcl-over-slf4j replaces commons-logging -->
                             <excludeGroupIds>jakarta.servlet,jakarta.websocket,org.projectlombok</excludeGroupIds>
-                            <excludeArtifactIds>commons-logging,spotbugs-annotations,annotations,checker-qual,error_prone_annotations,j2objc-annotations</excludeArtifactIds>
+                            <excludeArtifactIds>commons-logging,spotbugs-annotations,annotations,checker-qual,error_prone_annotations,j2objc-annotations,jsr305,jspecify</excludeArtifactIds>
                             <outputDirectory>${project.build.directory}/shared-libs</outputDirectory>
                             <overWriteReleases>false</overWriteReleases>
                             <overWriteSnapshots>true</overWriteSnapshots>

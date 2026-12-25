@@ -125,7 +125,7 @@ public class NotificationResource {
             }
             if (dbDevice != null) {
                 List<PushMessage> messages = this.notificationDAO.getPendingMessagesForDelivery(deviceNumber);
-                log.info("Delivering push-messages to device '{}': {}", deviceNumber, messages);
+                log.info("Delivering {} push-messages to device '{}'", messages.size(), deviceNumber);
 
                 final List<PlainPushMessage> messagesToDeliver
                         = messages.stream().map(PlainPushMessage::new).collect(Collectors.toList());
@@ -147,7 +147,11 @@ public class NotificationResource {
         if (signature == null || requestUri == null) {
             return false;
         }
-        String path = URLDecoder.decode(requestUri, StandardCharsets.UTF_8);
-        return CryptoUtil.checkRequestSignature(signature, hashSecret + path);
+        try {
+            String path = URLDecoder.decode(requestUri.replace("+", "%2B"), StandardCharsets.UTF_8);
+            return CryptoUtil.checkRequestSignature(signature, hashSecret + path);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 }

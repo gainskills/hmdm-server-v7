@@ -23,11 +23,47 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hmdm.plugins.push.persistence.mapper.PushMessageMapper">
 
+    <delete id="deleteAccessibleMessage">
+        DELETE FROM plugin_push_messages pmm
+        USING users u
+        WHERE pmm.id = #{id}
+          AND pmm.customerId = #{customerId}
+          AND u.id = #{userId}
+          AND (
+              u.allDevicesAvailable = TRUE
+              OR EXISTS (
+                  SELECT 1
+                  FROM deviceGroups dg
+                  INNER JOIN userDeviceGroupsAccess a ON a.groupId = dg.groupId AND a.userId = u.id
+                  WHERE dg.deviceId = pmm.deviceId
+              )
+          )
+    </delete>
+
     <delete id="purgeOldMessages">
         DELETE FROM plugin_push_messages
         WHERE customerId = #{customerId}
         <if test="ts != 0">
         AND ts &lt;= #{ts}
+        </if>
+    </delete>
+
+    <delete id="purgeAccessibleOldMessages">
+        DELETE FROM plugin_push_messages pmm
+        USING users u
+        WHERE pmm.customerId = #{customerId}
+          AND u.id = #{userId}
+          AND (
+              u.allDevicesAvailable = TRUE
+              OR EXISTS (
+                  SELECT 1
+                  FROM deviceGroups dg
+                  INNER JOIN userDeviceGroupsAccess a ON a.groupId = dg.groupId AND a.userId = u.id
+                  WHERE dg.deviceId = pmm.deviceId
+              )
+          )
+        <if test="ts != 0">
+          AND pmm.ts &lt;= #{ts}
         </if>
     </delete>
 

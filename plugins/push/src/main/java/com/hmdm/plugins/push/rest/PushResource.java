@@ -190,9 +190,14 @@ public class PushResource {
                 return Response.PERMISSION_DENIED();
             }
 
+            if (sendRequest == null || sendRequest.getScope() == null) {
+                logger.error("Empty scope while trying to send a Push message!");
+                return Response.ERROR("Empty scope while trying to send a Push message!");
+            }
+
             List<PluginPushMessage> messages = new LinkedList<>();
 
-            if (sendRequest.getScope().equals("device")) {
+            if ("device".equals(sendRequest.getScope())) {
                 // Send by device number
                 if (sendRequest.getDeviceNumber() != null) {
                     PluginPushMessage message = new PluginPushMessage();
@@ -209,27 +214,27 @@ public class PushResource {
                     logger.error(error);
                     return Response.ERROR(error);
                 }
-            } else {
+            } else if ("group".equals(sendRequest.getScope())
+                    || "configuration".equals(sendRequest.getScope())
+                    || "all".equals(sendRequest.getScope())) {
                 DeviceSearchRequest dsr = new DeviceSearchRequest();
                 dsr.setPageSize(1000000); // No page limitations
                 dsr.setCustomerId(SecurityContext.get().getCurrentCustomerId().get());
                 dsr.setUserId(SecurityContext.get().getCurrentUser().get().getId());
-                if (sendRequest.getScope().equals("group")) {
+                if ("group".equals(sendRequest.getScope())) {
                     if (sendRequest.getGroupId() == null || sendRequest.getGroupId() == 0) {
                         String error = "Empty group id while trying to send a Push message to group!";
                         logger.error(error);
                         return Response.ERROR(error);
                     }
                     dsr.setGroupId(sendRequest.getGroupId());
-                }
-                else if (sendRequest.getScope().equals("configuration")) {
+                } else if ("configuration".equals(sendRequest.getScope())) {
                     if (sendRequest.getConfigurationId() == null || sendRequest.getConfigurationId() == 0) {
                         String error = "Empty configuration id while trying to send a Push message to configuration!";
                         logger.error(error);
                         return Response.ERROR(error);
                     }
                     dsr.setConfigurationId(sendRequest.getConfigurationId());
-
                 }
 
                 List<Device> devices = deviceDAO.getAllDevices(dsr).getItems();
@@ -238,6 +243,10 @@ public class PushResource {
                     message.setDeviceId(device.getId());
                     messages.add(message);
                 }
+            } else {
+                String error = "Unknown Push message scope: " + sendRequest.getScope();
+                logger.error(error);
+                return Response.ERROR(error);
             }
 
             for (PluginPushMessage message : messages) {
@@ -318,6 +327,9 @@ public class PushResource {
                 logger.error("Unauthorized attempt to purge old Push messages",
                         SecurityException.onCustomerDataAccessViolation(0, "push"));
                 return Response.PERMISSION_DENIED();
+            }
+            if (days == null || days < 0) {
+                return Response.ERROR("Invalid days parameter");
             }
 
             this.pushDAO.purgeOldMessages(days);
@@ -472,7 +484,7 @@ public class PushResource {
      * access to all devices.</p>
      */
     private boolean isScheduledScopeAllowed(PluginPushSchedule task) {
-        if (task.getScope().equals("group")) {
+        if ("group".equals(task.getScope())) {
             return groupDAO.getAllGroups().stream()
                     .anyMatch(g -> g.getId() != null && g.getId() == task.getGroupId());
         }
@@ -498,13 +510,18 @@ public class PushResource {
             return Response.PERMISSION_DENIED();
         }
         try {
+            PluginPushSchedule existing = this.pushScheduleDAO.findById(id);
+            if (existing == null || !isExistingScheduleAccessible(existing)) {
+                logger.error("Unauthorized attempt to delete a scheduled task #{} by user {}",
+                        id, SecurityContext.get().getCurrentUserName());
+                return Response.PERMISSION_DENIED();
+            }
             this.pushScheduleDAO.delete(id);
             return Response.OK();
         } catch (SecurityException e) {
             logger.error("Prohibited to delete a scheduled task #{} by current user", id, e);
             return Response.PERMISSION_DENIED();
         } catch (Exception e) {
-            e.printStackTrace();
             logger.error("Failed to delete a scheduled task #{} due to unexpected error", id, e);
             return Response.INTERNAL_ERROR();
         }

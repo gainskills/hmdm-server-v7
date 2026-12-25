@@ -123,7 +123,7 @@ public class PushDAO extends AbstractDAO<PluginPushMessage> {
      */
     public void deleteMessage(int id) {
         SecurityContext.get().getCurrentUser().ifPresent(user -> {
-            this.pushMessageMapper.deleteMessage(id, user.getCustomerId());
+            this.pushMessageMapper.deleteAccessibleMessage(id, user.getCustomerId(), user.getId());
         });
     }
 
@@ -133,12 +133,15 @@ public class PushDAO extends AbstractDAO<PluginPushMessage> {
      * @param days age of messages in days
      */
     public void purgeOldMessages(int days) {
+        if (days < 0) {
+            throw new IllegalArgumentException("days must be >= 0");
+        }
         SecurityContext.get().getCurrentUser().ifPresent(user -> {
             long ts = 0;
             if (days > 0) {
                 ts = System.currentTimeMillis() - days * 86400000L;
             }
-            this.pushMessageMapper.purgeOldMessages(ts, user.getCustomerId());
+            this.pushMessageMapper.purgeAccessibleOldMessages(ts, user.getCustomerId(), user.getId());
         });
     }
 

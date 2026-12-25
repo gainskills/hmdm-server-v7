@@ -258,19 +258,16 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
         return getLinkedList(
                 id,
                 this.mapper::getConfigurationById,
-                customerId -> this.mapper.getConfigurationApplications(customerId, id, "ca" + CryptoUtil.randomHexString(8)),
+                customerId -> this.mapper.getConfigurationApplications(customerId, id, ""),
                 SecurityException::onConfigurationAccessViolation
         );
     }
 
-    @Transactional
     public List<Application> getPlainConfigurationApplications(Integer id) {
-        String tblName = "ca" + CryptoUtil.randomHexString(8);
-        mapper.createTempConfigAppTable(tblName, id);
         return getLinkedList(
                 id,
                 this.mapper::getConfigurationById,
-                customerId -> this.mapper.getPlainConfigurationApplications(customerId, tblName, id),
+                customerId -> this.mapper.getPlainConfigurationApplications(customerId, "", id),
                 SecurityException::onConfigurationAccessViolation
         );
     }

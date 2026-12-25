@@ -12,7 +12,7 @@ fi
 TOMCAT_HOME=$(printf '%s\n' "${tomcat_dirs[@]}" | sort -V | tail -n1)
 TOMCAT_SERVICE=$(basename "$TOMCAT_HOME")
 TOMCAT_USER=$(stat -c '%U' "$TOMCAT_HOME/webapps" 2>/dev/null || ls -ld "$TOMCAT_HOME/webapps" | awk '{print $3}')
-FILES_DIRECTORY=$(realpath -e -- "$TOMCAT_HOME/work/files")
+FILES_DIRECTORY=$(realpath -e -- "${FILES_DIRECTORY:-$TOMCAT_HOME/work/files}")
 WAR_NAME="${WAR_NAME:-ROOT.war}"
 WAR_FILE="$TOMCAT_HOME/webapps/$WAR_NAME"
 MANIFEST_FILE="$FILES_DIRECTORY/hmdm_web_update_manifest.txt"

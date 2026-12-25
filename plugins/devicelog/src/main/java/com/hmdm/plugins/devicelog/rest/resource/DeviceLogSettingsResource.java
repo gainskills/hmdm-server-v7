@@ -70,7 +70,8 @@ public class DeviceLogSettingsResource {
     /**
      * <p>A logger to be used for logging the events.</p>
      */
-    private static final Logger log = LoggerFactory.getLogger("plugin-photo");
+    private static final Logger log = LoggerFactory.getLogger("plugin-devicelog");
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     /**
      * <p>A DAO for managing the plugin settings.</p>
@@ -164,8 +165,7 @@ public class DeviceLogSettingsResource {
             return Response.PERMISSION_DENIED();
         }
         try {
-            ObjectMapper mapper = new ObjectMapper();
-            DeviceLogPluginSettings settings = mapper.readValue(settingsJSON, this.settingsDAO.getSettingsClass());
+            DeviceLogPluginSettings settings = OBJECT_MAPPER.readValue(settingsJSON, this.settingsDAO.getSettingsClass());
 
             if (settings.getIdentifier() == null) {
                 // The settings record is unique per customer: update the existing one if any
@@ -181,6 +181,9 @@ public class DeviceLogSettingsResource {
             }
 
             return Response.OK();
+        } catch (SecurityException e) {
+            log.warn("Prohibited to update device log plugin settings by current user: {}", e.getMessage());
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
             log.error("Failed to create or update device log plugin settings", e);
             return Response.INTERNAL_ERROR();
@@ -202,8 +205,7 @@ public class DeviceLogSettingsResource {
             return Response.PERMISSION_DENIED();
         }
         try {
-            ObjectMapper mapper = new ObjectMapper();
-            DeviceLogRule rule = mapper.readValue(ruleJSON, this.settingsDAO.getSettingsRuleClass());
+            DeviceLogRule rule = OBJECT_MAPPER.readValue(ruleJSON, this.settingsDAO.getSettingsRuleClass());
 
             this.settingsDAO.savePluginSettingsRule(rule);
             notifyRuleDevices(rule);

@@ -522,10 +522,33 @@ public interface ApplicationMapper {
     void updateApplicationConfigurationLink(@Param("link") ApplicationConfigurationLink link,
                                             @Param("customerId") int customerId);
 
+    @Update("UPDATE configurationApplications SET showIcon = #{link.showIcon}, remove = #{link.remove}, action = #{link.action} " +
+            "WHERE id = #{link.id} " +
+            "AND configurationId IN (" +
+            "  SELECT c.id FROM configurations c " +
+            "  INNER JOIN users u ON u.id = #{userId} " +
+            "  LEFT JOIN userConfigurationAccess a ON a.configurationId = c.id AND a.userId = u.id " +
+            "  WHERE c.customerId = #{customerId} AND (u.allConfigAvailable = TRUE OR a.id IS NOT NULL)" +
+            ")")
+    void updateAccessibleApplicationConfigurationLink(@Param("link") ApplicationConfigurationLink link,
+                                                      @Param("customerId") int customerId,
+                                                      @Param("userId") int userId);
+
     // The link ID comes from the client: only links to configurations of the specified customer are deleted
     @Delete("DELETE FROM configurationApplications WHERE id = #{id} " +
             "AND configurationId IN (SELECT id FROM configurations WHERE customerId = #{customerId})")
     void deleteApplicationConfigurationLink(@Param("id") Integer linkId, @Param("customerId") int customerId);
+
+    @Delete("DELETE FROM configurationApplications WHERE id = #{id} " +
+            "AND configurationId IN (" +
+            "  SELECT c.id FROM configurations c " +
+            "  INNER JOIN users u ON u.id = #{userId} " +
+            "  LEFT JOIN userConfigurationAccess a ON a.configurationId = c.id AND a.userId = u.id " +
+            "  WHERE c.customerId = #{customerId} AND (u.allConfigAvailable = TRUE OR a.id IS NOT NULL)" +
+            ")")
+    void deleteAccessibleApplicationConfigurationLink(@Param("id") Integer linkId,
+                                                      @Param("customerId") int customerId,
+                                                      @Param("userId") int userId);
 
     @Delete("DELETE FROM configurationApplications " +
             "WHERE configurationId = #{configurationId} " +

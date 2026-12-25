@@ -156,7 +156,9 @@ public class AlertResource {
         if (!SecurityContext.get().hasPermission("alerts")) {
             logger.error("Unauthorized attempt to export alerts by user " +
                     SecurityContext.get().getCurrentUserName());
-            return jakarta.ws.rs.core.Response.serverError().status(403).build();
+            return jakarta.ws.rs.core.Response.status(403)
+                    .header("X-HMDM-Permission-Denied", "1")
+                    .build();
         }
 
         filter.setPageNum(1);
@@ -175,17 +177,17 @@ public class AlertResource {
                 while (!stop.get() && !records.isEmpty()) {
                     records.forEach(alert -> {
                         StringBuilder b = new StringBuilder();
-                        b.append(dateFormat.format(new Date(alert.getCreateTime())));
+                        b.append(escapeCsvCell(dateFormat.format(new Date(alert.getCreateTime()))));
                         b.append(",");
-                        b.append(alert.getDeviceNumber());
+                        b.append(escapeCsvCell(alert.getDeviceNumber()));
                         b.append(",");
-                        b.append(alert.getLevel());
+                        b.append(escapeCsvCell(String.valueOf(alert.getLevel())));
                         b.append(",");
-                        b.append(alert.getMessage());
+                        b.append(escapeCsvCell(alert.getMessage()));
                         b.append('\n');
 
                         try {
-                            output.write(b.toString().getBytes());
+                            output.write(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
                         } catch (IOException e) {
                             logger.error("Failed to write alert record {} to output stream. Stopping to export the " +
                                     "further log records.", alert, e);
@@ -207,8 +209,26 @@ public class AlertResource {
             }
         } )
                 .header("Cache-Control", "no-cache")
-                .header( "Content-Type", "text/plain" )
-                .header( "Content-Disposition", contentDisposition )
+                .header("Content-Type", "text/csv; charset=UTF-8")
+                .header("Content-Disposition", contentDisposition)
                 .build();
+    }
+
+    private static String escapeCsvCell(String value) {
+        if (value == null) {
+            return "";
+        }
+        String sanitized = value;
+        if (!sanitized.isEmpty()) {
+            char first = sanitized.charAt(0);
+            if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+                sanitized = "'" + sanitized;
+            }
+        }
+        if (sanitized.indexOf(',') >= 0 || sanitized.indexOf('"') >= 0
+                || sanitized.indexOf('\n') >= 0 || sanitized.indexOf('\r') >= 0) {
+            return "\"" + sanitized.replace("\"", "\"\"") + "\"";
+        }
+        return sanitized;
     }
 }

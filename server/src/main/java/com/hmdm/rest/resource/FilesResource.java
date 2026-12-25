@@ -508,29 +508,22 @@ public class FilesResource {
         }
         try {
             User user = SecurityContext.get().getCurrentUser().get();
-            if (!user.isAllConfigAvailable()) {
-                // Remove all configurations unavailable to user (noneMatch: findFirst() is never null, nothing was removed)
-                request.getConfigurations().removeIf(c ->
+            if (request != null && request.getConfigurations() != null && !user.isAllConfigAvailable()) {
+                // Keep only configurations accessible to the current user (DAO enforces tenant/config ownership in SQL)
+                request.getConfigurations().removeIf(c -> c == null ||
+                        user.getConfigurations() == null ||
                         user.getConfigurations()
                                 .stream()
                                 .noneMatch(uc -> uc.getId() == c.getConfigurationId()));
             }
-            // Avoid access to objects of another customer
-            request.getConfigurations().removeIf(c -> {
-                // findById will raise a SecurityException if attempting to access an object of another customer
-                // So actually this code is a bit redundant, but it guards access to own objects anyway
-                UploadedFile file = uploadedFileDAO.getById(c.getFileId());
-                Configuration configuration = configurationDAO.getConfigurationById(c.getConfigurationId());
-                return file == null || configuration == null ||
-                        file.getCustomerId() != user.getCustomerId() ||
-                        configuration.getCustomerId() != user.getCustomerId();
-            });
             logger.info("File configurations updated by user " + SecurityContext.get().getCurrentUserName());
-            this.uploadedFileDAO.updateFileConfigurations(request.getConfigurations());
+            this.uploadedFileDAO.updateFileConfigurations(request != null ? request.getConfigurations() : null);
 
-            for (FileConfigurationLink configurationLink : request.getConfigurations()) {
-                if (configurationLink.isNotify()) {
-                    this.pushService.notifyDevicesOnUpdate(configurationLink.getConfigurationId());
+            if (request != null && request.getConfigurations() != null) {
+                for (FileConfigurationLink configurationLink : request.getConfigurations()) {
+                    if (configurationLink != null && configurationLink.isNotify()) {
+                        this.pushService.notifyDevicesOnUpdate(configurationLink.getConfigurationId());
+                    }
                 }
             }
 
@@ -592,13 +585,14 @@ public class FilesResource {
                     SecurityContext.get().getCurrentUserName());
             return Response.PERMISSION_DENIED();
         }
+        File uploadFile = null;
         try {
             // For some reason, the browser sends the file name in ISO_8859_1, so we use a workaround to convert
             // it to UTF_8 and enable non-ASCII characters
             // https://stackoverflow.com/questions/50582435/jersey-filename-encoded
             String fileName = new String(fileDetail.getFileName().getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8);
             String adjustedFileName = FileUtil.adjustFileName(fileName);
-            File uploadFile = FileUtil.createTempFile(adjustedFileName);
+            uploadFile = FileUtil.createTempFile(adjustedFileName);
             FileUtil.writeToFile(uploadedInputStream, uploadFile.getAbsolutePath());
 
             FileUploadResult result = new FileUploadResult();
@@ -640,6 +634,7 @@ public class FilesResource {
                                 apkFileDetails.getVersionCode(), version.getVersion());
                         // Version with the same version code but different version name exists
                         // This is a violation of Android versioning guidelines - disable upload
+                        uploadFile.delete();
                         return Response.DUPLICATE_ENTITY("form.application.version.code.exists");
                     }
                 }
@@ -692,6 +687,9 @@ public class FilesResource {
 
             return Response.OK(result);
         } catch (Exception e) {
+            if (uploadFile != null && uploadFile.exists()) {
+                uploadFile.delete();
+            }
             logger.error("Unexpected error when handling file upload", e);
             return Response.ERROR();
         }
@@ -726,7 +724,9 @@ public class FilesResource {
                                                         String filePath) throws Exception {
         SecurityContext context = SecurityContext.get();
         if (context == null || !context.hasPermission("files")) {
-            return jakarta.ws.rs.core.Response.status(403).build();
+            return jakarta.ws.rs.core.Response.status(403)
+                    .header("X-HMDM-Permission-Denied", "1")
+                    .build();
         }
         Integer customerId = context.getCurrentCustomerId().orElse(null);
         if (customerId == null || filePath == null || filePath.isEmpty() || filePath.indexOf(0) >= 0) {
@@ -778,42 +778,5 @@ public class FilesResource {
         }).orElse(new LinkedList<>());
 
         return files;
-    }
-
-    private void handleFile(File file, List<FileView> result, String value, Customer customer) {
-        final String customerFilesBaseDir = customer.getFilesDir();
-        if (file != null && file.exists()) {
-            if (file.isDirectory()) {
-                File[] files = file.listFiles();
-                File[] filesArray = files;
-                int length = files.length;
-
-                for(int i = 0; i < length; ++i) {
-                    File fl = filesArray[i];
-                    this.handleFile(fl, result, value, customer);
-                }
-            } else if (value == null || file.getName().contains(value)) {
-
-                String path = file.getParentFile().getAbsolutePath().replace(this.filesDirectory.replace("/", File.separator), "");
-                if (!path.endsWith(File.separator)) {
-                    path += File.separator;
-                }
-                String url;
-                if (customerFilesBaseDir != null && !customerFilesBaseDir.isEmpty()) {
-                    path = path.substring((File.separator + customerFilesBaseDir + File.separator).length()); // Strip off the name of directory for customer files
-                    url = String.format("%s/files/%s/%s", this.baseUrl, customerFilesBaseDir, path.replace(File.separator, "/") + file.getName());
-                } else {
-                    url = String.format("%s/files%s", this.baseUrl, path.replace(File.separator, "/") + file.getName());
-                }
-
-                final FileView fileObj = new FileView(path, file.getName(), url, file.length());
-
-                fileObj.setUsedByConfigurations(this.configurationFileDAO.getUsingConfigurations(customer.getId(), fileObj.getId()));
-                fileObj.setUsedByIcons(this.iconDAO.getUsingIcons(customer.getId(), fileObj.getId()));
-
-                result.add(fileObj);
-            }
-        }
-
     }
 }

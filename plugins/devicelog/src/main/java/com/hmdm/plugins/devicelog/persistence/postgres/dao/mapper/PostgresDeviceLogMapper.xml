@@ -129,7 +129,7 @@
             AND ( data.createTime &lt;= #{dateToMillis} )
         </if>
 
-        <if test="sortValue.equals('createTime')">
+        <if test="'createTime'.equals(sortValue)">
             <if test="export == true">
                 ORDER BY data.createTime ASC
             </if>
@@ -137,7 +137,7 @@
                 ORDER BY data.createTime DESC
             </if>
         </if>
-        <if test="sortValue.equals('deviceNumber')">
+        <if test="'deviceNumber'.equals(sortValue)">
             <if test="export == true">
                 ORDER BY devices.number ASC, data.createTime ASC
             </if>

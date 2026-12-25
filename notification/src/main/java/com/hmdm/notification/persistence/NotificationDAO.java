@@ -127,6 +127,6 @@ public class NotificationDAO {
      */
     @Transactional
     public void purgeMessages(int nonDeliveredMessagesLifeSpan, int deliveredMessagesLifeSpan) {
-        this.notificationMapper.purgeMessages(nonDeliveredMessagesLifeSpan * 1000, deliveredMessagesLifeSpan * 1000);
+        this.notificationMapper.purgeMessages(nonDeliveredMessagesLifeSpan * 1000L, deliveredMessagesLifeSpan * 1000L);
     }
 }

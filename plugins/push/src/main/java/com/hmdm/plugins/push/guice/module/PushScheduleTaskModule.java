@@ -115,10 +115,11 @@ public class PushScheduleTaskModule implements PluginTaskModule {
         try {
             Calendar now = Calendar.getInstance();
             long currentMinute = now.getTimeInMillis() / 60_000L;
-            if (lastProcessedMinute.getAndSet(currentMinute) == currentMinute) {
+            if (lastProcessedMinute.get() == currentMinute) {
                 return;
             }
             List<PluginPushSchedule> taskList = pushScheduleDAO.findMatchingTime(now);
+            lastProcessedMinute.set(currentMinute);
             taskList.forEach(this::sendScheduledMessage);
         } catch (Exception e) {
             logger.error("Failed to process scheduled push messages", e);
@@ -136,8 +137,9 @@ public class PushScheduleTaskModule implements PluginTaskModule {
                 task.getDeviceId(), task.getGroupId(), task.getConfigurationId());
 
         if ("device".equals(task.getScope())) {
-            if (task.getDeviceId() <= 0 || unsecureDAO.getDeviceById(task.getDeviceId()) == null) {
-                logger.warn("Skipping scheduled push for missing device id {}", task.getDeviceId());
+            Device target = task.getDeviceId() > 0 ? unsecureDAO.getDeviceById(task.getDeviceId()) : null;
+            if (target == null || target.getCustomerId() != task.getCustomerId()) {
+                logger.warn("Skipping scheduled push for missing or foreign device id {}", task.getDeviceId());
                 return;
             }
             PluginPushMessage message = new PluginPushMessage();

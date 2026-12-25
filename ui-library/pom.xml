@@ -86,30 +86,16 @@
                 </configuration>
 
                 <executions>
-                    <!-- Install Node.js and npm -->
+                    <!-- Install Node.js and pnpm -->
                     <execution>
-                        <id>install-node-and-npm</id>
+                        <id>install-node-and-pnpm</id>
                         <phase>generate-sources</phase>
                         <goals>
-                            <goal>install-node-and-npm</goal>
+                            <goal>install-node-and-pnpm</goal>
                         </goals>
                         <configuration>
                             <nodeVersion>v22.17.0</nodeVersion>
-                        </configuration>
-                    </execution>
-
-                    <!-- Install pnpm -->
-                    <execution>
-                        <id>install-pnpm</id>
-                        <phase>generate-sources</phase>
-                        <goals>
-                            <goal>npm</goal>
-                        </goals>
-                        <configuration>
-                            <arguments>install -g pnpm</arguments>
-                                <environmentVariables>
-                                    <CI>true</CI>
-                                </environmentVariables>
+                            <pnpmVersion>10.33.0</pnpmVersion>
                         </configuration>
                     </execution>
 
@@ -118,10 +104,10 @@
                         <id>pnpm-install</id>
                         <phase>generate-resources</phase>
                         <goals>
-                            <goal>npm</goal>
+                            <goal>pnpm</goal>
                         </goals>
                         <configuration>
-                            <arguments>exec pnpm install</arguments>
+                            <arguments>install</arguments>
                             <environmentVariables>
                                 <CI>true</CI>
                             </environmentVariables>
@@ -133,10 +119,10 @@
                         <id>build-ui-library</id>
                         <phase>compile</phase>
                         <goals>
-                            <goal>npm</goal>
+                            <goal>pnpm</goal>
                         </goals>
                         <configuration>
-                            <arguments>exec pnpm ng build hmdm-ui-kit -- --configuration production</arguments>
+                            <arguments>ng build hmdm-ui-kit -- --configuration production</arguments>
                         </configuration>
                     </execution>
                 </executions>

@@ -279,7 +279,9 @@ public class DeviceInfoResource {
                 } else {
                     logger.error("Forbidding access to Device Info for anonymous user");
                 }
-                return jakarta.ws.rs.core.Response.status(jakarta.ws.rs.core.Response.Status.FORBIDDEN).build();
+                return jakarta.ws.rs.core.Response.status(jakarta.ws.rs.core.Response.Status.FORBIDDEN)
+                        .header("X-HMDM-Permission-Denied", "1")
+                        .build();
             }
 
             Device dbDevice = this.deviceDAO.getDeviceByNumber(request.getDeviceNumber());
@@ -290,7 +292,11 @@ public class DeviceInfoResource {
 
             request.setDeviceId(dbDevice.getId());
 
-            String fileName = request.getDeviceNumber();
+            String rawNumber = request.getDeviceNumber() != null ? request.getDeviceNumber() : "device";
+            String fileName = rawNumber.replaceAll("[^a-zA-Z0-9._-]", "_");
+            if (fileName.isEmpty()) {
+                fileName = "device";
+            }
             ContentDisposition contentDisposition = ContentDisposition.type("attachment")
                     .fileName(fileName + ".csv")
                     .creationDate(new Date())

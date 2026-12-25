@@ -39,6 +39,9 @@ public interface AlertMapper {
 
     int insertRecord(@Param("alert") Alert alert);
 
+    @org.apache.ibatis.annotations.Select("SELECT to_regclass('plugin_devicelog_settings') IS NOT NULL")
+    boolean hasDeviceLogSettingsTable();
+
     /**
      * <p>Deletes alerts older than number of days configured in customer's profile.</p>
      *
@@ -50,4 +53,9 @@ public interface AlertMapper {
             "                    FROM plugin_devicelog_settings pds " +
             "                    WHERE pds.customerId = #{customerId})")
     int purgeRecords(@Param("customerId") int customerId);
+
+    @Delete("DELETE FROM alerts " +
+            "WHERE customerId = #{customerId} " +
+            "  AND createTime < EXTRACT(EPOCH FROM DATE_TRUNC('day', NOW() - (#{days} || ' day')::INTERVAL)) * 1000")
+    int purgeRecordsOlderThanDays(@Param("customerId") int customerId, @Param("days") int days);
 }

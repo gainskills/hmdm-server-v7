@@ -74,6 +74,7 @@ public class AuditRestModule extends AbstractPluginRestModule {
         // These filters won't work if the audit plugin is built as WAR!
         this.filter("/rest/private/*").through(AuditFilter.class);
         this.filter("/rest/public/*").through(AuditFilter.class);
+        this.filter("/rest/plugin/*").through(AuditFilter.class);
         this.filter("/rest/plugins/*").through(AuditFilter.class);
 
         this.bind(AuditResource.class);

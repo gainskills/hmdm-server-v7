@@ -2,7 +2,7 @@ import {Component, effect, inject, OnDestroy, OnInit} from '@angular/core';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { RouterOutlet } from '@angular/router';
-import {catchError, EMPTY, finalize, forkJoin, Subscription, take} from 'rxjs';
+import {catchError, EMPTY, finalize, forkJoin, of, Subscription, take} from 'rxjs';
 import { CookieNotice } from '../../../shared/components/cookie-notice/cookie-notice';
 import { Header } from '../../../shared/components/header/header';
 import { SideMenu } from '../../../shared/components/side-menu/side-menu';
@@ -63,12 +63,18 @@ export class Wrapper implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.globalLoaderService.show();
     this.idleService.init();
 
+    const needSettings = !this.settingsFacadeService.settings();
+    const needAuth = !this.authService.authOptions();
+    if (!needSettings && !needAuth) {
+      return;
+    }
+
+    this.globalLoaderService.show();
     forkJoin({
-      settings: this.settingsFacadeService.fetchSettings(),
-      auth: this.authService.init(),
+      settings: needSettings ? this.settingsFacadeService.fetchSettings() : of(void 0),
+      auth: needAuth ? this.authService.init() : of(void 0),
     })
       .pipe(
         take(1),

@@ -1,9 +1,6 @@
-import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { MatDialog } from 'hmdm-ui-kit';
 import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
-import { THttpResponse } from '../types/http-response.type';
 import { QrDialog } from '../components/qr-dialog/qr-dialog';
 import { QrJsonDialog } from '../components/qr-json-dialog/qr-json-dialog';
 import { environment } from '../../../environments/environment';

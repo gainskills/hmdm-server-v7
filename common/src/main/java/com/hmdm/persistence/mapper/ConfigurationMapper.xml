@@ -137,24 +137,29 @@
     </select>
 
     <select id="getPlainConfigurationApplications" resultType="Application">
+        WITH ca AS (
+            SELECT configurationId, applicationVersionId, remove, showIcon, action, screenOrder, keyCode, bottom, longTap
+            FROM configurationApplications
+            WHERE configurationId = #{id}
+        )
         SELECT applications.id, applications.name, applications.pkg, applications.runAfterInstall, applications.runAtBoot,
                applications.type, applications.iconText, applications.iconId, uploadedFiles.filepath AS icon,
                applicationVersions.version, applicationVersions.versionCode, applicationVersions.url,
                applicationVersions.split, applicationVersions.urlArmeabi, applicationVersions.urlArm64,
-               ${caTableName}.applicationVersionId AS usedVersionId,
+               ca.applicationVersionId AS usedVersionId,
                applications.system, applications.customerId,
                applications.latestVersion, applications.intent,
                latestAppVersion.version AS latestVersionText,
                customers.master AS commonApplication,
-               (${caTableName}.configurationId IS NOT NULL AND applications.latestVersion &lt;&gt; applicationVersions.id) as outdated,
-               COALESCE(${caTableName}.remove, FALSE) AS remove,
-               COALESCE(${caTableName}.showIcon, applications.showIcon) AS showIcon,
+               (ca.configurationId IS NOT NULL AND applications.latestVersion &lt;&gt; applicationVersions.id) as outdated,
+               COALESCE(ca.remove, FALSE) AS remove,
+               COALESCE(ca.showIcon, applications.showIcon) AS showIcon,
                applications.useKiosk,
-               ${caTableName}.action AS action,
-               ${caTableName}.screenOrder AS screenOrder,
-               ${caTableName}.keyCode AS keyCode,
-               ${caTableName}.bottom AS bottom,
-               ${caTableName}.longTap AS longTap,
+               ca.action AS action,
+               ca.screenOrder AS screenOrder,
+               ca.keyCode AS keyCode,
+               ca.bottom AS bottom,
+               ca.longTap AS longTap,
                CASE
                    WHEN cap.skipVersionCheck IS TRUE THEN TRUE
                    ELSE NULL
@@ -163,10 +168,10 @@
         INNER JOIN applicationVersions AS latestAppVersion ON latestAppVersion.applicationId = applications.id AND latestAppVersion.id=applications.latestversion
         INNER JOIN customers ON customers.id = applications.customerId
         INNER JOIN applicationVersions ON applicationVersions.applicationId = applications.id
-        JOIN ${caTableName} ON applicationVersions.id = ${caTableName}.applicationVersionId AND ${caTableName}.configurationId = #{id}
+        JOIN ca ON applicationVersions.id = ca.applicationVersionId
         LEFT JOIN configurationapplicationparameters cap ON cap.applicationId = applications.id AND cap.configurationId = #{id}
-        LEFT JOIN icons ON icons.id = applications.iconId
-        LEFT JOIN uploadedFiles ON uploadedFiles.id = icons.fileId
+        LEFT JOIN icons ON icons.id = applications.iconId AND icons.customerId = applications.customerId
+        LEFT JOIN uploadedFiles ON uploadedFiles.id = icons.fileId AND uploadedFiles.customerId = icons.customerId
         WHERE applications.customerId=#{customerId}
            OR customers.master
             AND NOT EXISTS

@@ -49,7 +49,11 @@ public interface MessageMapper {
     @Delete("DELETE FROM plugin_messaging_messages WHERE id = #{id} AND customerId = #{customerId}")
     void deleteMessage(@Param("id") int id, @Param("customerId") int customerId);
 
+    void deleteAccessibleMessage(@Param("id") int id, @Param("customerId") int customerId, @Param("userId") int userId);
+
     void purgeOldMessages(@Param("ts") long ts, @Param("customerId") int customerId);
+
+    void purgeAccessibleOldMessages(@Param("ts") long ts, @Param("customerId") int customerId, @Param("userId") int userId);
 
     List<Message> findAllMessages(MessageFilter filter);
 

@@ -80,9 +80,8 @@
             ;
 
             INSERT INTO permissions (name, description) VALUES ('plugin_xtra_access', 'Access to Premium version request plugin');
-            INSERT INTO userRolePermissions (roleId, permissionId) VALUES (1, currval('permissions_id_seq'));
-            INSERT INTO userRolePermissions (roleId, permissionId) VALUES (2, currval('permissions_id_seq'));
-            INSERT INTO userRolePermissions (roleId, permissionId) VALUES (3, currval('permissions_id_seq'));
+            INSERT INTO userRolePermissions (roleId, permissionId)
+            SELECT id, currval('permissions_id_seq') FROM userroles WHERE id IN (1, 2, 3);
         </sql>
         <rollback>
             DELETE FROM plugins WHERE identifier = 'xtra';

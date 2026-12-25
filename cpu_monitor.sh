@@ -4,9 +4,10 @@
 #
 set -euo pipefail
 
-MAILS="info@example.com"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+MAILS="${MAILS:-}"
 STATE_DIR="/run/hmdm-cpu-monitor"
-ERROR_LOG_FILE="/opt/hmdm/cpu_error.log"
+ERROR_LOG_FILE="${ERROR_LOG_FILE:-$SCRIPT_DIR/cpu_error.log}"
 CRITICAL_CPU_USAGE=200
 
 shopt -s nullglob
@@ -19,6 +20,7 @@ fi
 FIX_SCRIPT="/usr/sbin/service $TOMCAT_SERVICE restart"
 
 mkdir -p -m 0700 "$STATE_DIR"
+mkdir -p "$(dirname "$ERROR_LOG_FILE")"
 ERROR_FLAG_FILE="$STATE_DIR/error_flag"
 LAST_RESTART_FILE="$STATE_DIR/last_restart"
 
@@ -35,8 +37,8 @@ fi
 CPU_TOTAL=0
 INTERVAL=5
 for _ in $(seq 1 "$INTERVAL"); do
-    CPU=$(top -b -n 1 -p "$TOMCAT_PID" | tail -1 | awk '{print $9}')
-    if [[ -z "$CPU" ]]; then
+    CPU=$(LC_ALL=C top -b -n 1 -p "$TOMCAT_PID" | tail -1 | awk '{print $9}')
+    if [[ ! "$CPU" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
         exit 1
     fi
     CPU_TOTAL=$(echo "$CPU_TOTAL + $CPU" | bc)
@@ -48,7 +50,7 @@ CPU_EXCEEDS=$(echo "$CPU_TOTAL > $CRITICAL_CPU_USAGE" | bc)
 
 send_mail() {
     local subject=$1 body=$2
-    if ! command -v mail >/dev/null 2>&1; then
+    if [[ -z "$MAILS" ]] || ! command -v mail >/dev/null 2>&1; then
         return 0
     fi
     local tmp_body

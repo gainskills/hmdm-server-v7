@@ -548,30 +548,20 @@ public class ApplicationResource {
         }
         try {
             User user = SecurityContext.get().getCurrentUser().get();
-            if (!user.isAllConfigAvailable()) {
-                // Remove all configurations unavailable to user (noneMatch: findFirst() is never null, nothing was removed)
-                request.getConfigurations().removeIf(c ->
+            if (request != null && request.getConfigurations() != null && !user.isAllConfigAvailable()) {
+                // Keep only configurations accessible to the current user (DAO enforces tenant/config ownership in SQL)
+                request.getConfigurations().removeIf(c -> c == null ||
+                        user.getConfigurations() == null ||
                         user.getConfigurations().stream().noneMatch(uc -> uc.getId() == c.getConfigurationId()));
             }
-            Integer _masterCustomer = unsecureDAO.getMasterCustomerId();
-            final int masterCustomer = _masterCustomer != null ? _masterCustomer : 0;
-
-            // Avoid access to objects of another customer
-            request.getConfigurations().removeIf(c -> {
-                // findById will raise a SecurityException if attempting to access an object of another customer
-                // So actually this code is a bit redundant, but it guards access to own objects anyway
-                Application application = applicationDAO.findById(c.getApplicationId());
-                Configuration configuration = configurationDAO.getConfigurationById(c.getConfigurationId());
-                return application == null || configuration == null ||
-                       (application.getCustomerId() != masterCustomer && application.getCustomerId() != user.getCustomerId()) ||
-                       configuration.getCustomerId() != user.getCustomerId();
-            });
             logger.info("Application configurations updated by user " + SecurityContext.get().getCurrentUserName());
             this.applicationDAO.updateApplicationConfigurations(request);
 
-            for (ApplicationConfigurationLink configurationLink : request.getConfigurations()) {
-                if (configurationLink.isNotify()) {
-                    this.pushService.notifyDevicesOnUpdate(configurationLink.getConfigurationId());
+            if (request != null && request.getConfigurations() != null) {
+                for (ApplicationConfigurationLink configurationLink : request.getConfigurations()) {
+                    if (configurationLink != null && configurationLink.isNotify()) {
+                        this.pushService.notifyDevicesOnUpdate(configurationLink.getConfigurationId());
+                    }
                 }
             }
 

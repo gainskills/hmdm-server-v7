@@ -76,25 +76,29 @@ public class DeviceLogPluginConfigurationImpl implements PluginConfiguration {
      * @param context a context for plugin usage.
      * @return a list of modules to be used for plugin initialization.
      */
+    private DeviceLogPersistenceConfiguration loadPersistenceConfiguration(ServletContext context)
+            throws ReflectiveOperationException {
+        final String configClass = com.hmdm.util.StringUtil.resolveParameter(
+                context.getInitParameter("plugin.devicelog.persistence.config.class"), "");
+        if (!configClass.isEmpty()) {
+            return (DeviceLogPersistenceConfiguration) Class.forName(configClass)
+                    .getDeclaredConstructor().newInstance();
+        }
+        return new com.hmdm.plugins.devicelog.persistence.postgres.DeviceLogPostgresPersistenceConfiguration();
+    }
+
     @Override
     public List<Module> getPluginModules(ServletContext context) {
         try {
             List<Module> modules = new ArrayList<>();
 
             modules.add(new DeviceLogLiquibaseModule(context));
-
-            final String configClass = context.getInitParameter("plugin.devicelog.persistence.config.class");
-            if (configClass != null && !configClass.trim().isEmpty()) {
-                DeviceLogPersistenceConfiguration config
-                        = (DeviceLogPersistenceConfiguration) Class.forName(configClass).newInstance();
-                modules.addAll(config.getPersistenceModules(context));
-            }
-
+            modules.addAll(loadPersistenceConfiguration(context).getPersistenceModules(context));
             modules.add(new DeviceLogRestModule());
 
             return modules;
 
-        } catch (InstantiationException | IllegalAccessException | ClassNotFoundException e) {
+        } catch (ReflectiveOperationException e) {
             throw new IllegalArgumentException("Could not initialize persistence layer for Device Log plugin", e);
         }
 
@@ -111,16 +115,10 @@ public class DeviceLogPluginConfigurationImpl implements PluginConfiguration {
             List<Class<? extends PluginTaskModule>> modules = new ArrayList<>();
 
             modules.add(DeviceLogTaskModule.class);
-
-            final String configClass = context.getInitParameter("plugin.devicelog.persistence.config.class");
-            if (configClass != null && !configClass.trim().isEmpty()) {
-                DeviceLogPersistenceConfiguration config
-                        = (DeviceLogPersistenceConfiguration) Class.forName(configClass).newInstance();
-                config.getTaskModules(context).ifPresent(modules::addAll);
-            }
+            loadPersistenceConfiguration(context).getTaskModules(context).ifPresent(modules::addAll);
 
             return Optional.of(modules);
-        } catch (InstantiationException | IllegalAccessException | ClassNotFoundException e) {
+        } catch (ReflectiveOperationException e) {
             throw new IllegalArgumentException("Could not get list of task modules for Device Log plugin", e);
         }
     }

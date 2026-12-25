@@ -17,11 +17,13 @@ to the broker credential before upgrading. A missing or blank password now stops
 startup. The embedded broker generates a private password shared with its publisher
 at startup when no password is configured.
 
-For Let's Encrypt renewals, keep Python 3 installed so the renewal script can read
-the active connector in Tomcat's `conf/server.xml`. The installer reuses the configured
-keystore password and stores a root-only copy in `$TOMCAT_HOME/ssl/.keystore_pass.<domain>`.
-If the connector uses a placeholder or the password is ambiguous, renewal stops before
-replacing the keystore. Manage such custom connectors separately.
+For Let's Encrypt renewals, keep Python 3 installed so the renewal script can inspect
+the active connector in Tomcat's `conf/server.xml`. Both Tomcat 10.1+/11 HTTPS and
+embedded MQTT TLS use native PEM files installed atomically in `$TOMCAT_HOME/ssl/`
+(`<domain>.key.pem` at `0640` and `<domain>.fullchain.pem` at `0644`), referenced by
+`certificateKeyFile` and `certificateFile` without `keytool` or JKS keystores.
+If an existing connector still uses a legacy `.jks` keystore, the renewal script prints
+a warning so you can switch it to native PEM.
 
 ### External MQTT plugins
 
@@ -103,8 +105,8 @@ change the password to a stronger one).
 
 ### Runtime requirements and shared libraries
 
-This build targets **Java 21** and **Tomcat 10.1** (Jakarta Servlet 6.0 / Jakarta EE 10,
-for example `tomcat:10.1-jdk21-temurin-noble`).
+This build targets **Java 21** and **Tomcat 10.1+ / Tomcat 11** (Jakarta Servlet 6.0 / Jakarta EE 10,
+preferring current production releases such as `tomcat:10.1-jdk21-temurin-noble` or Tomcat 11).
 
 Deploy the matching `target/shared-libs` with the WAR and remove obsolete
 ActiveMQ Classic, Eclipse Paho, reload4j, `slf4j-log4j12`, and `jjwt-0.9.1.jar`
@@ -144,7 +146,8 @@ For a Maven-filtered `server/conf/context.xml`, the same keys are declared in
 
 #### MQTT domain configuration notes
 
-The server skips commands while its publisher is disconnected from the broker.
+The server skips new incoming commands while its publisher is disconnected from the broker,
+and pauses draining any already-queued throttled commands until the publisher reconnects.
 After an initial connection failure, embedded TCP and external publishers retry
 every 30 seconds. With throttling enabled, the publisher queues up to 10,000
 commands. At capacity it drops incoming commands and logs at most one warning
@@ -176,5 +179,6 @@ Update statistics reporting is **enabled by default** (`send.stats=true`). To di
 Set `HMDM_TEST_PG_URL` to a PostgreSQL JDBC URL for a test database before running
 `mvn package -Dsurefire.timeout=120` to include the device group, Device Log and
 push schedule mapper tests. These tests use session-local temporary tables.
-Run `bash tests/https-renewal.sh` with OpenSSL, Python 3 and JDK 21 to exercise
-keystore creation and renewal without changing firewall rules or restarting Tomcat.
+Run `bash tests/https-renewal.sh` with OpenSSL and Python 3 to exercise native PEM
+certificate installation, connector detection, and renewal without changing firewall
+rules or restarting Tomcat.

@@ -176,9 +176,14 @@ public class MessagingResource {
                 return Response.PERMISSION_DENIED();
             }
 
+            if (sendRequest == null || sendRequest.getScope() == null || sendRequest.getMessage() == null) {
+                logger.error("Empty scope or message while trying to send a message!");
+                return Response.ERROR("Empty scope or message while trying to send a message!");
+            }
+
             List<Message> messages = new LinkedList<>();
 
-            if (sendRequest.getScope().equals("device")) {
+            if ("device".equals(sendRequest.getScope())) {
                 // Send by device number
                 if (sendRequest.getDeviceNumber() != null) {
                     Message message = new Message();
@@ -195,27 +200,27 @@ public class MessagingResource {
                     logger.error(error);
                     return Response.ERROR(error);
                 }
-            } else {
+            } else if ("group".equals(sendRequest.getScope())
+                    || "configuration".equals(sendRequest.getScope())
+                    || "all".equals(sendRequest.getScope())) {
                 DeviceSearchRequest dsr = new DeviceSearchRequest();
                 dsr.setPageSize(1000000); // No page limitations
                 dsr.setCustomerId(SecurityContext.get().getCurrentCustomerId().get());
                 dsr.setUserId(SecurityContext.get().getCurrentUser().get().getId());
-                if (sendRequest.getScope().equals("group")) {
+                if ("group".equals(sendRequest.getScope())) {
                     if (sendRequest.getGroupId() == null || sendRequest.getGroupId() == 0) {
                         String error = "Empty group id while trying to send a message to group!";
                         logger.error(error);
                         return Response.ERROR(error);
                     }
                     dsr.setGroupId(sendRequest.getGroupId());
-                }
-                else if (sendRequest.getScope().equals("configuration")) {
+                } else if ("configuration".equals(sendRequest.getScope())) {
                     if (sendRequest.getConfigurationId() == null || sendRequest.getConfigurationId() == 0) {
                         String error = "Empty configuration id while trying to send a message to configuration!";
                         logger.error(error);
                         return Response.ERROR(error);
                     }
                     dsr.setConfigurationId(sendRequest.getConfigurationId());
-
                 }
 
                 List<Device> devices = deviceDAO.getAllDevices(dsr).getItems();
@@ -224,6 +229,10 @@ public class MessagingResource {
                     message.setDeviceId(device.getId());
                     messages.add(message);
                 }
+            } else {
+                String error = "Unknown message scope: " + sendRequest.getScope();
+                logger.error(error);
+                return Response.ERROR(error);
             }
 
             for (Message message : messages) {
@@ -299,6 +308,9 @@ public class MessagingResource {
                 logger.error("Unauthorized attempt to purge old messages",
                         SecurityException.onCustomerDataAccessViolation(0, "message"));
                 return Response.PERMISSION_DENIED();
+            }
+            if (days == null || days < 0) {
+                return Response.ERROR("Invalid days parameter");
             }
 
             this.messagingDAO.purgeOldMessages(days);

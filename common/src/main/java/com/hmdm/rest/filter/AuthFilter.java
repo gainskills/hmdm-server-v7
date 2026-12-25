@@ -95,7 +95,11 @@ public class AuthFilter implements Filter {
                     // At this step, allow only resources in TwoFactorAuthResource
                     // After the two-factor auth is completed, the session attribute
                     // should be cleared by the authentication completion method
-                    if (!path.contains("/rest/private/plugin-twofactor")) {
+                    boolean isTwoFactorPath = path != null
+                            && !path.contains("..")
+                            && (path.equals("/rest/private/plugin-twofactor")
+                            || path.startsWith("/rest/private/plugin-twofactor/"));
+                    if (!isTwoFactorPath) {
                         session.invalidate();
                         sessionProvider.invalidateSession((HttpServletRequest) servletRequest,
                                 (HttpServletResponse) servletResponse);

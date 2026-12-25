@@ -17,8 +17,9 @@ if [[ -z "$TOMCAT_VERSION" ]]; then
     echo "Failed to determine the latest Tomcat version" >&2
     exit 1
 fi
-TOMCAT_DIR_OLD=/var/lib/tomcat9
-TOMCAT_DIR_NEW=/var/lib/tomcat11
+TOMCAT_DIR_OLD="${TOMCAT_DIR_OLD:-/var/lib/tomcat9}"
+TOMCAT_DIR_NEW="${TOMCAT_DIR_NEW:-/var/lib/tomcat11}"
+CONTEXT_NAME="${CONTEXT_NAME:-ROOT}"
 tmp_dir=$(mktemp -d)
 trap 'rm -rf "$tmp_dir"' EXIT
 archive="$tmp_dir/apache-tomcat-$TOMCAT_VERSION.tar.gz"
@@ -42,13 +43,13 @@ chown root:"$TOMCAT_USER" "$TOMCAT_DIR_NEW/conf/Catalina/localhost"
 chmod 750 "$TOMCAT_DIR_NEW/conf/Catalina/localhost"
 (
     umask 027
-    tmp_root_xml=$(mktemp "$TOMCAT_DIR_NEW/conf/Catalina/localhost/.ROOT.XXXXXXXX")
-    trap 'rm -f "$tmp_root_xml"' EXIT
+    tmp_ctx_xml=$(mktemp "$TOMCAT_DIR_NEW/conf/Catalina/localhost/.${CONTEXT_NAME}.XXXXXXXX")
+    trap 'rm -f "$tmp_ctx_xml"' EXIT
     sed -e 's/tomcat9/tomcat11/g' -e 's/name="log4j\.config"/name="logback.config"/g' -e 's/log4j-hmdm\.xml/logback-hmdm.xml/g' \
-        "$TOMCAT_DIR_OLD/conf/Catalina/localhost/ROOT.xml" > "$tmp_root_xml"
-    chown root:"$TOMCAT_USER" "$tmp_root_xml"
-    chmod 640 "$tmp_root_xml"
-    mv -fT "$tmp_root_xml" "$TOMCAT_DIR_NEW/conf/Catalina/localhost/ROOT.xml"
+        "$TOMCAT_DIR_OLD/conf/Catalina/localhost/${CONTEXT_NAME}.xml" > "$tmp_ctx_xml"
+    chown root:"$TOMCAT_USER" "$tmp_ctx_xml"
+    chmod 640 "$tmp_ctx_xml"
+    mv -fT "$tmp_ctx_xml" "$TOMCAT_DIR_NEW/conf/Catalina/localhost/${CONTEXT_NAME}.xml"
 )
 
 cd "$SCRIPT_DIR"
@@ -67,10 +68,18 @@ bash ./install/check-shared-libs.sh "$LIB_DIR" "$TOMCAT_DIR_NEW/lib"
 cp "$LIB_DIR"/*.jar "$TOMCAT_DIR_NEW/lib/"
 SERVER_WAR=./server/target/launcher.war
 if [[ ! -f "$SERVER_WAR" ]]; then
-    SERVER_WAR=$(ls hmdm*.war | tail -1)
+    shopt -s nullglob
+    war_candidates=(hmdm*.war)
+    shopt -u nullglob
+    if (( ${#war_candidates[@]} > 0 )); then
+        SERVER_WAR=$(printf '%s\n' "${war_candidates[@]}" | sort -V | tail -n 1)
+    else
+        echo "FAILED to find the WAR file of Headwind MDM!" >&2
+        exit 1
+    fi
 fi
-cp "$SERVER_WAR" "$TOMCAT_DIR_NEW/webapps/ROOT.war"
-chmod 644 "$TOMCAT_DIR_NEW/webapps/ROOT.war"
+cp "$SERVER_WAR" "$TOMCAT_DIR_NEW/webapps/${CONTEXT_NAME}.war"
+chmod 644 "$TOMCAT_DIR_NEW/webapps/${CONTEXT_NAME}.war"
 
 # Keep bin/, lib/, conf/, and ssl/ root-owned (group-readable by tomcat); grant tomcat write access only to runtime directories.
 chown -R root:"$TOMCAT_USER" "$TOMCAT_DIR_NEW/bin" "$TOMCAT_DIR_NEW/lib" "$TOMCAT_DIR_NEW/conf"

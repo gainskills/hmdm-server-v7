@@ -86,3 +86,11 @@ expected=$(printf "%s\n%s\n%s" \
     "smtp=\"p&amp;q&lt;r&gt;\" mqtt=\"x&amp;y&quot;z\"")
 [[ "$out" == "$expected" ]] || { echo "Template render mismatch:" >&2; printf "GOT:\n%s\nEXP:\n%s\n" "$out" "$expected" >&2; exit 1; }
 '
+
+# Verify append_crontab_line is defined before the Let's Encrypt if-block so non-HTTPS iptables installs work.
+le_line=$(grep -n 'Setup HTTPS via LetsEncrypt' "$root/hmdm_install.sh" | head -n1 | cut -d: -f1)
+fn_line=$(grep -n '^append_crontab_line()' "$root/hmdm_install.sh" | head -n1 | cut -d: -f1)
+if [[ -z "$le_line" || -z "$fn_line" || "$fn_line" -ge "$le_line" ]]; then
+    echo "append_crontab_line must be defined at top level before Let's Encrypt block" >&2
+    exit 1
+fi

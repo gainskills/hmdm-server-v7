@@ -102,10 +102,17 @@ fi
 
 # Search for the WAR
 SERVER_WAR=./server/target/launcher.war
-if [ ! -f $SERVER_WAR ]; then
-    SERVER_WAR=$(ls hmdm*.war | tail -1)
+if [[ ! -f "$SERVER_WAR" ]]; then
+    shopt -s nullglob
+    war_candidates=(hmdm*.war)
+    shopt -u nullglob
+    if (( ${#war_candidates[@]} > 0 )); then
+        SERVER_WAR=$(printf '%s\n' "${war_candidates[@]}" | sort -V | tail -n 1)
+    else
+        SERVER_WAR=""
+    fi
 fi
-if [ ! -f $SERVER_WAR ]; then
+if [[ -z "$SERVER_WAR" || ! -f "$SERVER_WAR" ]]; then
     echo "FAILED to find the WAR file of Headwind MDM!"
     echo "Did you compile the project?"
     exit 1
@@ -245,13 +252,28 @@ if [ ! -z "$TABLE_EXISTS" ]; then
     echo "Clear the database? ALL DATA WILL BE LOST!"
     read -e -p "Type \"erase\" to clear the database and continue setup: " RESPONSE
     if [ "$RESPONSE" == "erase" ]; then
-        echo "DROP TABLE IF EXISTS alerts, applicationfilestocopytemp, applications, applicationversions, applicationversionstemp, configurationapplicationparameters, configurationapplications, configurationapplicationsettings, configurationfiles, configurations, customers, databasechangelog, databasechangeloglock, deviceapplicationsettings, devicegroups, devices, devicestatuses, groups, icons, licenses, pendingpushes, pendingsignup, permissions, plugin_apuppet_data, plugin_apuppet_settings, plugin_audit_log, plugin_deviceinfo_deviceparams, plugin_deviceinfo_deviceparams_device, plugin_deviceinfo_deviceparams_gps, plugin_deviceinfo_deviceparams_mobile, plugin_deviceinfo_deviceparams_mobile2, plugin_deviceinfo_deviceparams_wifi, plugin_deviceinfo_settings, plugin_devicelocations_history, plugin_devicelocations_latest, plugin_devicelocations_settings, plugin_devicelog_log, plugin_devicelog_setting_rule_devices, plugin_devicelog_settings, plugin_devicelog_settings_rules, plugin_devicereset_status, plugin_knox_rules, plugin_messaging_messages, plugin_openvpn_defaults, plugin_photo_photo, plugin_photo_photo_places, plugin_photo_places, plugin_photo_settings, plugin_push_messages, plugin_push_schedule, plugin_urlfilter_lists, plugins, pluginsdisabled, pushmessages, sessions, settings, trialkey, usagestats, uploadedfiles, userconfigurationaccess, userdevicegroupsaccess, userhints, userhinttypes, userrolepermissions, userroles, userrolesettings, users CASCADE" | run_psql >/dev/null 2>&1
-	echo "Database has been cleared."
+        if ! echo "DROP TABLE IF EXISTS alerts, applicationfilestocopytemp, applications, applicationversions, applicationversionstemp, configurationapplicationparameters, configurationapplications, configurationapplicationsettings, configurationfiles, configurations, customers, databasechangelog, databasechangeloglock, deviceapplicationsettings, devicegroups, devices, devicestatuses, groups, icons, licenses, pendingpushes, pendingsignup, permissions, plugin_apuppet_data, plugin_apuppet_settings, plugin_audit_log, plugin_deviceinfo_deviceparams, plugin_deviceinfo_deviceparams_device, plugin_deviceinfo_deviceparams_gps, plugin_deviceinfo_deviceparams_mobile, plugin_deviceinfo_deviceparams_mobile2, plugin_deviceinfo_deviceparams_wifi, plugin_deviceinfo_settings, plugin_devicelocations_history, plugin_devicelocations_latest, plugin_devicelocations_settings, plugin_devicelog_log, plugin_devicelog_setting_rule_devices, plugin_devicelog_settings, plugin_devicelog_settings_rules, plugin_devicereset_status, plugin_knox_rules, plugin_messaging_messages, plugin_openvpn_defaults, plugin_photo_photo, plugin_photo_photo_places, plugin_photo_places, plugin_photo_settings, plugin_push_messages, plugin_push_schedule, plugin_urlfilter_lists, plugins, pluginsdisabled, pushmessages, sessions, settings, trialkey, usagestats, uploadedfiles, userconfigurationaccess, userdevicegroupsaccess, userhints, userhinttypes, userrolepermissions, userroles, userrolesettings, users CASCADE" | run_psql >/dev/null 2>&1; then
+            echo "ERROR: failed to clear the database!" >&2
+            exit 1
+        fi
+        echo "Database has been cleared."
     else
         echo "Headwind MDM installation aborted"
-	exit 1
+        exit 1
     fi
 fi
+
+sed_escape_repl() {
+    local value=$1
+    value=${value//\\/\\\\}
+    value=${value//&/\\&}
+    value=${value//|/\\|}
+    printf '%s' "$value"
+}
+
+sql_escape_literal() {
+    printf '%s' "${1//\'/\'\'}"
+}
 
 echo
 echo "File storage setup"
@@ -262,43 +284,12 @@ echo "##### IT MUST BE IN THE $TOMCAT_HOME DIRECTORY! #####"
 echo
 
 read -e -p "Headwind MDM storage directory [$DEFAULT_LOCATION]: " -i "$DEFAULT_LOCATION" LOCATION
-
-# Create directories
-if [ ! -d $LOCATION ]; then
-    mkdir -p $LOCATION || exit 1
-    chown $TOMCAT_USER:$TOMCAT_USER $LOCATION || exit 1
-fi
-if [ ! -d $LOCATION/files ]; then
-    mkdir $LOCATION/files
-    chown $TOMCAT_USER:$TOMCAT_USER $LOCATION/files || exit 1
-fi
-if [ ! -d $LOCATION/plugins ]; then
-    mkdir $LOCATION/plugins
-    chown $TOMCAT_USER:$TOMCAT_USER $LOCATION/plugins || exit 1
-fi
-if [ ! -d $LOCATION/logs ]; then
-    mkdir $LOCATION/logs
-    chown $TOMCAT_USER:$TOMCAT_USER $LOCATION/logs || exit 1
-fi
-
 INSTALL_FLAG_FILE="$LOCATION/hmdm_install_flag"
-
-# Logger configuration
-cat ./install/logback_template.xml | sed "s|_BASE_DIRECTORY_|$LOCATION|g" > $LOCATION/logback-hmdm.xml
-chown $TOMCAT_USER:$TOMCAT_USER $LOCATION/logback-hmdm.xml
-
-cp -r ./install/emails $LOCATION
-chown -R $TOMCAT_USER:$TOMCAT_USER $LOCATION/emails
 
 echo
 echo "Please choose the directory where supply scripts will be located."
 echo
 read -e -p "Headwind MDM scripts directory [$DEFAULT_SCRIPT_LOCATION]: " -i "$DEFAULT_SCRIPT_LOCATION" SCRIPT_LOCATION
-if [ ! -d $SCRIPT_LOCATION ]; then
-    mkdir -p $SCRIPT_LOCATION || exit 1
-fi
-cp ./cpu_monitor.sh $SCRIPT_LOCATION
-cp ./update-web-app.sh $SCRIPT_LOCATION
 
 echo
 echo "Web application setup"
@@ -308,9 +299,9 @@ echo "Please assign a public domain name to this server"
 echo
 
 read -e -p "Protocol (http|https) [$DEFAULT_PROTOCOL]: " -i "$DEFAULT_PROTOCOL" PROTOCOL
-while [ -z $BASE_DOMAIN ]; do
+while [ -z "$BASE_DOMAIN" ]; do
     read -e -p "Domain name or public IP (e.g. example.com): " -i "$DEFAULT_BASE_DOMAIN" BASE_DOMAIN
-    if [ -z $BASE_DOMAIN ]; then
+    if [ -z "$BASE_DOMAIN" ]; then
         echo "Please enter a non-empty domain name"
     fi
 done
@@ -338,10 +329,15 @@ if [[ "$REPLY" =~ ^[Yy]$ ]]; then
     read -e -p "Sender e-mail address: " SMTP_FROM
 fi
 
-TOMCAT_DEPLOY_PATH=$BASE_PATH
-if [ "$BASE_PATH" == "ROOT" ]; then
+if [[ -z "$BASE_PATH" || "$BASE_PATH" == "ROOT" || "$BASE_PATH" == "/" ]]; then
+    TOMCAT_DEPLOY_PATH="ROOT"
     BASE_PATH=""
-fi 
+else
+    BASE_PATH="${BASE_PATH%/}"
+    [[ "$BASE_PATH" == /* ]] || BASE_PATH="/$BASE_PATH"
+    TOMCAT_DEPLOY_PATH="${BASE_PATH#/}"
+    TOMCAT_DEPLOY_PATH="${TOMCAT_DEPLOY_PATH//\//#}"
+fi
 
 if [[ ! -z "$PORT" ]]; then
     BASE_HOST="$BASE_DOMAIN:$PORT"
@@ -359,6 +355,31 @@ echo
 if [[ ! "$REPLY" =~ ^[Yy]$ ]]; then
     exit 1
 fi
+
+# Create directories and supply files only after confirmation
+if [ ! -d "$LOCATION" ]; then
+    mkdir -p "$LOCATION" || exit 1
+    chown "$TOMCAT_USER:$TOMCAT_USER" "$LOCATION" || exit 1
+fi
+for sub in files plugins logs; do
+    if [ ! -d "$LOCATION/$sub" ]; then
+        mkdir -p "$LOCATION/$sub" || exit 1
+        chown "$TOMCAT_USER:$TOMCAT_USER" "$LOCATION/$sub" || exit 1
+    fi
+done
+
+# Logger configuration
+sed "s|_BASE_DIRECTORY_|$(sed_escape_repl "$LOCATION")|g" ./install/logback_template.xml > "$LOCATION/logback-hmdm.xml" || exit 1
+chown "$TOMCAT_USER:$TOMCAT_USER" "$LOCATION/logback-hmdm.xml"
+
+cp -r ./install/emails "$LOCATION"
+chown -R "$TOMCAT_USER:$TOMCAT_USER" "$LOCATION/emails"
+
+if [ ! -d "$SCRIPT_LOCATION" ]; then
+    mkdir -p "$SCRIPT_LOCATION" || exit 1
+fi
+cp ./cpu_monitor.sh "$SCRIPT_LOCATION"
+cp ./update-web-app.sh "$SCRIPT_LOCATION"
 
 # Prepare the XML config
 if [ ! -f ./install/context_template.xml ]; then
@@ -510,7 +531,7 @@ if ! (
     umask 077
     tmp_sql=$(mktemp) || exit 1
     trap 'rm -f "$tmp_sql"' EXIT
-    sed "s|_HMDM_BASE_|$LOCATION|g; s|_HMDM_VERSION_|$CLIENT_VERSION|g; s|_HMDM_APK_|$CLIENT_APK|g; s|_ADMIN_EMAIL_|$ADMIN_EMAIL|g;" "./install/sql/hmdm_init.$LANGUAGE.sql" > "$tmp_sql" || exit 1
+    sed "s|_HMDM_BASE_|$(sed_escape_repl "$(sql_escape_literal "$LOCATION")")|g; s|_HMDM_VERSION_|$(sed_escape_repl "$(sql_escape_literal "$CLIENT_VERSION")")|g; s|_HMDM_APK_|$(sed_escape_repl "$(sql_escape_literal "$CLIENT_APK")")|g; s|_ADMIN_EMAIL_|$(sed_escape_repl "$(sql_escape_literal "$ADMIN_EMAIL")")|g;" "./install/sql/hmdm_init.$LANGUAGE.sql" > "$tmp_sql" || exit 1
     run_psql < "$tmp_sql" > /dev/null 2>&1 || exit 1
 ); then
     echo "ERROR: failed to execute SQL script!"
@@ -550,6 +571,15 @@ echo "http://$BASE_DOMAIN:8080$BASE_PATH"
 echo "Login: admin:admin"
 echo "======================================"
 echo
+
+append_crontab_line() {
+    local entry=$1 tmp_cron
+    tmp_cron=$(mktemp) || return 1
+    trap 'rm -f "$tmp_cron"' RETURN
+    (crontab -l 2>/dev/null || true) > "$tmp_cron"
+    printf '%s\n' "$entry" >> "$tmp_cron"
+    crontab "$tmp_cron"
+}
 
 # HTTPS via LetsEncrypt
 read -e -p "Setup HTTPS via LetsEncrypt [Y/n]?: " -i "Y" REPLY
@@ -648,15 +678,6 @@ CONNECTOR
         echo
     fi
 
-    append_crontab_line() {
-        local entry=$1 tmp_cron
-        tmp_cron=$(mktemp) || return 1
-        trap 'rm -f "$tmp_cron"' RETURN
-        (crontab -l 2>/dev/null || true) > "$tmp_cron"
-        printf '%s\n' "$entry" >> "$tmp_cron"
-        crontab "$tmp_cron"
-    }
-
     CERTBOT_RENEWAL=$(crontab -l 2>/dev/null | grep letsencrypt-ssl.sh || true)
     if [ -z "$CERTBOT_RENEWAL" ]; then
         read -e -p "Setup regular HTTPS certificate renewal [Y/n]?: " -i "Y" REPLY
@@ -688,14 +709,26 @@ if [[ "$REPLY" =~ ^[Yy]$ ]]; then
     FILES=$(echo "SELECT url FROM applicationversions WHERE url IS NOT NULL" | run_psql 2>/dev/null | tail -n +3 | head -n -2)
     CURRENT_DIR=$(pwd)
     cd "$LOCATION/files" || exit 1
+    DOWNLOAD_FAILED=0
     for FILE in $FILES; do
         echo "Downloading $FILE..."
         if ! wget "$FILE"; then
             echo "WARNING: failed to download $FILE" >&2
+            DOWNLOAD_FAILED=1
         fi
     done
-    chown "$TOMCAT_USER:$TOMCAT_USER" ./*
-    echo "UPDATE applicationversions SET url=REPLACE(url, 'https://h-mdm.com', '$PROTOCOL://$BASE_HOST$BASE_PATH') WHERE url IS NOT NULL" | run_psql >/dev/null 2>&1
+    shopt -s nullglob
+    downloaded_files=(./*)
+    shopt -u nullglob
+    if (( ${#downloaded_files[@]} > 0 )); then
+        chown "$TOMCAT_USER:$TOMCAT_USER" "${downloaded_files[@]}"
+    fi
+    if (( DOWNLOAD_FAILED == 0 )); then
+        ESC_URL=$(sql_escape_literal "$PROTOCOL://$BASE_HOST$BASE_PATH")
+        echo "UPDATE applicationversions SET url=REPLACE(url, 'https://h-mdm.com', '$ESC_URL') WHERE url IS NOT NULL" | run_psql >/dev/null 2>&1
+    else
+        echo "WARNING: skipping applicationversions URL rewrite because one or more APK downloads failed." >&2
+    fi
     cd "$CURRENT_DIR" || exit 1
 fi
 

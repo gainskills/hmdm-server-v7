@@ -28,6 +28,7 @@ import java.io.*;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
@@ -143,23 +144,51 @@ public final class FileUtil {
             return null;
         }
         String customerDir = customer.getFilesDir() != null ? customer.getFilesDir() : "";
-        Path root = Path.of(baseDirectory).toAbsolutePath().normalize();
-        Path customerRoot = customerDir.isEmpty() ? root : root.resolve(customerDir).normalize();
-        if (!customerRoot.startsWith(root)) {
+        try {
+            Path root = Path.of(baseDirectory).toAbsolutePath().normalize();
+            if (Files.exists(root)) {
+                root = root.toRealPath();
+            }
+            Path customerRoot = customerDir.isEmpty() ? root : root.resolve(customerDir).normalize();
+            if (!customerRoot.startsWith(root)) {
+                return null;
+            }
+            if (Files.exists(customerRoot)) {
+                customerRoot = customerRoot.toRealPath();
+                if (!customerRoot.startsWith(root)) {
+                    return null;
+                }
+            }
+            String normalizedRel = relativePath.replace("\\", "/");
+            while (normalizedRel.startsWith("/")) {
+                normalizedRel = normalizedRel.substring(1);
+            }
+            if (normalizedRel.isEmpty() || normalizedRel.indexOf('\0') >= 0) {
+                return null;
+            }
+            Path target = customerRoot.resolve(normalizedRel).normalize();
+            if (!target.startsWith(customerRoot) || target.equals(customerRoot)) {
+                return null;
+            }
+            // Reject symlinks on the target or any existing ancestor inside customerRoot
+            Path check = target;
+            while (check != null && !check.equals(customerRoot)) {
+                if (Files.isSymbolicLink(check)) {
+                    return null;
+                }
+                if (Files.exists(check)) {
+                    Path real = check.toRealPath();
+                    if (!real.startsWith(customerRoot)) {
+                        return null;
+                    }
+                    break;
+                }
+                check = check.getParent();
+            }
+            return target.toFile();
+        } catch (IOException e) {
             return null;
         }
-        String normalizedRel = relativePath.replace("\\", "/");
-        while (normalizedRel.startsWith("/")) {
-            normalizedRel = normalizedRel.substring(1);
-        }
-        if (normalizedRel.isEmpty()) {
-            return null;
-        }
-        Path target = customerRoot.resolve(normalizedRel).normalize();
-        if (!target.startsWith(customerRoot) || target.equals(customerRoot)) {
-            return null;
-        }
-        return target.toFile();
     }
 
     public static File moveFile(Customer customer, String filesDirectory, String localPath, String tmpFilePath, String newName) {
@@ -263,24 +292,107 @@ public final class FileUtil {
         }
     }
 
-    /**
-     * <p>Opens a stream to an URL supplied by a user: only http and https are allowed (no file:, jar:, ftp: etc.),
-     * with connect and read timeouts.</p>
-     *
-     * @param externalUrl an URL to open.
-     * @return a stream with the URL content (to be closed by the caller).
-     * @throws IOException if the URL is invalid, uses another protocol or can't be read.
-     */
-    public static InputStream openHttpUrl(String externalUrl) throws IOException {
-        URL url = new URL(externalUrl);
+    private static final long MAX_HTTP_DOWNLOAD_BYTES = 512L * 1024L * 1024L;
+
+    public static void validateHttpTarget(URL url, boolean blockSiteLocal) throws IOException {
         String protocol = url.getProtocol();
         if (!"http".equalsIgnoreCase(protocol) && !"https".equalsIgnoreCase(protocol)) {
             throw new IOException("Unsupported URL protocol: " + protocol);
         }
-        URLConnection connection = url.openConnection();
-        connection.setConnectTimeout(10000);
-        connection.setReadTimeout(30000);
-        return connection.getInputStream();
+        String host = url.getHost();
+        if (host == null || host.isBlank()) {
+            throw new IOException("Missing URL host");
+        }
+        for (java.net.InetAddress addr : java.net.InetAddress.getAllByName(host)) {
+            if (addr.isAnyLocalAddress()
+                    || addr.isLoopbackAddress()
+                    || addr.isLinkLocalAddress()
+                    || addr.isMulticastAddress()
+                    || (blockSiteLocal && addr.isSiteLocalAddress())) {
+                throw new IOException("Refusing restricted HTTP target: " + host);
+            }
+        }
+    }
+
+    /**
+     * <p>Opens a stream to an URL supplied by a user: only http and https are allowed (no file:, jar:, ftp: etc.),
+     * blocking loopback/link-local/multicast addresses on every redirect hop, with timeouts and a response size cap.</p>
+     *
+     * @param externalUrl an URL to open.
+     * @return a bounded stream with the URL content (to be closed by the caller).
+     * @throws IOException if the URL is invalid, uses another protocol or can't be read.
+     */
+    public static InputStream openHttpUrl(String externalUrl) throws IOException {
+        URL currentUrl = new URL(externalUrl);
+        final int maxRedirects = 5;
+        for (int redirects = 0; redirects <= maxRedirects; redirects++) {
+            validateHttpTarget(currentUrl, false);
+            java.net.HttpURLConnection conn = (java.net.HttpURLConnection) currentUrl.openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(30000);
+            int status = conn.getResponseCode();
+            if (status == java.net.HttpURLConnection.HTTP_MOVED_PERM
+                    || status == java.net.HttpURLConnection.HTTP_MOVED_TEMP
+                    || status == java.net.HttpURLConnection.HTTP_SEE_OTHER
+                    || status == 307 || status == 308) {
+                String location = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (location == null || location.isBlank() || redirects == maxRedirects) {
+                    throw new IOException("HTTP redirect failed (status=" + status + ")");
+                }
+                currentUrl = new URL(currentUrl, location);
+                continue;
+            }
+            if (status != java.net.HttpURLConnection.HTTP_OK) {
+                conn.disconnect();
+                throw new IOException("HTTP request failed with status " + status);
+            }
+            return new BoundedHttpInputStream(conn.getInputStream(), conn, MAX_HTTP_DOWNLOAD_BYTES);
+        }
+        throw new IOException("Too many HTTP redirects");
+    }
+
+    private static final class BoundedHttpInputStream extends FilterInputStream {
+        private final java.net.HttpURLConnection conn;
+        private final long maxBytes;
+        private long readBytes;
+
+        BoundedHttpInputStream(InputStream in, java.net.HttpURLConnection conn, long maxBytes) {
+            super(in);
+            this.conn = conn;
+            this.maxBytes = maxBytes;
+        }
+
+        @Override
+        public int read() throws IOException {
+            int b = super.read();
+            if (b != -1 && ++readBytes > maxBytes) {
+                throw new IOException("HTTP response exceeds maximum allowed size");
+            }
+            return b;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            int n = super.read(b, off, len);
+            if (n > 0) {
+                readBytes += n;
+                if (readBytes > maxBytes) {
+                    throw new IOException("HTTP response exceeds maximum allowed size");
+                }
+            }
+            return n;
+        }
+
+        @Override
+        public void close() throws IOException {
+            try {
+                super.close();
+            } finally {
+                conn.disconnect();
+            }
+        }
     }
 
     public static boolean isSafePath(String path) {

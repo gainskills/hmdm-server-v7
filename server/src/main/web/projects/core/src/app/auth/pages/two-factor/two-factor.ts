@@ -5,6 +5,7 @@ import {TextInputComponent} from 'hmdm-ui-kit';
 import {TranslatePipe} from '@ngx-translate/core';
 import {MatButton} from '@angular/material/button';
 import {environment} from '../../../../environments/environment';
+import {addPluginPrefix} from '../../../shared/interceptors/base-url.interceptor';
 
 @Component({
   selector: 'core-two-factor',
@@ -29,7 +30,11 @@ export class TwoFactor implements OnDestroy {
   qrTimestamp = signal<number>(Date.now());
   readonly qrUrl = computed(() => {
     const id = this.authService.pendingUserId();
-    return id ? `${this.baseApiUrl}rest/private/plugin-twofactor/qr/${id}?timestampMs=${this.qrTimestamp()}` : '';
+    if (!id) {
+      return '';
+    }
+    const path = addPluginPrefix(`rest/private/plugin-twofactor/qr/${id}?timestampMs=${this.qrTimestamp()}`);
+    return `${this.baseApiUrl}${path}`;
   });
 
   public codeControl = new FormControl('',

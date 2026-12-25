@@ -111,190 +111,127 @@ public class ConfigureModule extends AbstractModule {
         this.context = context;
     }
 
-    protected void configure() {
-        this.bindConstant().annotatedWith(Names.named(filesDirectoryParameter)).to(this.context.getInitParameter(filesDirectoryParameter));
-        this.bindConstant().annotatedWith(Names.named(baseUrlParameter)).to(this.context.getInitParameter(baseUrlParameter));
-        this.bindConstant().annotatedWith(Names.named(pluginFilesDirectoryParameter)).to(this.context.getInitParameter(pluginFilesDirectoryParameter));
-        this.bindConstant().annotatedWith(Names.named(usageScenarioParameter)).to(this.context.getInitParameter(usageScenarioParameter));
-        String sendStats = StringUtil.resolveParameter(context.getInitParameter("send.stats"), "true");
-        bindConstant().annotatedWith(Names.named("send.stats")).to(
-                "1".equals(sendStats) || Boolean.parseBoolean(sendStats));
-        String secureEnrollment = this.context.getInitParameter(secureEnrollmentParameter);
-        this.bindConstant().annotatedWith(Names.named(secureEnrollmentParameter)).to(
-                secureEnrollment != null && (secureEnrollment.equals("1") || secureEnrollment.equalsIgnoreCase("true"))
-        );
-        this.bindConstant().annotatedWith(Names.named(hashSecretParameter)).to(this.context.getInitParameter(hashSecretParameter));
-        String hsts = this.context.getInitParameter(hstsParameter);
-        this.bindConstant().annotatedWith(Names.named(hstsParameter)).to(
-                hsts != null && (hsts.equals("1") || hsts.equalsIgnoreCase("true"))
-        );
-        String preventDuplicate = this.context.getInitParameter(preventDuplicateParameter);
-        this.bindConstant().annotatedWith(Names.named(preventDuplicateParameter)).to(
-                preventDuplicate != null && (preventDuplicate.equals("1") || preventDuplicate.equalsIgnoreCase("true"))
-        );
-        this.bindConstant().annotatedWith(Names.named(aaptCommandParameter)).to(this.context.getInitParameter(aaptCommandParameter));
-        this.bindConstant().annotatedWith(Names.named(roleOrgadminIdParameter)).to(
-                Integer.parseInt(this.context.getInitParameter(roleOrgadminIdParameter))
-        );
-        String launcherPackage = this.context.getInitParameter(launcherPackageParameter);
-        if (launcherPackage == null) {
-            launcherPackage = Application.DEFAULT_LAUNCHER_PACKAGE;
+    private String resolveStr(String name, String fallback) {
+        return StringUtil.resolveParameter(this.context.getInitParameter(name), fallback);
+    }
+
+    private boolean resolveBool(String name, boolean fallback) {
+        String val = StringUtil.resolveParameter(this.context.getInitParameter(name), fallback ? "true" : "false");
+        return "1".equals(val) || Boolean.parseBoolean(val);
+    }
+
+    private int resolveInt(String name, int fallback) {
+        String val = StringUtil.resolveParameter(this.context.getInitParameter(name), "");
+        if (val.isEmpty()) {
+            return fallback;
         }
-        this.bindConstant().annotatedWith(Names.named(launcherPackageParameter)).to(launcherPackage);
+        try {
+            return Integer.parseInt(val);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    protected void configure() {
+        this.bindConstant().annotatedWith(Names.named(filesDirectoryParameter)).to(resolveStr(filesDirectoryParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(baseUrlParameter)).to(resolveStr(baseUrlParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(pluginFilesDirectoryParameter)).to(resolveStr(pluginFilesDirectoryParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(usageScenarioParameter)).to(resolveStr(usageScenarioParameter, ""));
+        this.bindConstant().annotatedWith(Names.named("send.stats")).to(resolveBool("send.stats", true));
+        this.bindConstant().annotatedWith(Names.named(secureEnrollmentParameter)).to(resolveBool(secureEnrollmentParameter, false));
+        this.bindConstant().annotatedWith(Names.named(hashSecretParameter)).to(resolveStr(hashSecretParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(hstsParameter)).to(resolveBool(hstsParameter, false));
+        this.bindConstant().annotatedWith(Names.named(preventDuplicateParameter)).to(resolveBool(preventDuplicateParameter, false));
+        this.bindConstant().annotatedWith(Names.named(aaptCommandParameter)).to(resolveStr(aaptCommandParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(roleOrgadminIdParameter)).to(resolveInt(roleOrgadminIdParameter, 2));
+        this.bindConstant().annotatedWith(Names.named(launcherPackageParameter)).to(
+                resolveStr(launcherPackageParameter, Application.DEFAULT_LAUNCHER_PACKAGE));
 
         // Optional parameters (Guice doesn't allow to bind string to null)
-        String opt;
-
-        opt = this.context.getInitParameter(baseDirectoryParameter);
-        this.bindConstant().annotatedWith(Names.named(baseDirectoryParameter)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(transmitPasswordParameter);
-        this.bindConstant().annotatedWith(Names.named(transmitPasswordParameter)).to(
-                opt != null && (opt.equals("1") || opt.equalsIgnoreCase("true")));
-        opt = this.context.getInitParameter(authClassParameter);
+        this.bindConstant().annotatedWith(Names.named(baseDirectoryParameter)).to(resolveStr(baseDirectoryParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(transmitPasswordParameter)).to(resolveBool(transmitPasswordParameter, false));
+        String opt = resolveStr(authClassParameter, "");
         try {
-            Class authImpl = opt != null ? Class.forName("com.hmdm.auth." + opt + "Auth") : LocalAuth.class;
+            Class authImpl = !opt.isEmpty() ? Class.forName("com.hmdm.auth." + opt + "Auth") : LocalAuth.class;
             this.bind(IHmdmAuth.class).annotatedWith(Names.named(authClassParameter))
                     .to(authImpl);
         } catch (Exception e) {
-            e.printStackTrace();
+            this.bind(IHmdmAuth.class).annotatedWith(Names.named(authClassParameter))
+                    .to(LocalAuth.class);
         }
-        opt = this.context.getInitParameter(sessionClassParameter);
+        opt = resolveStr(sessionClassParameter, "");
         try {
-            Class sessionProviderImpl = opt != null ? Class.forName("com.hmdm.session." + opt + "SessionProvider") :
+            Class sessionProviderImpl = !opt.isEmpty() ? Class.forName("com.hmdm.session." + opt + "SessionProvider") :
                     NativeSessionProvider.class;
             this.bind(IHmdmSessionProvider.class).annotatedWith(Names.named(sessionClassParameter))
                     .to(sessionProviderImpl);
         } catch (Exception e) {
-            e.printStackTrace();
+            this.bind(IHmdmSessionProvider.class).annotatedWith(Names.named(sessionClassParameter))
+                    .to(NativeSessionProvider.class);
         }
         // Rebranding
-        opt = this.context.getInitParameter(rebrandingNameParameter);
-        this.bindConstant().annotatedWith(Names.named(rebrandingNameParameter)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(rebrandingVendorParameter);
-        this.bindConstant().annotatedWith(Names.named(rebrandingVendorParameter)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(rebrandingVendorLinkParameter);
-        this.bindConstant().annotatedWith(Names.named(rebrandingVendorLinkParameter)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(rebrandingLogoParameter);
-        this.bindConstant().annotatedWith(Names.named(rebrandingLogoParameter)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(rebrandingMobileNameParameter);
-        this.bindConstant().annotatedWith(Names.named(rebrandingMobileNameParameter)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(rebrandingSignupLinkParameter);
-        this.bindConstant().annotatedWith(Names.named(rebrandingSignupLinkParameter)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(rebrandingTermsLinkParameter);
-        this.bindConstant().annotatedWith(Names.named(rebrandingTermsLinkParameter)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(legacyUrlLinkParameter);
-        this.bindConstant().annotatedWith(Names.named(legacyUrlLinkParameter)).to(opt != null ? opt : "");
+        this.bindConstant().annotatedWith(Names.named(rebrandingNameParameter)).to(resolveStr(rebrandingNameParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(rebrandingVendorParameter)).to(resolveStr(rebrandingVendorParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(rebrandingVendorLinkParameter)).to(resolveStr(rebrandingVendorLinkParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(rebrandingLogoParameter)).to(resolveStr(rebrandingLogoParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(rebrandingMobileNameParameter)).to(resolveStr(rebrandingMobileNameParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(rebrandingSignupLinkParameter)).to(resolveStr(rebrandingSignupLinkParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(rebrandingTermsLinkParameter)).to(resolveStr(rebrandingTermsLinkParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(legacyUrlLinkParameter)).to(resolveStr(legacyUrlLinkParameter, ""));
 
         // SMTP
-        opt = this.context.getInitParameter(smtpHostParameter);
-        this.bindConstant().annotatedWith(Names.named(smtpHostParameter)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(smtpPortParameter);
-        this.bindConstant().annotatedWith(Names.named(smtpPortParameter)).to(opt != null && !opt.equals("") ? Integer.parseInt(opt): 25);
-        opt = this.context.getInitParameter(smtpSslParameter);
-        this.bindConstant().annotatedWith(Names.named(smtpSslParameter)).to(
-                opt != null && (opt.equals("1") || opt.equalsIgnoreCase("true")));
-        opt = this.context.getInitParameter(smtpStartTlsParameter);
-        this.bindConstant().annotatedWith(Names.named(smtpStartTlsParameter)).to(
-                opt != null && (opt.equals("1") || opt.equalsIgnoreCase("true")));
-        opt = this.context.getInitParameter(smtpSslProtocolsParameter);
-        this.bindConstant().annotatedWith(Names.named(smtpSslProtocolsParameter)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(smtpSslTrustParameter);
-        this.bindConstant().annotatedWith(Names.named(smtpSslTrustParameter)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(smtpUsernameParameter);
-        this.bindConstant().annotatedWith(Names.named(smtpUsernameParameter)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(smtpPasswordParameter);
-        this.bindConstant().annotatedWith(Names.named(smtpPasswordParameter)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(smtpFromParameter);
-        this.bindConstant().annotatedWith(Names.named(smtpFromParameter)).to(opt != null ? opt : "");
+        this.bindConstant().annotatedWith(Names.named(smtpHostParameter)).to(resolveStr(smtpHostParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(smtpPortParameter)).to(resolveInt(smtpPortParameter, 25));
+        this.bindConstant().annotatedWith(Names.named(smtpSslParameter)).to(resolveBool(smtpSslParameter, false));
+        this.bindConstant().annotatedWith(Names.named(smtpStartTlsParameter)).to(resolveBool(smtpStartTlsParameter, false));
+        this.bindConstant().annotatedWith(Names.named(smtpSslProtocolsParameter)).to(resolveStr(smtpSslProtocolsParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(smtpSslTrustParameter)).to(resolveStr(smtpSslTrustParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(smtpUsernameParameter)).to(resolveStr(smtpUsernameParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(smtpPasswordParameter)).to(resolveStr(smtpPasswordParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(smtpFromParameter)).to(resolveStr(smtpFromParameter, ""));
 
         // Other
-        opt = this.context.getInitParameter(deviceFastSearchCharsParameter);
-        this.bindConstant().annotatedWith(Names.named(deviceFastSearchCharsParameter)).to(opt != null && !opt.equals("") ? Integer.parseInt(opt): 5);
-        opt = this.context.getInitParameter(sqlInitScriptPath);
-        this.bindConstant().annotatedWith(Names.named(sqlInitScriptPath)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(proxyAddresses);
-        this.bindConstant().annotatedWith(Names.named(proxyAddresses)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(proxyIpHeader);
-        this.bindConstant().annotatedWith(Names.named(proxyIpHeader)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(customerAutoStatus);
-        this.bindConstant().annotatedWith(Names.named(customerAutoStatus)).to(
-                opt != null && (opt.equals("1") || opt.equalsIgnoreCase("true")));
-        opt = this.context.getInitParameter(adminEmail);
-        this.bindConstant().annotatedWith(Names.named(adminEmail)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(mailchimpUrl);
-        this.bindConstant().annotatedWith(Names.named(mailchimpUrl)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(mailchimpKey);
-        this.bindConstant().annotatedWith(Names.named(mailchimpKey)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(customerSignup);
-        this.bindConstant().annotatedWith(Names.named(customerSignup)).to(
-                opt != null && (opt.equals("1") || opt.equalsIgnoreCase("true")));
-        opt = this.context.getInitParameter(customerSignupCopySettings);
-        this.bindConstant().annotatedWith(Names.named(customerSignupCopySettings)).to(
-                opt != null && (opt.equals("1") || opt.equalsIgnoreCase("true")));
-        opt = this.context.getInitParameter(customerSignupConfigurations);
-        this.bindConstant().annotatedWith(Names.named(customerSignupConfigurations)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(customerSignupSupportEmail);
-        this.bindConstant().annotatedWith(Names.named(customerSignupSupportEmail)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(customerSignupDeviceLimit);
-        // I have absolutely no idea why int can't be bound here but it can't!!!
-        // Let's proceed as an Indian and send String to SignupResource instead of int :-/
-        this.bindConstant().annotatedWith(Names.named(customerSignupDeviceLimit)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(customerSignupSizeLimit);
-        this.bindConstant().annotatedWith(Names.named(customerSignupSizeLimit)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(customerSignupExpiryDays);
-        this.bindConstant().annotatedWith(Names.named(customerSignupExpiryDays)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(customerSignupDeviceConfig);
-        this.bindConstant().annotatedWith(Names.named(customerSignupDeviceConfig)).to(opt != null ? opt : "");
+        this.bindConstant().annotatedWith(Names.named(deviceFastSearchCharsParameter)).to(resolveInt(deviceFastSearchCharsParameter, 5));
+        this.bindConstant().annotatedWith(Names.named(sqlInitScriptPath)).to(resolveStr(sqlInitScriptPath, ""));
+        this.bindConstant().annotatedWith(Names.named(proxyAddresses)).to(resolveStr(proxyAddresses, ""));
+        this.bindConstant().annotatedWith(Names.named(proxyIpHeader)).to(resolveStr(proxyIpHeader, ""));
+        this.bindConstant().annotatedWith(Names.named(customerAutoStatus)).to(resolveBool(customerAutoStatus, false));
+        this.bindConstant().annotatedWith(Names.named(adminEmail)).to(resolveStr(adminEmail, ""));
+        this.bindConstant().annotatedWith(Names.named(mailchimpUrl)).to(resolveStr(mailchimpUrl, ""));
+        this.bindConstant().annotatedWith(Names.named(mailchimpKey)).to(resolveStr(mailchimpKey, ""));
+        this.bindConstant().annotatedWith(Names.named(customerSignup)).to(resolveBool(customerSignup, false));
+        this.bindConstant().annotatedWith(Names.named(customerSignupCopySettings)).to(resolveBool(customerSignupCopySettings, false));
+        this.bindConstant().annotatedWith(Names.named(customerSignupConfigurations)).to(resolveStr(customerSignupConfigurations, ""));
+        this.bindConstant().annotatedWith(Names.named(customerSignupSupportEmail)).to(resolveStr(customerSignupSupportEmail, ""));
+        this.bindConstant().annotatedWith(Names.named(customerSignupDeviceLimit)).to(resolveStr(customerSignupDeviceLimit, ""));
+        this.bindConstant().annotatedWith(Names.named(customerSignupSizeLimit)).to(resolveStr(customerSignupSizeLimit, ""));
+        this.bindConstant().annotatedWith(Names.named(customerSignupExpiryDays)).to(resolveStr(customerSignupExpiryDays, ""));
+        this.bindConstant().annotatedWith(Names.named(customerSignupDeviceConfig)).to(resolveStr(customerSignupDeviceConfig, ""));
 
-        opt = this.context.getInitParameter(emailRecoverySubj);
-        this.bindConstant().annotatedWith(Names.named(emailRecoverySubj)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(emailRecoveryBody);
-        this.bindConstant().annotatedWith(Names.named(emailRecoveryBody)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(emailSignupSubj);
-        this.bindConstant().annotatedWith(Names.named(emailSignupSubj)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(emailSignupBody);
-        this.bindConstant().annotatedWith(Names.named(emailSignupBody)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(emailSignupCompleteSubj);
-        this.bindConstant().annotatedWith(Names.named(emailSignupCompleteSubj)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(emailSignupCompleteBody);
-        this.bindConstant().annotatedWith(Names.named(emailSignupCompleteBody)).to(opt != null ? opt : "");
+        this.bindConstant().annotatedWith(Names.named(emailRecoverySubj)).to(resolveStr(emailRecoverySubj, ""));
+        this.bindConstant().annotatedWith(Names.named(emailRecoveryBody)).to(resolveStr(emailRecoveryBody, ""));
+        this.bindConstant().annotatedWith(Names.named(emailSignupSubj)).to(resolveStr(emailSignupSubj, ""));
+        this.bindConstant().annotatedWith(Names.named(emailSignupBody)).to(resolveStr(emailSignupBody, ""));
+        this.bindConstant().annotatedWith(Names.named(emailSignupCompleteSubj)).to(resolveStr(emailSignupCompleteSubj, ""));
+        this.bindConstant().annotatedWith(Names.named(emailSignupCompleteBody)).to(resolveStr(emailSignupCompleteBody, ""));
 
-        opt = this.context.getInitParameter(ldapAdminBind);
-        this.bindConstant().annotatedWith(Names.named(ldapAdminBind)).to(
-                opt != null && (opt.equals("1") || opt.equalsIgnoreCase("true")));
-        opt = this.context.getInitParameter(ldapHost);
-        this.bindConstant().annotatedWith(Names.named(ldapHost)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(ldapPort);
-        this.bindConstant().annotatedWith(Names.named(ldapPort)).to(opt != null && !opt.equals("") ? Integer.parseInt(opt): 389);
-        opt = this.context.getInitParameter(ldapBaseDn);
-        this.bindConstant().annotatedWith(Names.named(ldapBaseDn)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(ldapAdminDn);
-        this.bindConstant().annotatedWith(Names.named(ldapAdminDn)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(ldapAdminPassword);
-        this.bindConstant().annotatedWith(Names.named(ldapAdminPassword)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(ldapUsernameAttribute);
-        this.bindConstant().annotatedWith(Names.named(ldapUsernameAttribute)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(ldapUserDn);
-        this.bindConstant().annotatedWith(Names.named(ldapUserDn)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(ldapDefaultRole);
-        this.bindConstant().annotatedWith(Names.named(ldapDefaultRole)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(ldapCustomerId);
-        this.bindConstant().annotatedWith(Names.named(ldapCustomerId)).to(opt != null && !opt.equals("") ? Integer.parseInt(opt): 1);
-        opt = this.context.getInitParameter(deviceAllowedAddress);
-        this.bindConstant().annotatedWith(Names.named(deviceAllowedAddress)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(uiAllowedAddress);
-        this.bindConstant().annotatedWith(Names.named(uiAllowedAddress)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(apkTrustedUrlParameter);
-        this.bindConstant().annotatedWith(Names.named(apkTrustedUrlParameter)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(jwtSecretKey);
-        this.bindConstant().annotatedWith(Names.named(jwtSecretKey)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(jwtValidity);
-        this.bindConstant().annotatedWith(Names.named(jwtValidity)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(jwtValidityForRememberMe);
-        this.bindConstant().annotatedWith(Names.named(jwtValidityForRememberMe)).to(opt != null ? opt : "");
-        opt = this.context.getInitParameter(internalUrl);
-        this.bindConstant().annotatedWith(Names.named(internalUrl)).to(opt != null ? opt : "http://127.0.0.1:8080");
-        opt = this.context.getInitParameter(internalSourceIp);
-        this.bindConstant().annotatedWith(Names.named(internalSourceIp)).to(opt != null ? opt : "127.0.0.1");
+        this.bindConstant().annotatedWith(Names.named(ldapAdminBind)).to(resolveBool(ldapAdminBind, false));
+        this.bindConstant().annotatedWith(Names.named(ldapHost)).to(resolveStr(ldapHost, ""));
+        this.bindConstant().annotatedWith(Names.named(ldapPort)).to(resolveInt(ldapPort, 389));
+        this.bindConstant().annotatedWith(Names.named(ldapBaseDn)).to(resolveStr(ldapBaseDn, ""));
+        this.bindConstant().annotatedWith(Names.named(ldapAdminDn)).to(resolveStr(ldapAdminDn, ""));
+        this.bindConstant().annotatedWith(Names.named(ldapAdminPassword)).to(resolveStr(ldapAdminPassword, ""));
+        this.bindConstant().annotatedWith(Names.named(ldapUsernameAttribute)).to(resolveStr(ldapUsernameAttribute, ""));
+        this.bindConstant().annotatedWith(Names.named(ldapUserDn)).to(resolveStr(ldapUserDn, ""));
+        this.bindConstant().annotatedWith(Names.named(ldapDefaultRole)).to(resolveStr(ldapDefaultRole, ""));
+        this.bindConstant().annotatedWith(Names.named(ldapCustomerId)).to(resolveInt(ldapCustomerId, 1));
+        this.bindConstant().annotatedWith(Names.named(deviceAllowedAddress)).to(resolveStr(deviceAllowedAddress, ""));
+        this.bindConstant().annotatedWith(Names.named(uiAllowedAddress)).to(resolveStr(uiAllowedAddress, ""));
+        this.bindConstant().annotatedWith(Names.named(apkTrustedUrlParameter)).to(resolveStr(apkTrustedUrlParameter, ""));
+        this.bindConstant().annotatedWith(Names.named(jwtSecretKey)).to(resolveStr(jwtSecretKey, ""));
+        this.bindConstant().annotatedWith(Names.named(jwtValidity)).to(resolveStr(jwtValidity, ""));
+        this.bindConstant().annotatedWith(Names.named(jwtValidityForRememberMe)).to(resolveStr(jwtValidityForRememberMe, ""));
+        this.bindConstant().annotatedWith(Names.named(internalUrl)).to(resolveStr(internalUrl, "http://127.0.0.1:8080"));
+        this.bindConstant().annotatedWith(Names.named(internalSourceIp)).to(resolveStr(internalSourceIp, "127.0.0.1"));
     }
 }

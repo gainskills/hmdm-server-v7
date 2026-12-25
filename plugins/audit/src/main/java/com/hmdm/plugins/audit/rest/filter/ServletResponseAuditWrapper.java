@@ -108,7 +108,10 @@ public class ServletResponseAuditWrapper extends HttpServletResponseWrapper {
 
         if (writer == null) {
             copier = new ServletOutputStreamWrapper(getResponse().getOutputStream());
-            writer = new PrintWriter(new OutputStreamWriter(copier, getResponse().getCharacterEncoding()), true);
+            String encoding = getResponse().getCharacterEncoding();
+            writer = new PrintWriter(
+                    new OutputStreamWriter(copier, encoding != null ? encoding : java.nio.charset.StandardCharsets.UTF_8.name()),
+                    true);
         }
 
         return writer;

@@ -121,4 +121,15 @@ public interface ConfigurationFileMapper {
     @Delete("DELETE FROM configurationFiles WHERE id = #{id} " +
             "AND configurationId IN (SELECT id FROM configurations WHERE customerId = #{customerId})")
     void deleteCustomerConfigurationFile(@Param("id") Integer fileId, @Param("customerId") int customerId);
+
+    @Delete("DELETE FROM configurationFiles WHERE id = #{id} " +
+            "AND configurationId IN (" +
+            "  SELECT c.id FROM configurations c " +
+            "  INNER JOIN users u ON u.id = #{userId} " +
+            "  LEFT JOIN userConfigurationAccess a ON a.configurationId = c.id AND a.userId = u.id " +
+            "  WHERE c.customerId = #{customerId} AND (u.allConfigAvailable = TRUE OR a.id IS NOT NULL)" +
+            ")")
+    void deleteAccessibleCustomerConfigurationFile(@Param("id") Integer fileId,
+                                                   @Param("customerId") int customerId,
+                                                   @Param("userId") int userId);
 }

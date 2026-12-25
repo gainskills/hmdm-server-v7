@@ -328,11 +328,13 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
                     applicationVersion.getId() != null ? applicationVersion.getId() : 0);
         }
 
-        // The application must belong to the current customer
-        final Application application = getSingleRecord(
-                () -> this.mapper.findById(applicationVersion.getApplicationId()),
-                SecurityException::onApplicationAccessViolation
-        );
+        // The application must belong to the current customer (super-admin may manage any customer's application)
+        final Application application = this.mapper.findById(applicationVersion.getApplicationId());
+        if (application == null || SecurityContext.get().getCurrentUser()
+                .map(u -> !u.isSuperAdmin() && u.getCustomerId() != application.getCustomerId())
+                .orElse(true)) {
+            throw SecurityException.onApplicationAccessViolation(applicationVersion.getApplicationId());
+        }
 
         guardDuplicateAppVersion(application, applicationVersion);
 
@@ -483,6 +485,9 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
 
     @Transactional
     public void updateApplicationConfigurations(LinkConfigurationsToAppRequest request) {
+        if (request == null) {
+            throw SecurityException.onApplicationAccessViolation(0);
+        }
         final User currentUser = SecurityContext.get().getCurrentUser()
                 .orElseThrow(SecurityException::onAnonymousAccess);
         final int customerId = currentUser.getCustomerId();
@@ -491,9 +496,10 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
             throw SecurityException.onApplicationAccessViolation(0);
         }
         appIds.add(request.getApplicationId());
+        final List<ApplicationConfigurationLink> requestedLinks = request.getConfigurations();
         final Set<Integer> configIds = new LinkedHashSet<>();
-        if (request.getConfigurations() != null) {
-            for (ApplicationConfigurationLink link : request.getConfigurations()) {
+        if (requestedLinks != null) {
+            for (ApplicationConfigurationLink link : requestedLinks) {
                 if (link == null) {
                     continue;
                 }
@@ -517,11 +523,14 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
                         customerId, currentUser.getId(), configIds.toArray(Integer[]::new)) != configIds.size()) {
             throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "configuration");
         }
+        if (requestedLinks == null || requestedLinks.isEmpty()) {
+            return;
+        }
 
-        // Existing links are referenced by IDs from the client: restrict them to the current customer
-        final List<ApplicationConfigurationLink> activeLinks = request.getConfigurations()
+        // Existing links are referenced by IDs from the client: restrict them to configurations accessible by the user
+        final List<ApplicationConfigurationLink> activeLinks = requestedLinks
                 .stream()
-                .filter(c -> c.getAction() == 1)
+                .filter(c -> c != null && c.getAction() == 1)
                 .collect(Collectors.toList());
         if (!activeLinks.isEmpty()) {
             activeLinks.forEach(link -> {
@@ -533,23 +542,23 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
             });
         }
 
-        final List<ApplicationConfigurationLink> deletedLinks = request.getConfigurations()
+        final List<ApplicationConfigurationLink> deletedLinks = requestedLinks
                 .stream()
-                .filter(c -> c.getId() != null && c.getAction() == 0)
+                .filter(c -> c != null && c.getId() != null && c.getAction() == 0)
                 .collect(Collectors.toList());
         deletedLinks.forEach(link -> {
-            this.mapper.deleteApplicationConfigurationLink(link.getId(), customerId);
+            this.mapper.deleteAccessibleApplicationConfigurationLink(link.getId(), customerId, currentUser.getId());
         });
 
-        final List<ApplicationConfigurationLink> updatedLinks = request.getConfigurations()
+        final List<ApplicationConfigurationLink> updatedLinks = requestedLinks
                 .stream()
-                .filter(c -> c.getId() != null && c.getAction() > 0)
+                .filter(c -> c != null && c.getId() != null && c.getAction() > 0)
                 .collect(Collectors.toList());
-        updatedLinks.forEach(link -> this.mapper.updateApplicationConfigurationLink(link, customerId));
+        updatedLinks.forEach(link -> this.mapper.updateAccessibleApplicationConfigurationLink(link, customerId, currentUser.getId()));
 
-        final List<ApplicationConfigurationLink> newLinks = request.getConfigurations()
+        final List<ApplicationConfigurationLink> newLinks = requestedLinks
                 .stream()
-                .filter(c -> c.getId() == null && c.getAction() > 0)
+                .filter(c -> c != null && c.getId() == null && c.getAction() > 0)
                 .collect(Collectors.toList());
         this.insertApplicationConfigurations(request.getApplicationId(), newLinks);
 
@@ -1139,16 +1148,21 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
      * @throws SecurityException if current user is not granted a permission to delete the specified application.
      */
     public void removeApplicationVersionByIdWithAPKFile(@NotNull Integer id) {
-        final int customerId = SecurityContext.get().getCurrentUser().get().getCustomerId();
-        final Customer customer = customerDAO.findById(customerId);
         final ApplicationVersion version = findApplicationVersionById(id);
         if (version == null) {
             log.warn("Failed to remove version id " + id + ": not found");
             return;
         }
+        final Application ownerApp = this.mapper.findById(version.getApplicationId());
+        final Integer customerId = ownerApp != null
+                ? ownerApp.getCustomerId()
+                : SecurityContext.get().getCurrentCustomerId().orElse(null);
 
         this.removeApplicationVersionById(id);
-        removeUnusedApks(customer, List.of(version));
+        if (customerId != null) {
+            final Customer customer = customerDAO.findById(customerId);
+            removeUnusedApks(customer, List.of(version));
+        }
     }
 
     /**
@@ -1163,32 +1177,38 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
     public int insertApplicationVersion(ApplicationVersion applicationVersion) {
         log.debug("Entering #insertApplicationVersion: application = {}", applicationVersion);
 
-        // A version may be added only to an application of the current customer (common applications are checked
-        // below: super-admin only)
-        if (applicationVersion.getApplicationId() != null && !SecurityContext.get().isSuperAdmin()) {
-            final Application targetApplication = findById(applicationVersion.getApplicationId());
-            if (targetApplication != null && !targetApplication.isCommonApplication() &&
-                    SecurityContext.get().getCurrentCustomerId()
-                            .map(customerId -> customerId != targetApplication.getCustomerId())
-                            .orElse(true)) {
-                throw SecurityException.onApplicationAccessViolation(targetApplication);
-            }
+        final Application existingApplication = findById(applicationVersion.getApplicationId());
+        if (existingApplication == null) {
+            throw new DAOException("The requested application does not exist: #" + applicationVersion.getApplicationId());
         }
 
-        // If an APK-file was set for new app then make the file available in Files area and parse the app parameters
-        // from it (package ID, version)
-        final AtomicReference<String> appPkg = new AtomicReference<>();
+        if (existingApplication.isCommonApplication()) {
+            if (!SecurityContext.get().isSuperAdmin()) {
+                throw new CommonAppAccessException(
+                        existingApplication.getPkg(), SecurityContext.get().getCurrentCustomerId().get()
+                );
+            }
+        } else if (!SecurityContext.get().isSuperAdmin() &&
+                SecurityContext.get().getCurrentCustomerId()
+                        .map(customerId -> customerId != existingApplication.getCustomerId())
+                        .orElse(true)) {
+            throw SecurityException.onApplicationAccessViolation(existingApplication);
+        }
 
+        // If an APK-file was set for new app then validate it before moving into the owning customer's Files area
         final String filePath = applicationVersion.getFilePath();
         if (filePath != null && !filePath.trim().isEmpty()) {
             if (!FileUtil.isUploadedTmpFile(filePath, System.getProperty("java.io.tmpdir"))) {
                 log.error("Rejecting application version APK outside temp directory: {}", filePath);
                 throw new DAOException("Invalid uploaded .apk-file path");
             }
-            final int customerId = SecurityContext.get().getCurrentUser().get().getCustomerId();
-            Customer customer = customerDAO.findById(customerId);
+            final APKFileDetails apkFileDetails = this.apkFileAnalyzer.analyzeFile(filePath);
+            if (!existingApplication.getPkg().equals(apkFileDetails.getPkg())) {
+                throw new ApplicationVersionPackageMismatchException(apkFileDetails.getPkg(), existingApplication.getPkg());
+            }
 
-            File movedFile = null;
+            Customer customer = customerDAO.findById(existingApplication.getCustomerId());
+            File movedFile;
             try {
                 movedFile = FileUtil.moveFile(customer, filesDirectory, null, filePath);
             } catch (FileExistsException e) {
@@ -1196,10 +1216,6 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
                 movedFile = FileUtil.moveFile(customer, filesDirectory, null, filePath);
             }
             if (movedFile != null) {
-                final String fileName = movedFile.getAbsolutePath();
-                final APKFileDetails apkFileDetails = this.apkFileAnalyzer.analyzeFile(fileName);
-                appPkg.set(apkFileDetails.getPkg());
-
                 // If URL is not specified explicitly for new app then set the application URL to reference to that
                 // file
                 if ((applicationVersion.getUrl() == null || applicationVersion.getUrl().trim().isEmpty())) {
@@ -1222,26 +1238,6 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
             } else {
                 log.error("Could not move the uploaded .apk-file {}", filePath);
                 throw new DAOException("Could not move the uploaded .apk-file");
-            }
-        }
-
-        final Application existingApplication = findById(applicationVersion.getApplicationId());
-        if (existingApplication == null) {
-            throw new DAOException("The requested application does not exist: #" + applicationVersion.getApplicationId());
-        }
-
-        if (existingApplication.isCommonApplication()) {
-            if (!SecurityContext.get().isSuperAdmin()) {
-                throw new CommonAppAccessException(
-                        existingApplication.getPkg(), SecurityContext.get().getCurrentCustomerId().get()
-                );
-            }
-        }
-
-        // Check the version package id against application's package id - they must be the same
-        if (appPkg.get() != null) {
-            if (!existingApplication.getPkg().equals(appPkg.get())) {
-                throw new ApplicationVersionPackageMismatchException(appPkg.get(), existingApplication.getPkg());
             }
         }
 

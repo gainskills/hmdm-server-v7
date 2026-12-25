@@ -106,4 +106,50 @@ class UserResourceSuperAdminTest {
         assertEquals(Response.ResponseStatus.ERROR, resp.getStatus());
         assertEquals("error.permission.denied", resp.getMessage());
     }
+
+    @Test
+    void superAdminCanGetAndUpdateAnotherCustomersUserDetails() {
+        UserDAO userDAO = mock(UserDAO.class);
+        UnsecureDAO unsecureDAO = mock(UnsecureDAO.class);
+        CommonDAO settingsDAO = mock(CommonDAO.class);
+
+        UserRole superRole = new UserRole();
+        superRole.setId(1);
+        superRole.setSuperAdmin(true);
+        User superAdmin = new User();
+        superAdmin.setId(1);
+        superAdmin.setCustomerId(1);
+        superAdmin.setLogin("super");
+        superAdmin.setUserRole(superRole);
+        SecurityContext.init(superAdmin);
+
+        UserRole orgRole = new UserRole();
+        orgRole.setId(2);
+        orgRole.setSuperAdmin(false);
+
+        User storedTarget = new User();
+        storedTarget.setId(42);
+        storedTarget.setCustomerId(2);
+        storedTarget.setLogin("tenant-user");
+        storedTarget.setName("Old Name");
+        storedTarget.setEmail("old@example.com");
+        storedTarget.setUserRole(orgRole);
+
+        when(unsecureDAO.findById(42)).thenReturn(storedTarget);
+        when(userDAO.getUserDetails(42)).thenThrow(new com.hmdm.security.SecurityException("cross-customer", 403) {});
+        when(userDAO.isRoleAssignmentAllowed(any(User.class))).thenReturn(true);
+
+        UserResource resource = new UserResource(userDAO, settingsDAO, unsecureDAO, null);
+
+        Response detailsResp = resource.getUserDetails(42);
+        assertEquals(Response.ResponseStatus.OK, detailsResp.getStatus());
+
+        User patch = new User();
+        patch.setId(42);
+        patch.setName("New Name");
+        patch.setEmail("old@example.com");
+        Response updateResp = resource.updateUserDetails(patch);
+        assertEquals(Response.ResponseStatus.OK, updateResp.getStatus());
+        verify(userDAO).updateUserMainDetails(storedTarget);
+    }
 }

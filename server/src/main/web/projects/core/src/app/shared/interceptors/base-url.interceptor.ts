@@ -18,7 +18,7 @@ export const baseUrlInterceptor: HttpInterceptorFn = (req, next) => {
 
 // Plugin REST methods are available at plugins/<id>/rest/... both for plugins built as JAR (served by the core)
 // and as WAR (deployed in a separate /plugins/<id> context), so the plugin calls are sent there
-function addPluginPrefix(url: string): string {
+export function addPluginPrefix(url: string): string {
   const match = url.match(PLUGIN_REST_URL);
   if (match && isRegisteredPlugin(match[1])) {
     return `plugins/${match[1]}/${url}`;

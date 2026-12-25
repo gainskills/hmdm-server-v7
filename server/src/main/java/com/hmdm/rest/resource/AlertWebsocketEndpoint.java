@@ -376,35 +376,54 @@ public class AlertWebsocketEndpoint {
             sendNext(session, toSend);
         }
 
-        private void sendNext(Session session, String message) {
-            if (!session.isOpen()) {
-                clearPending();
-                sessionMap.remove(session, this);
-                return;
-            }
-            try {
-                session.getAsyncRemote().sendText(message, result -> {
-                    if (!result.isOK()) {
-                        logger.debug("Async websocket send failed for session {}", session.getId(), result.getException());
-                        clearPending();
-                        sessionMap.remove(session, this);
-                        closeQuietly(session, CloseReason.CloseCodes.UNEXPECTED_CONDITION, "Send failed");
-                        return;
-                    }
-                    String next;
-                    synchronized (this) {
-                        next = pendingMessages.pollFirst();
-                        if (next == null) {
-                            sending = false;
+        private void sendNext(Session session, String initialMessage) {
+            String message = initialMessage;
+            while (message != null) {
+                if (!session.isOpen()) {
+                    clearPending();
+                    sessionMap.remove(session, this);
+                    return;
+                }
+                final java.util.concurrent.atomic.AtomicBoolean completedSync = new java.util.concurrent.atomic.AtomicBoolean(false);
+                final java.util.concurrent.atomic.AtomicBoolean inSendCall = new java.util.concurrent.atomic.AtomicBoolean(true);
+                final java.util.concurrent.atomic.AtomicReference<String> syncNext = new java.util.concurrent.atomic.AtomicReference<>();
+                try {
+                    session.getAsyncRemote().sendText(message, result -> {
+                        if (!result.isOK()) {
+                            logger.debug("Async websocket send failed for session {}", session.getId(), result.getException());
+                            clearPending();
+                            sessionMap.remove(session, this);
+                            closeQuietly(session, CloseReason.CloseCodes.UNEXPECTED_CONDITION, "Send failed");
                             return;
                         }
-                    }
-                    sendNext(session, next);
-                });
-            } catch (RuntimeException e) {
-                clearPending();
-                sessionMap.remove(session, this);
-                closeQuietly(session, CloseReason.CloseCodes.UNEXPECTED_CONDITION, "Send error");
+                        String next;
+                        synchronized (this) {
+                            next = pendingMessages.pollFirst();
+                            if (next == null) {
+                                sending = false;
+                                return;
+                            }
+                        }
+                        if (inSendCall.get()) {
+                            completedSync.set(true);
+                            syncNext.set(next);
+                        } else {
+                            sendNext(session, next);
+                        }
+                    });
+                } catch (RuntimeException e) {
+                    clearPending();
+                    sessionMap.remove(session, this);
+                    closeQuietly(session, CloseReason.CloseCodes.UNEXPECTED_CONDITION, "Send error");
+                    return;
+                } finally {
+                    inSendCall.set(false);
+                }
+                if (completedSync.get()) {
+                    message = syncNext.get();
+                } else {
+                    return;
+                }
             }
         }
 

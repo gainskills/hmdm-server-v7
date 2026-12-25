@@ -83,6 +83,7 @@ public class QRCodeResource {
     private CustomerDAO customerDAO;
 
     private String filesDirectory;
+    private String baseUrl;
     private String baseUrlForQrCode;
 
     /**
@@ -102,6 +103,7 @@ public class QRCodeResource {
         this.unsecureDAO = unsecureDAO;
         this.customerDAO = customerDAO;
         this.filesDirectory = filesDirectory;
+        this.baseUrl = baseUrl != null && baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         final URL url = new URL(baseUrl);
         final int port = url.getPort();
         this.baseUrlForQrCode = url.getProtocol() + "://" + url.getHost() + (port != -1 ? ":" + port : "");
@@ -258,7 +260,7 @@ public class QRCodeResource {
                                 wifiSecurityType = "WPA";   // De-facto standard
                             }
                             wifiSsidEntry = "\"android.app.extra.PROVISIONING_WIFI_SSID\":" + JSONObject.quote(configuration.getWifiSSID().trim()) + ",\n" +
-                                            "\"android.app.extra.PROVISIONING_WIFI_SECURITY_TYPE\":\"" + wifiSecurityType + "\",\n";
+                                            "\"android.app.extra.PROVISIONING_WIFI_SECURITY_TYPE\":" + JSONObject.quote(wifiSecurityType) + ",\n";
                         }
 
                         String wifiPasswordEntry = "";
@@ -291,7 +293,7 @@ public class QRCodeResource {
                         }
 
                         StringBuffer sb = new StringBuffer("{\n" +
-                                "\"android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME\":\"" + appMain.getPkg() +"/" + configuration.getEventReceivingComponent() + "\",\n" +
+                                "\"android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME\":" + JSONObject.quote(appMain.getPkg() + "/" + configuration.getEventReceivingComponent()) + ",\n" +
                                 "\"android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION\":" + JSONObject.quote(apkUrl) + ",\n" +
                                 "\"android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_CHECKSUM\":\"" + sha256 + "\",\n" +
                                 wifiSsidEntry + wifiPasswordEntry + mobileEnrollmentEntry +
@@ -364,7 +366,8 @@ public class QRCodeResource {
         int count;
 
         URL url = new URL(apkUrl);
-        if (apkUrl.startsWith(baseUrlForQrCode + "/files/")) {
+        if ((this.baseUrl != null && apkUrl.startsWith(this.baseUrl + "/files/"))
+                || apkUrl.startsWith(baseUrlForQrCode + "/files/")) {
             // Local URL, use the file system with canonical containment
             String urlPath = url.getPath();
             int index = urlPath.indexOf("/files/", 0) + "/files/".length();

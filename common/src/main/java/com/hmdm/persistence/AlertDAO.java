@@ -120,9 +120,12 @@ public class AlertDAO extends AbstractDAO<Alert> {
         try {
             logger.info("Deleting outdated records from alerts table...");
 
+            boolean hasDeviceLogSettings = this.alertMapper.hasDeviceLogSettingsTable();
             List<Customer> customers = unsecureDAO.getAllCustomersUnsecure();
             for (Customer c : customers) {
-                final int count = this.alertMapper.purgeRecords(c.getId());
+                final int count = hasDeviceLogSettings
+                        ? this.alertMapper.purgeRecords(c.getId())
+                        : this.alertMapper.purgeRecordsOlderThanDays(c.getId(), 30);
                 if (count > 0) {
                     logger.info("Deleted {} records from the alerts table for customer {}", count, c.getId());
                 }

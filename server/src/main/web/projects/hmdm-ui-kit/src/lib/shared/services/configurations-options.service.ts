@@ -7,23 +7,38 @@ import { TOption } from '../types/option.type';
 export class ConfigurationsOptionsService {
   private readonly http = inject(HttpClient);
   private readonly _configurationsOptions: WritableSignal<TOption<number>[]> = signal([]);
+  private readonly _configurationsOptionsReadonly = this._configurationsOptions.asReadonly();
+  private loaded = false;
+  private generation = 0;
 
-  configurationsOptions = this._configurationsOptions.asReadonly();
-
-  constructor() {
-    this.loadConfigurationsOptions();
+  get configurationsOptions() {
+    if (!this.loaded) {
+      this.loadConfigurationsOptions();
+    }
+    return this._configurationsOptionsReadonly;
   }
 
   clear(): void {
+    this.generation++;
+    this.loaded = false;
     this._configurationsOptions.set([]);
   }
 
   reload(): void {
+    this.generation++;
     this._configurationsOptions.set([]);
     this.loadConfigurationsOptions();
   }
 
+  reloadIfLoaded(): void {
+    if (this.loaded) {
+      this.reload();
+    }
+  }
+
   private loadConfigurationsOptions(): void {
+    this.loaded = true;
+    const gen = this.generation;
     this.http
       .get<THttpResponse<{ id: number; name: string }[]>>('rest/private/configurations/list')
       .pipe(
@@ -37,7 +52,9 @@ export class ConfigurationsOptionsService {
         catchError(() => of([])),
       )
       .subscribe((options) => {
-        this._configurationsOptions.set(options);
+        if (gen === this.generation) {
+          this._configurationsOptions.set(options);
+        }
       });
   }
 }

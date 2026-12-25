@@ -164,7 +164,9 @@ public class DeviceLogResource {
         if (!SecurityContext.get().hasPermission("plugin_devicelog_access")) {
             logger.error("Unauthorized attempt to get device logs by user " +
                     SecurityContext.get().getCurrentUserName());
-            return jakarta.ws.rs.core.Response.serverError().status(403).build();
+            return jakarta.ws.rs.core.Response.status(403)
+                    .header("X-HMDM-Permission-Denied", "1")
+                    .build();
         }
 
         filter.setPageNum(1);

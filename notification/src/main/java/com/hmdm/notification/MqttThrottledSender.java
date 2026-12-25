@@ -70,13 +70,19 @@ public class MqttThrottledSender implements Runnable {
         log.info("Push message sending throttled, delay={}ms", mqttDelay);
         while (!stopped && !Thread.currentThread().isInterrupted()) {
             try {
-                MqttEnvelope msg = queue.take();
                 var client = mqttClient;
                 if (client == null || !client.getState().isConnected()) {
-                    if (client != null && disconnectWarnings.tryAcquire()) {
-                        log.warn("MQTT client disconnected (state={}), dropping queued command for {} (warnings limited to once per 30 seconds)",
-                                client.getState(), msg.getAddress());
+                    if (client != null && !queue.isEmpty() && disconnectWarnings.tryAcquire()) {
+                        log.warn("MQTT client disconnected (state={}), pausing throttled queue drain (warnings limited to once per 30 seconds)",
+                                client.getState());
                     }
+                    Thread.sleep(500);
+                    continue;
+                }
+                MqttEnvelope msg = queue.take();
+                client = mqttClient;
+                if (client == null || !client.getState().isConnected()) {
+                    queue.offer(msg);
                     continue;
                 }
                 try {

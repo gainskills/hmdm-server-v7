@@ -42,7 +42,7 @@ public class RsaKeyService {
     public synchronized boolean generateKeys() {
         try {
             KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
-            kpg.initialize(1024);
+            kpg.initialize(2048);
             KeyPair kp = kpg.generateKeyPair();
             Key pub = kp.getPublic();
             logger.info("Public key format: {}", pub.getFormat());
@@ -52,14 +52,22 @@ public class RsaKeyService {
                 logger.error("Failed to initialize RSA key: base.directory not initialized");
                 return false;
             }
-            File pubFile = new File(baseDirectory, pubKeyFileName);
-            File pvtFile = new File(baseDirectory, pvtKeyFileName);
+            File baseDir = new File(baseDirectory);
+            if (!baseDir.exists()) {
+                baseDir.mkdirs();
+            }
+            File pubFile = new File(baseDir, pubKeyFileName);
+            File pvtFile = new File(baseDir, pvtKeyFileName);
             FileUtils.writeByteArrayToFile(pubFile, pub.getEncoded());
-            FileUtils.writeByteArrayToFile(pvtFile, pvt.getEncoded());
+            java.nio.file.Path pvtPath = pvtFile.toPath();
             try {
-                Files.setPosixFilePermissions(pvtFile.toPath(), PosixFilePermissions.fromString("rw-------"));
+                java.nio.file.Files.deleteIfExists(pvtPath);
+                java.nio.file.Files.createFile(pvtPath,
+                        PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+                java.nio.file.Files.write(pvtPath, pvt.getEncoded());
             } catch (UnsupportedOperationException ignored) {
                 // Non-POSIX filesystem
+                FileUtils.writeByteArrayToFile(pvtFile, pvt.getEncoded());
             }
         } catch (NoSuchAlgorithmException e) {
             logger.error("Failed to initialize RSA key: no such algorithm", e);

@@ -43,6 +43,7 @@ import java.util.List;
 public final class Initializer extends AbstractPluginInitializer {
 
     private DeviceLogPersistenceConfiguration persistenceConfig;
+    private ServletContext resolvedCoreContext;
 
     @Override
     protected String getPluginName() {
@@ -51,10 +52,11 @@ public final class Initializer extends AbstractPluginInitializer {
 
     private DeviceLogPersistenceConfiguration resolvePersistenceConfig(ServletContext coreContext) {
         if (persistenceConfig == null) {
-            final String configClass = coreContext.getInitParameter("plugin.devicelog.persistence.config.class");
-            if (configClass != null && !configClass.trim().isEmpty()) {
+            final String configClass = com.hmdm.util.StringUtil.resolveParameter(
+                    coreContext.getInitParameter("plugin.devicelog.persistence.config.class"), "");
+            if (!configClass.isEmpty()) {
                 try {
-                    persistenceConfig = (DeviceLogPersistenceConfiguration) Class.forName(configClass.trim())
+                    persistenceConfig = (DeviceLogPersistenceConfiguration) Class.forName(configClass)
                             .getDeclaredConstructor().newInstance();
                 } catch (ReflectiveOperationException e) {
                     throw new IllegalArgumentException("Could not initialize persistence layer for Device Log plugin", e);
@@ -68,6 +70,7 @@ public final class Initializer extends AbstractPluginInitializer {
 
     @Override
     protected List<Module> getModules(ServletContext context, ServletContext coreContext) {
+        this.resolvedCoreContext = coreContext;
         List<Module> modules = new ArrayList<>(List.of(
                 // Core modules
                 new ConfigureModule(coreContext),
@@ -89,7 +92,7 @@ public final class Initializer extends AbstractPluginInitializer {
     protected void initTasks(Injector injector) {
         injector.getInstance(DeviceLogTaskModule.class).init();
         if (persistenceConfig != null) {
-            persistenceConfig.getTaskModules(null).ifPresent(taskClasses -> {
+            persistenceConfig.getTaskModules(this.resolvedCoreContext).ifPresent(taskClasses -> {
                 for (Class<? extends PluginTaskModule> taskClass : taskClasses) {
                     injector.getInstance(taskClass).init();
                 }

@@ -85,9 +85,12 @@ export class LicenseService {
               ({ ...acc, [curr.plugin]: curr.valid }), {} as Record<string, boolean>)
         ),
         tap(res => {
+          if (this.validPluginLicenses$ !== request$) {
+            return;
+          }
           this.pluginLicenses.set(res);
           // Do not permanently cache transient HTTP/403 failures as invalid licenses
-          if (hadError && this.validPluginLicenses$ === request$) {
+          if (hadError) {
             this.validPluginLicenses$ = null;
           }
         }),

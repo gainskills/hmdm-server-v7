@@ -84,9 +84,9 @@ public interface NotificationMapper {
             " FROM pendingPushes " +
             " WHERE pendingPushes.messageId = pushMessages.id " +
             " AND (" +
-            "      pendingPushes.status = 0 AND EXTRACT(EPOCH FROM NOW()) * 1000 - pendingPushes.createTime >= #{d1}" +
+            "      pendingPushes.status = 0 AND pendingPushes.createTime <= EXTRACT(EPOCH FROM NOW()) * 1000 - #{d1}" +
             "      OR " +
-            "      pendingPushes.status = 1 AND NOT pendingPushes.sendTime IS NULL AND EXTRACT(EPOCH FROM NOW()) * 1000 - pendingPushes.sendTime >= #{d2}" +
+            "      pendingPushes.status = 1 AND pendingPushes.sendTime IS NOT NULL AND pendingPushes.sendTime <= EXTRACT(EPOCH FROM NOW()) * 1000 - #{d2}" +
             "     )" +
             ")")
     void purgeMessages(@Param("d1") long nonDeliveredMessagesLifeSpan, @Param("d2") long deliveredMessagesLifeSpan);

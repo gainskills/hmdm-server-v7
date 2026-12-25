@@ -73,11 +73,19 @@ public class PanelUIIPFilter implements Filter {
 
     public void init(FilterConfig filterConfig) throws ServletException {
         ServletContext context = filterConfig.getServletContext();
-        String whitelist = getParameter(context, "ui.allowed.address");
-        if (!whitelist.equals("")) {
+        ServletContext configContext = context;
+        if (getParameter(context, "ui.allowed.address").isEmpty()) {
+            String corePath = com.hmdm.util.StringUtil.resolveParameter(context.getInitParameter("core.context.path"), "/");
+            ServletContext coreContext = context.getContext(corePath);
+            if (coreContext != null) {
+                configContext = coreContext;
+            }
+        }
+        String whitelist = getParameter(configContext, "ui.allowed.address");
+        if (!whitelist.isEmpty()) {
             filter = new BaseIPFilter(whitelist,
-                    getParameter(context, "proxy.addresses"),
-                    getParameter(context, "proxy.ip.header"));
+                    getParameter(configContext, "proxy.addresses"),
+                    getParameter(configContext, "proxy.ip.header"));
         }
     }
 
@@ -125,8 +133,7 @@ public class PanelUIIPFilter implements Filter {
     }
 
     private static String getParameter(ServletContext context, String name) {
-        String value = context.getInitParameter(name);
-        return value != null ? value : "";
+        return com.hmdm.util.StringUtil.resolveParameter(context.getInitParameter(name), "");
     }
 
     // The path inside the web application, as decoded and normalized by the container

@@ -1,14 +1,15 @@
-import { computed, inject, Injectable, signal, WritableSignal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, WritableSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ValidatorFn, Validators } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
 import { patternMessageValidator } from 'hmdm-ui-kit';
-import { map, Observable, take, tap } from 'rxjs';
+import { catchError, map, Observable, of, take, tap } from 'rxjs';
 import { FileService } from '../../entity/file/services/file.service';
 import { TLimitResponse } from '../../entity/file/types/limit-response.type';
 import { SettingsService } from '../../entity/settings/services/settings.service';
 import { TSettingsDTO } from '../../entity/settings/types/settings-dto.type';
 import { REGEX } from '../const/regex.const';
+import { UserStateService } from './user-state.service';
 
 @Injectable({
   providedIn: 'root',
@@ -17,6 +18,8 @@ export class SettingsFacadeService {
   private readonly settingsService: SettingsService = inject(SettingsService);
   private readonly fileService: FileService = inject(FileService);
   private readonly translateService = inject(TranslateService);
+  private readonly userStateService = inject(UserStateService);
+  private lastUserKey: string | null = null;
   private readonly currentLang = toSignal(
     this.translateService.onLangChange.pipe(map((event) => event.lang)),
     {
@@ -26,6 +29,27 @@ export class SettingsFacadeService {
 
   settings: WritableSignal<TSettingsDTO | null> = signal(null);
   storageLimit: WritableSignal<TLimitResponse | null> = signal(null);
+
+  constructor() {
+    effect(() => {
+      const user = this.userStateService.currentUser();
+      const userKey = user ? `${user.customerId}:${user.id}` : null;
+      if (userKey === this.lastUserKey) {
+        return;
+      }
+      const switchedUser = this.lastUserKey !== null && userKey !== null;
+      this.lastUserKey = userKey;
+      if (!userKey) {
+        this.settings.set(null);
+        this.storageLimit.set(null);
+      } else if (switchedUser) {
+        this.settings.set(null);
+        this.storageLimit.set(null);
+        this.fetchSettings().pipe(catchError(() => of(void 0))).subscribe();
+        this.fetchStorageLimit().pipe(catchError(() => of(void 0))).subscribe();
+      }
+    });
+  }
   availableSpaceMb = computed(() => {
     const limit = this.storageLimit();
     if (!limit || limit.sizeLimit <= 0) return null;

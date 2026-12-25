@@ -45,21 +45,21 @@
             )
         </if>
         <if test="sortValue != null">
-            <if test="sortValue.equals('registrationTime')">
+            <if test="'registrationTime'.equals(sortValue)">
                 ORDER BY customers.registrationTime
-                <if test="sortDirection.equalsIgnoreCase(&quot;desc&quot;)">
+                <if test="'desc'.equalsIgnoreCase(sortDirection)">
                     DESC NULLS LAST
                 </if>
             </if>
-            <if test="sortValue.equals('lastLoginTime')">
+            <if test="'lastLoginTime'.equals(sortValue)">
                 ORDER BY customers.lastLoginTime
-                <if test="sortDirection.equalsIgnoreCase(&quot;desc&quot;)">
+                <if test="'desc'.equalsIgnoreCase(sortDirection)">
                     DESC NULLS LAST
                 </if>
             </if>
-            <if test="sortValue.equals('expiryTime')">
+            <if test="'expiryTime'.equals(sortValue)">
                 ORDER BY customers.expiryTime
-                <if test="sortDirection.equalsIgnoreCase(&quot;desc&quot;)">
+                <if test="'desc'.equalsIgnoreCase(sortDirection)">
                     DESC NULLS LAST
                 </if>
             </if>

@@ -7,23 +7,38 @@ import { TOption } from '../types/option.type';
 export class GroupsOptionsService {
   private readonly http = inject(HttpClient);
   private readonly _groupsOptions: WritableSignal<TOption<number>[]> = signal([]);
+  private readonly _groupsOptionsReadonly = this._groupsOptions.asReadonly();
+  private loaded = false;
+  private generation = 0;
 
-  groupsOptions = this._groupsOptions.asReadonly();
-
-  constructor() {
-    this.loadGroupsOptions();
+  get groupsOptions() {
+    if (!this.loaded) {
+      this.loadGroupsOptions();
+    }
+    return this._groupsOptionsReadonly;
   }
 
   clear(): void {
+    this.generation++;
+    this.loaded = false;
     this._groupsOptions.set([]);
   }
 
   reload(): void {
+    this.generation++;
     this._groupsOptions.set([]);
     this.loadGroupsOptions();
   }
 
+  reloadIfLoaded(): void {
+    if (this.loaded) {
+      this.reload();
+    }
+  }
+
   private loadGroupsOptions(): void {
+    this.loaded = true;
+    const gen = this.generation;
     this.http
       .get<THttpResponse<{ id: number; name: string }[]>>('rest/private/groups/search')
       .pipe(
@@ -34,7 +49,9 @@ export class GroupsOptionsService {
         catchError(() => of([])),
       )
       .subscribe((options) => {
-        this._groupsOptions.set(options);
+        if (gen === this.generation) {
+          this._groupsOptions.set(options);
+        }
       });
   }
 }
