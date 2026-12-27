@@ -134,6 +134,7 @@
                                         targetfile="${project.basedir}/src/main/web/dist/core">
                                     <srcfiles dir="${project.basedir}/src/main/web/projects/core">
                                         <include name="**/*"/>
+                                       <exclude name="tsconfig.federation.json"/>
                                        <exclude name="src/environments/environment.ts"/>
                                     </srcfiles>
                                     <srcfiles dir="${project.basedir}" includes="pom.xml"/>
