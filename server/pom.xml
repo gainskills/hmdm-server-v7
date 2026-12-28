@@ -26,7 +26,7 @@
     <modelVersion>4.0.0</modelVersion>
     <artifactId>server</artifactId>
     <packaging>war</packaging>
-    <version>7.07.1</version>
+    <version>7.07.1.1</version>
     <name>MDM Server</name>
 
     <parent>
@@ -157,7 +157,7 @@
                                         <available file="${project.basedir}/src/main/web/dist/core/browser/remoteEntry.json"/>
                                     </and>
                                 </condition>
-                                <echo message="skip.web.build=${skip.web.build}"/>
+                                <echo level="info" message="skip.web.build=${skip.web.build}"/>
                             </target>
                         </configuration>
                     </execution>
@@ -197,22 +197,6 @@
                             <target>
                                 <copy todir="${basedir}/target/launcher/WEB-INF">
                                     <fileset dir="${basedir}/src/main/web/WEB-INF"/>
-                                </copy>
-                            </target>
-                        </configuration>
-                    </execution>
-
-                    <!-- Copy extracted plugin resources to WAR -->
-                    <execution>
-                        <id>copy-plugin-frontend</id>
-                        <phase>prepare-package</phase>
-                        <goals>
-                            <goal>run</goal>
-                        </goals>
-                        <configuration>
-                            <target>
-                                <copy todir="${basedir}/target/launcher" failonerror="false">
-                                    <fileset dir="${basedir}/target/plugin-resources/META-INF/resources"/>
                                 </copy>
                             </target>
                         </configuration>
@@ -280,28 +264,6 @@
                 </configuration>
             </plugin> -->
 
-            <!-- Extract plugin resources from JARs -->
-            <!-- Uncomment this to use plugins as JARs -->
-<!--            <plugin>-->
-<!--                <groupId>org.apache.maven.plugins</groupId>-->
-<!--                <artifactId>maven-dependency-plugin</artifactId>-->
-<!--                <version>3.6.1</version>-->
-<!--                <executions>-->
-<!--                    <execution>-->
-<!--                        <id>unpack-plugin-resources</id>-->
-<!--                        <phase>prepare-package</phase>-->
-<!--                        <goals>-->
-<!--                            <goal>unpack-dependencies</goal>-->
-<!--                        </goals>-->
-<!--                        <configuration>-->
-<!--                            <includeGroupIds>com.hmdm.plugin</includeGroupIds>-->
-<!--                            <includeArtifactIds>audit</includeArtifactIds>-->
-<!--                            <includes>META-INF/resources/**</includes>-->
-<!--                            <outputDirectory>${basedir}/target/plugin-resources</outputDirectory>-->
-<!--                        </configuration>-->
-<!--                    </execution>-->
-<!--                </executions>-->
-<!--            </plugin>-->
             <plugin>
                 <groupId>com.github.eirslett</groupId>
                 <artifactId>frontend-maven-plugin</artifactId>

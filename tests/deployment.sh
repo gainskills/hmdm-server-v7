@@ -6,7 +6,10 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 mkdir -p tools install/sql install/emails lib server/target tomcat/webapps tomcat/lib
-cp "$root"/install/{check-shared-libs.sh,check-mqtt-uri.py,check-war.py,install-updater.sh,migrate-context.py,logback_template.xml} install/
+cp "$root"/install/{check-shared-libs.sh,check-mqtt-uri.py,check-war.py,install-updater.sh,migrate-context.py,logback_template.xml,render-sql.sh} install/
+rendered=$(LOCATION="a&b" CLIENT_VERSION=1 CLIENT_APK=app.apk ADMIN_EMAIL="o'b_HMDM_BASE_" \
+    bash install/render-sql.sh <<< '_ADMIN_EMAIL_ _HMDM_BASE_ _HMDM_VERSION_ _HMDM_APK_')
+[[ $rendered == "o''b_HMDM_BASE_ a&b 1 app.apk" ]] || exit 1
 cp "$root"/{tomcat11.service,update-web-app.sh,cpu_monitor.sh} .
 touch lib/example-1.jar
 python3 - <<'PYTHON'
@@ -34,6 +37,7 @@ STUB
 chmod +x tools/*
 cat > installer <<'STUB'
 TOMCAT_ENGINE=Catalina TOMCAT_HOST=localhost LANGUAGE=en LIB_DIR=lib SERVER_WAR=server/target/launcher.war
+CLIENT_VERSION=1 CLIENT_APK=app.apk
 MQTT_ADMIN_PASSWORD=fixture
 # Ignore readline defaults on Bash 3.2 and fail immediately on missing input.
 read() {

@@ -4,6 +4,8 @@
 
 Ubuntu 24.04 LTS+ (Linux servers; macOS Bash 3.2+ for local dev), Java 21+ (`<release>21</release>`), Tomcat 10.1+ / Tomcat 11 (prefer current production release; Jakarta EE 10+ / Servlet 6.0+), Guice 7+, Jersey 3+ (HK2 bridge aligned to Jersey's HK2 minor), MyBatis 3.5+, PostgreSQL + Liquibase 4.33+, JJWT 0.13+, SLF4J 2+ + Logback 1.6+ (`log4j-to-slf4j`, `jcl-over-slf4j`), ActiveMQ Artemis 2+ + HiveMQ MQTT Client 1.3+, Angular 22 Native Federation (`@angular-architects/native-federation`).
 
+Build-tool compatibility covers Maven 3.10 with JDK 21 and JDK 27. Declare annotation processors explicitly for JDK 23+ and keep each Maven plugin in one declaration per plugin list; group its executions there.
+
 ## Maven reactor modules (`pom.xml`)
 
 - `common/` — shared domain models, DAOs, MyBatis mappers, Guice modules, auth/session/security filters, utilities.

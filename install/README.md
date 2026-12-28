@@ -1,0 +1,61 @@
+# Deploying Headwind MDM
+
+Keep the versioned WAR and `lib/*.jar` together. Back up PostgreSQL, the Tomcat
+configuration, application data and local templates before upgrading. Never use
+the fresh installer to upgrade a database: it can drop existing tables.
+
+## Ubuntu 24.04 or later
+
+Use Java 21, Tomcat 11 (or 10.1), PostgreSQL and Python 3. Create a database and
+its owner first. From the extracted `hmdm-install` directory, run
+`sudo bash ./hmdm_install.sh`. The installer renders the selected seed SQL and
+executes it after schema creation. Leave `sql.init.script.path` unset here.
+The installer copies `install/emails` to the installation directory. Edit those
+copies for local branding. Keep `_LANGUAGE_` in all six `email.*` paths.
+
+For upgrades, check `bash install/check-shared-libs.sh lib "$CATALINA_BASE/lib"`,
+resolve conflicts and replace the matching libraries and WAR with Tomcat stopped.
+Keep the existing context name and configuration. Review new templates against
+your custom copies. `migrate.sh` is for Tomcat 9 migration. The installed WAR
+updater requires Python 3 and cannot update shared libraries.
+
+## Building a Docker image
+
+Use a build stage with Python 3 and Bash to unpack the ZIP, run
+`python3 -I install/check-war.py hmdm-*-os.war` and check the shared libraries.
+Use a fresh Tomcat 11 / Java 21 image for each version. Copy `lib/*.jar` into
+Tomcat's `lib/`, the WAR into `webapps/` under the chosen context name, and
+`install/` into `/opt/hmdm/defaults/`. The Ubuntu installer and updater are
+unnecessary for image replacement. The following startup steps only need Bash.
+
+Supply a rendered Tomcat context in `conf/Catalina/localhost/` matching the WAR
+name. Use `install/context_template.xml` as a reference, supplying real database,
+URL, MQTT, storage and logging settings at deployment time. Keep credentials out
+of the image. Persist uploads and database data separately from the image.
+
+Point the six `email.*` parameters to `/opt/hmdm/defaults/emails/_LANGUAGE_/`
+with the filenames in the template. To override an individual file, bind mount
+it read-only, for example `./welcome.txt:/opt/hmdm/defaults/emails/en/signup_body.txt:ro`.
+Mounting a whole directory hides all defaults underneath it. Missing translations
+fall back to English.
+
+For a **new database only**, render the trusted seed before starting Tomcat.
+Set `LOCATION` to the data directory, `ADMIN_EMAIL` to the initial administrator
+address and `CLIENT_VERSION` and `CLIENT_APK` to the Android release and filename.
+Export all four variables. Run as the Tomcat user with a private writable directory:
+
+```bash
+set -eu
+umask 077
+cd /opt/hmdm/defaults
+case ${INSTALL_LANGUAGE:-en} in en|ru) ;; *) exit 1 ;; esac
+bash render-sql.sh < "sql/hmdm_init.${INSTALL_LANGUAGE:-en}.sql" > /run/hmdm/init.sql
+```
+
+Set `sql.init.script.path` to `/run/hmdm/init.sql` for that first boot. To use a
+custom seed, mount a trusted replacement over the selected `.sql` file read-only.
+Keep substitution tokens inside single-quoted SQL literals. Start one replica and
+verify that `settings` has rows and startup logs show no seed failure before scaling
+out. The startup task runs asynchronously when `settings` is empty. Remove the
+parameter after provisioning. Leave it unset on upgrades; Liquibase handles schema
+changes. Replace the image and retain only your overrides and persistent data.

@@ -1,7 +1,7 @@
 # maven target dir
 target
 
-# idea 
+# idea
 *.iml
 .idea
 
@@ -35,3 +35,4 @@ plugins/pom.xml.bak
 test/
 !**/src/test/
 webtarget/
+**.DS_Store

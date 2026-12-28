@@ -4,7 +4,6 @@ import { TApplicationDTO } from '../../../entity/application/types/application-d
 import { ApplicationDialogService } from '../../../applications/services/application-dialog.service';
 import { ConfigurationAppFormConfig } from '../../configs/configuration-app-form.config';
 import { ConfigurationAppForm } from '../configuration-app-form/configuration-app-form';
-import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { SnackBarService } from '../../../shared/services/snack-bar.service';
 import { ConfigurationAppsFacadeService } from '../../services/configuration-applications-facade.service';
 
@@ -18,7 +17,6 @@ import { ConfigurationAppsFacadeService } from '../../services/configuration-app
     ConfigurationAppForm,
     TranslatePipe,
     MatButtonModule,
-    HasPermissionDirective,
   ],
 })
 export class ConfigurationAppsDialog extends DialogBase implements OnInit {

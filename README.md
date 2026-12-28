@@ -45,11 +45,21 @@ Ubuntu Linux (24.04 LTS).
 
 Here's the deployment workflow:
 
-- Clone the project and build it (see BUILD.md for details)
+- Clone the project and follow the [build instructions](BUILD.md#build-instructions)
 - Deploy the built artifact to Tomcat using the installer script
 - Sign in to the web panel and generate a provisioning QR code
 - Factory-reset your Android device and tap the welcome screen 6 times
 - Scan the QR code to install the Headwind MDM mobile agent
+
+Run `./release.sh` from a configured checkout to create a [deployment ZIP](BUILD.md#release-archive)
+for [Ubuntu or a custom Docker image](install/README.md).
+
+## Frontend development
+
+The Angular shell loads plugins through Native Federation. With the backend
+running, build `hmdm-ui-kit` first, then start the shell and only the plugins
+you need. Open `http://localhost:4200/`. See the [local commands and ports](BUILD.md#frontend-development)
+and [plugin generator](plugin-dev/README.md#adding-a-new-plugin).
 
 ## Operating a large fleet
 

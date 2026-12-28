@@ -117,6 +117,10 @@
      The default language is en -->
     <Parameter name="email.recovery.subj" value="_BASE_DIRECTORY_/emails/_LANGUAGE_/recovery_subj.txt"/>
     <Parameter name="email.recovery.body" value="_BASE_DIRECTORY_/emails/_LANGUAGE_/recovery_body.txt"/>
+    <Parameter name="email.signup.subj" value="_BASE_DIRECTORY_/emails/_LANGUAGE_/signup_subj.txt"/>
+    <Parameter name="email.signup.body" value="_BASE_DIRECTORY_/emails/_LANGUAGE_/signup_body.txt"/>
+    <Parameter name="email.signup.complete.subj" value="_BASE_DIRECTORY_/emails/_LANGUAGE_/signup_complete_subj.txt"/>
+    <Parameter name="email.signup.complete.body" value="_BASE_DIRECTORY_/emails/_LANGUAGE_/signup_complete_body.txt"/>
 
     <!-- JWT parameters are allow you to customise secret and validity token -->
     <!-- <Parameter name="jwt.secretkey" value="20c68f0d9185b1d18cf6add1e8b491fd89529a44"/> -->

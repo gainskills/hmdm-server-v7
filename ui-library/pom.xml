@@ -71,7 +71,7 @@
                                         <available file="${project.basedir}/../server/src/main/web/dist/hmdm-ui-kit/package.json"/>
                                     </and>
                                 </condition>
-                                <echo message="skip.web.build=${skip.web.build}"/>
+                                <echo level="info" message="skip.web.build=${skip.web.build}"/>
                             </target>
                         </configuration>
                     </execution>

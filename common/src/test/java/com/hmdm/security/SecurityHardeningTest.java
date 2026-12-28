@@ -113,6 +113,19 @@ class SecurityHardeningTest {
     }
 
     @Test
+    void localizedEmailDirectoriesUseEnglishFallbackWithinTemplateRoot(@TempDir Path root) throws Exception {
+        Path templates = Files.createDirectory(root.resolve("emails"));
+        Files.writeString(Files.createDirectory(templates.resolve("en")).resolve("subject"), "English");
+        Files.writeString(Files.createDirectory(templates.resolve("ru")).resolve("subject"), "Русский");
+        String pattern = templates.resolve("_LANGUAGE_/subject").toString();
+        EmailService service = new EmailService("", 25, false, false, "", "", "", "", "",
+                "HMDM", "https://mdm.example", pattern, pattern, pattern, pattern, pattern, pattern);
+        assertEquals("Русский", service.getVerifyEmailSubj("ru"));
+        assertEquals("English", service.getVerifyEmailSubj("de"));
+        assertEquals("English", service.getVerifyEmailSubj("../ru"));
+    }
+
+    @Test
     void fileUtilMoveAndDeleteEnforceCustomerDirectoryContainment(@TempDir Path tempDir) throws Exception {
         Path filesRoot = tempDir.resolve("files");
         Path tenantA = filesRoot.resolve("tenantA");

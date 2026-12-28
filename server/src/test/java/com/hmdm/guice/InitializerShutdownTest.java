@@ -8,6 +8,7 @@ import ch.qos.logback.classic.LoggerContext;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Module;
+import com.google.inject.servlet.GuiceFilter;
 import com.google.inject.servlet.ServletModule;
 import com.hmdm.event.EventService;
 import com.hmdm.guice.module.EventListenerModule;
@@ -28,6 +29,7 @@ import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletContextEvent;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 class InitializerShutdownTest {
@@ -95,6 +97,12 @@ class InitializerShutdownTest {
         assertEquals("Application is not initialized", failure.getMessage());
         initializer.contextDestroyed(event);
         assertEquals(List.of(3, 2, 1), calls);
+    }
+
+    @AfterEach
+    void destroyServletPipeline() {
+        // These tests share a classloader and have no Tomcat to destroy the filter.
+        new GuiceFilter().destroy();
     }
 
     @Test

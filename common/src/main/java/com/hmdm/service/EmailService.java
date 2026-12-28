@@ -266,25 +266,17 @@ public class EmailService {
         }
 
         File defaultFile = new File(path.replace("_LANGUAGE_", "en"));
-        File templateDir = defaultFile.getParentFile();
-        File file = new File(path.replace("_LANGUAGE_", language));
-        String ret = null;
-        try {
-            if (templateDir != null &&
-                    file.getCanonicalFile().toPath().startsWith(templateDir.getCanonicalFile().toPath())) {
-                ret = readFile(file);
-            } else {
-                logger.warn("Blocked email template path outside template directory for language {}", language);
-            }
-        } catch (IOException e) {
-            logger.warn("Failed to resolve email template path for language {}", language, e);
+        File templateDir = defaultFile.getAbsoluteFile().getParentFile();
+        if (templateDir == null) return null;
+        if ("_LANGUAGE_".equals(new File(path).getAbsoluteFile().getParentFile().getName())) {
+            templateDir = templateDir.getParentFile();
+        }
+        String ret = readFile(templateDir, new File(path.replace("_LANGUAGE_", language)));
+        if (ret == null && !language.equals("en")) {
+            ret = readFile(templateDir, defaultFile);
         }
         if (ret == null) {
-            file = defaultFile;
-            ret = readFile(file);
-        }
-        if (ret == null) {
-            logger.error("Email template not found: " + file.getAbsolutePath());
+            logger.error("Email template not found: " + defaultFile.getAbsolutePath());
             return null;
         }
 
@@ -293,9 +285,13 @@ public class EmailService {
                 .replace("${appName}", appName);
     }
 
-    private String readFile(File file) {
-        if (file.exists()) {
+    private String readFile(File templateDir, File file) {
+        if (file.isFile()) {
             try {
+                if (!file.getCanonicalFile().toPath().startsWith(templateDir.getCanonicalFile().toPath())) {
+                    logger.warn("Blocked email template path outside template directory");
+                    return null;
+                }
                 return FileUtils.readFileToString(file, "UTF-8");
             } catch (IOException e) {
                 logger.error("Failed to read email template: " + file.getAbsolutePath());

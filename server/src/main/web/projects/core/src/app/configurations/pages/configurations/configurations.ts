@@ -11,7 +11,6 @@ import { ConfigurationsTable } from '../../components/configurations-table/confi
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { ConfigurationsFacadeService } from '../../services/configurations-facade.service';
 import { ConfigurationsDialogService } from '../../services/configurations-dialog.service';
-import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 
 @Component({
   selector: 'core-configurations',
@@ -27,7 +26,6 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
     MatIconModule,
     MatDividerModule,
     ConfigurationsTable,
-    HasPermissionDirective,
   ],
 })
 export class Configurations extends BaseComponent implements OnInit {

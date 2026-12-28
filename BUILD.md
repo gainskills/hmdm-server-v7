@@ -105,6 +105,13 @@ for Tomcat context settings and a delivery check.
     sudo apt update
     sudo apt install -y openjdk-21-jdk maven postgresql certbot python3
 
+JDK 21 is the baseline for builds and deployment. Use Maven 3.10.x when
+verifying build-tool changes; JDK 27 is also a build compatibility target.
+Check `mvn -version` to confirm which JDK Maven is using. If the distribution
+packages an older Maven, install [Maven 3.10.x](https://maven.apache.org/download.cgi)
+separately for those checks. The reactor still compiles with `--release 21`
+on newer JDKs.
+
 Prefer a current [Tomcat 11.0.x release](https://tomcat.apache.org/download-11.cgi).
 The installer offers to install Tomcat if missing. It selects `tomcat11` when
 available from apt, otherwise `tomcat10` (10.1 on Ubuntu 24.04). Installing
@@ -155,11 +162,15 @@ CHECK
 
 Update the contents of the server/build.properties file.
 
+For local Windows development, update the sample's Tomcat and repository paths
+to match your checkout. If you use `deploy-dev.bat`, keep `base.url` at the
+Tomcat server's root URL and set the actual local database credentials.
+
 ### 5. Build the source code
 
 Build from the repository root so Maven builds the Angular 22 UI kit before
 the plugins. Maven installs Node 24.20.0 and pnpm 10.33.0. If you build a plugin
-separately, [build the UI kit first](FRONTEND_DEV_GUIDE.md#42-starting-the-main-application).
+separately, [build the UI kit first](#frontend-development).
 Rebuild external web plugins with the Angular 22 and Native Federation versions
 in the simple plugin template. Deploy the shell and remotes together.
 
@@ -168,12 +179,7 @@ in the simple plugin template. Deploy the shell and remotes together.
 Note: this command takes a long time because of the front-end build.
 Subsequent builds will be much faster if only back-end is changed.
 
-For front-end development, use the workflow explained in the 
-FRONTEND_DEV_GUIDE.md (section 4 "Getting Started"). In short:
- - Use pnpm command-line tools and Visual Studio Code for debugging.
- - Once the debugging is done, use Maven for building the production release.
-
-For a release, run the full build from the repository root. This removes
+For a clean build, run the following from the repository root. This removes
 previously packaged bundles and rebuilds the UI kit before its consumers.
 
     mvn clean package -Pfrontend
@@ -185,6 +191,45 @@ force a rebuild, including either `index.html` or `remoteEntry.json` for the
 core. Use a clean build after deleting or renaming inputs,
 restoring cached outputs, or switching branches. Timestamp checks cannot
 detect every removal or a restored file with an older modification time.
+
+#### Frontend development
+
+Start PostgreSQL and deploy the backend first. The [development environment](server/src/main/web/projects/core/src/environments/environment.development.ts)
+uses `http://localhost:8080/`. Adjust `baseApiUrl` for another context and
+restart the shell. Use the Node and pnpm versions from the root POM.
+In separate terminals, each starting at the repository root:
+
+```bash
+# Shell
+cd server/src/main/web
+pnpm install --frozen-lockfile
+pnpm exec ng build hmdm-ui-kit
+pnpm run start
+```
+
+```bash
+# Optional remote, using Audit as an example
+cd plugins/audit/src/main/web
+pnpm install --frozen-lockfile
+pnpm run start
+```
+
+Open the shell on `http://localhost:4200/`. Ports: audit 4201, messaging 4202,
+devicelog 4203, deviceinfo 4204, push 4205 and xtra 4216. For UI kit edits run
+`pnpm exec ng build hmdm-ui-kit --watch` in the shell workspace. If a remote
+fails, check its `remoteEntry.json` in the browser network panel, the configured
+origin, backend URL and shared dependency versions. Keep browser security enabled.
+Restart after federation config changes; `pnpm run start:clean` resets shell caches.
+
+#### Release archive
+
+After step 4, run `./release.sh` from the repository root with Bash and Python 3.8+.
+It runs `mvn clean install -Pfrontend`, validates the WAR and shared libraries,
+and writes `target/hmdm-<server-version>.zip`. Ordinary `mvn install` still
+produces `server/target/launcher.war` and `target/shared-libs/` separately.
+The archive includes [deployment instructions](install/README.md), template
+files and installer utilities. Keep local settings in `server/build.properties`;
+the generated Tomcat context is private and excluded from the ZIP.
 
 ### 6. Deploy the built artifact 
 
@@ -200,6 +245,14 @@ Run the installer script (as root)
 
 This script will deploy the compiled WAR file, configure the web application,
 and install the HTTPS certificate using Let's Encrypt.
+
+For Windows development, build with Maven, stop a dedicated local Tomcat
+instance, and run `deploy-dev.bat` from Command Prompt with `CATALINA_HOME` set.
+The helper deploys at `/` using `CATALINA_BASE` (or `CATALINA_HOME` if unset). It
+keeps any existing `ROOT.xml` and copies missing shared JARs. If you changed the
+build properties, update the existing context yourself. Before redeploying with
+changed dependencies, move obsolete Headwind JARs out of both Tomcat library
+directories. Start Tomcat and open the URL configured in `base.url`.
 
 ### 7. You're all set!
 
@@ -285,6 +338,11 @@ Update statistics reporting is **enabled by default** (`send.stats=true`). To di
 
 
 ## Regression checks
+
+Surefire writes test stdout and stderr, including expected failure-path traces,
+to each module's `target/surefire-reports/*-output.txt`. Failures and summaries
+remain visible in Maven. Use `-Dmaven.test.redirectTestOutputToFile=false` to
+stream test logs to the console while debugging.
 
 Set `HMDM_TEST_PG_URL` to a PostgreSQL JDBC URL for a test database before running
 `mvn package -Dsurefire.timeout=120` to include the device group, Device Log and

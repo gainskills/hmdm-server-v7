@@ -1,0 +1,53 @@
+#!/bin/bash
+# Build the WAR and shared libraries together, then publish one checked archive.
+set -eu
+cd "$(dirname "$0")"
+command -v python3 >/dev/null
+mvn clean install -Pfrontend -Dsurefire.timeout=120
+python3 -I install/check-war.py server/target/launcher.war
+bash install/check-shared-libs.sh target/shared-libs target/shared-libs
+
+python3 -I - <<'PY'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from xml.etree import ElementTree
+from zipfile import ZipFile, ZIP_DEFLATED
+
+version = ElementTree.parse('server/pom.xml').findtext('{*}version')
+if not version or not version[0].isdigit() or '/' in version:
+    raise SystemExit('Expected a literal server version')
+output = Path(f'target/hmdm-{version}.zip')
+files = {
+    f'hmdm-{version}-os.war': Path('server/target/launcher.war'),
+    'README.md': Path('install/README.md'),
+}
+for name in '''LICENSE NOTICE hmdm_install.sh migrate.sh tomcat11.service update-web-app.sh
+               cpu_monitor.sh iptables-tomcat.sh letsencrypt-ssl.sh logrotate.sh
+               install/check-mqtt-uri.py install/check-war.py install/check-shared-libs.sh
+               install/install-updater.sh install/migrate-context.py install/render-sql.sh
+               install/mosquitto/README.md install/mosquitto/config/acl install/mosquitto/config/mosquitto.conf
+               install/context_template.xml install/logback_template.xml'''.split():
+    files[name] = Path(name)
+for lang in ('en', 'ru'):
+    sql = f'install/sql/hmdm_init.{lang}.sql'
+    files[sql] = Path(sql)
+    for purpose in ('recovery', 'signup', 'signup_complete'):
+        for part in ('subj', 'body'):
+            email = f'install/emails/{lang}/{purpose}_{part}.txt'
+            files[email] = Path(email)
+for jar in sorted(Path('target/shared-libs').glob('*.jar')):
+    files['lib/' + jar.name] = jar
+
+with TemporaryDirectory(dir='target') as stage:
+    archive = Path(stage) / output.name
+    with ZipFile(archive, 'w', ZIP_DEFLATED) as release:
+        for name, source in files.items():
+            if source.is_symlink() or not source.is_file():
+                raise SystemExit(f'Missing or unsafe release file: {source}')
+            release.write(source, 'hmdm-install/' + name)
+    with ZipFile(archive) as release:
+        if release.testzip():
+            raise SystemExit('Release ZIP failed integrity check')
+    archive.replace(output)
+print(output)
+PY

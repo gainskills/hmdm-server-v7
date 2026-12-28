@@ -102,7 +102,7 @@
                                             <available file="${project.basedir}/src/main/web/dist/${project.artifactId}/browser/remoteEntry.json"/>
                                         </and>
                                     </condition>
-                                    <echo message="skip.web.build=${skip.web.build}"/>
+                                    <echo level="info" message="skip.web.build=${skip.web.build}"/>
                                 </target>
                             </configuration>
                         </execution>

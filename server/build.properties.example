@@ -4,16 +4,16 @@
 jdbc.url=jdbc:postgresql://localhost:5432/hmdm
 jdbc.driver=org.postgresql.Driver
 jdbc.username=hmdm
-jdbc.password=hmdm
+jdbc.password=changeme
 
 # A path to a base app directory to store internal data
-base.directory=D:/home/launcher
+base.directory=C:/Projects/Tomcat11/work
 
 # A path to a directory to store uploaded files
-files.directory=D:/home/launcher/files
+files.directory=C:/Projects/Tomcat11/work/files
 
 # A base URL for deployment of this build
-base.url=http://localhost:9090
+base.url=http://localhost:8080
 
 # A usage scenario:
 # shared: the application hosts data for multiple customers
@@ -49,23 +49,23 @@ auth.class=Local
 # Native is a Tomcat native session storage, which might be faster but won't work in plugins
 # delivered as WAR files. If third party plugins are used, set this parameter to Db
 # (Notice: letter case matters!
-session.class=Native
+session.class=Db
 
 # An ID of a record in userroles DB table representing an ORG_ADMIN role
 # Do not change this!
 role.orgadmin.id=2
 
 # A path to a root directory for storing plugin files
-plugins.files.directory=/home/launcher/plugins
+plugins.files.directory=C:/Projects/Tomcat11/work/plugins
 
 # A path to a file to be created by the application initializer to signal on initialization completion
-initialization.completion.signal.file=/home/launcher/initialized.txt
+initialization.completion.signal.file=C:/Projects/Tomcat11/work/initialized.txt
 
 # A command for calling the aapt
 aapt.command=aapt
 
-# An URL for the file with configuration for loggers
-logback.config=file:///logback-hmdm.xml
+# Optional Logback configuration. Leave empty to use the bundled configuration.
+logback.config=
 
 # The parameters specific to Photo plugin
 plugin.photo.enable.places=true
@@ -116,7 +116,7 @@ rebranding.name=My MDM
 rebranding.vendor.name=My Company
 rebranding.vendor.link=https://mycompany.com
 # rebranding logo must be a 100x100 PNG file
-rebranding.logo=/home/launcher/logo.png
+rebranding.logo=C:/Projects/Tomcat11/work/logo.png
 rebranding.mobile.name=My MDM
 rebranding.signup.link=https://mycompany.com/signup/
 rebranding.terms.link=https://mycompany.com/terms/
@@ -135,7 +135,7 @@ jwt.validity=86400
 jwt.validityrememberme=2592000
 
 # Script for the new database initialization at first start
-sql.init.script.path=C:/temp/hmdm/sql/hmdm_init.en.sql
+sql.init.script.path=C:/Projects/hmdm-server-v7/install/sql/hmdm_init.en.sql
 
 proxy.addresses=192.168.1.101
 proxy.ip.header=X-Forwarded-For
@@ -143,12 +143,12 @@ proxy.ip.header=X-Forwarded-For
 # These are the customer email templates
 # Email paths may contain _LANGUAGE_ replaced to a two-letter language
 # The default language is en
-email.recovery.subj=C:/temp/hmdm/emails/_LANGUAGE_/recovery_subj.txt
-email.recovery.body=C:/temp/hmdm/emails/_LANGUAGE_/recovery_body.txt
-email.signup.subj=C:/temp/hmdm/emails/_LANGUAGE_/signup_subj.txt
-email.signup.body=C:/temp/hmdm/emails/_LANGUAGE_/signup_body.txt
-email.signup.complete.subj=C:/temp/hmdm/emails/_LANGUAGE_/signup_complete_subj.txt
-email.signup.complete.body=C:/temp/hmdm/emails/_LANGUAGE_/signup_complete_body.txt
+email.recovery.subj=C:/Projects/hmdm-server-v7/install/emails/_LANGUAGE_/recovery_subj.txt
+email.recovery.body=C:/Projects/hmdm-server-v7/install/emails/_LANGUAGE_/recovery_body.txt
+email.signup.subj=C:/Projects/hmdm-server-v7/install/emails/_LANGUAGE_/signup_subj.txt
+email.signup.body=C:/Projects/hmdm-server-v7/install/emails/_LANGUAGE_/signup_body.txt
+email.signup.complete.subj=C:/Projects/hmdm-server-v7/install/emails/_LANGUAGE_/signup_complete_subj.txt
+email.signup.complete.body=C:/Projects/hmdm-server-v7/install/emails/_LANGUAGE_/signup_complete_body.txt
 
 # Bind as admin to query for the user. This may be set to 0 if a user's CN is used to authenticate
 ldap.admin.bind=1

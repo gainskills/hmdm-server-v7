@@ -6,7 +6,6 @@ import {
   Selector,
   TOption,
   TranslatePipe,
-  PersistControlDirective,
 } from 'hmdm-ui-kit';
 import { AUDIT_ACTION_OPTIONS } from '../../const/audit-action-options.const';
 import { TAuditForm } from '../../types/audit-form.type';
@@ -22,7 +21,6 @@ import { TAuditForm } from '../../types/audit-form.type';
     DateRange,
     TranslatePipe,
     PersistFormDirective,
-    PersistControlDirective,
   ],
 })
 export class AuditForm {

@@ -480,7 +480,8 @@ trap 'rm -rf -- "$stage"' EXIT
 tmp_sql="$stage/init.sql"
 tmp_war="$stage/launcher.war"
 tmp_context="$stage/context.xml"
-sed "s|_HMDM_BASE_|$(sed_escape_repl "$(sql_escape_literal "$LOCATION")")|g; s|_HMDM_VERSION_|$(sed_escape_repl "$(sql_escape_literal "$CLIENT_VERSION")")|g; s|_HMDM_APK_|$(sed_escape_repl "$(sql_escape_literal "$CLIENT_APK")")|g; s|_ADMIN_EMAIL_|$(sed_escape_repl "$(sql_escape_literal "$ADMIN_EMAIL")")|g;" "./install/sql/hmdm_init.$LANGUAGE.sql" > "$tmp_sql" || exit 1
+LOCATION="$LOCATION" CLIENT_VERSION="$CLIENT_VERSION" CLIENT_APK="$CLIENT_APK" ADMIN_EMAIL="$ADMIN_EMAIL" \
+    bash ./install/render-sql.sh < "./install/sql/hmdm_init.$LANGUAGE.sql" > "$tmp_sql" || exit 1
 cp -- "$SERVER_WAR" "$tmp_war" || exit 1
 chmod 644 "$tmp_war" || exit 1
 python3 -I ./install/check-war.py "$tmp_war" || exit 1

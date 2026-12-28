@@ -34,4 +34,6 @@ Check numeric status codes (`event instanceof HttpResponse && (event.status < 20
 
 ## Frontend build dependencies
 
+After coordinated upgrades, test the shell and generated remotes at ROOT and non-ROOT paths. Check for a single Angular runtime and UI kit. Share runtime entry points only; CDK schematics require Node APIs. Review scoped Rollup and ws overrides when updating lockfiles and remove them when patched versions resolve without them.
+
 Check pnpm overrides and frozen lockfiles across the shell, six remotes and generator. The plugin parent owns the shared Maven build checks. Verify that UI kit changes invalidate consumers and that server cleanup preserves the kit. Profile rendering with representative table sizes before changing existing change detection.

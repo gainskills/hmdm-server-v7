@@ -21,7 +21,13 @@
    - front-end: `plugins/<id>/src/main/web/projects/<id>/src/app/pages`,
      texts in `plugins/<id>/src/main/web/projects/<id>/public/i18n`.
 
-To run the plugin front-end in development mode, see [FRONTEND_DEV_GUIDE.md](../FRONTEND_DEV_GUIDE.md).
+Follow the [frontend setup and port list](../BUILD.md#frontend-development).
+Keep the pnpm link to the shell's built `dist/hmdm-ui-kit`. The remote name
+must match the plugin ID. Expose `./routes` from `src/app/app.routes.ts` and
+export `MFE_ROUTES` there. Keep `tsconfig.federation.json` beside the
+[federation configuration](templates/simple/src/main/web/projects/__PLUGIN_ID__/federation.config.mjs).
+For embedded plugins, Maven packages `dist/<id>/browser` under
+`META-INF/resources/plugins/<id>` in the plugin JAR inside `WEB-INF/lib`.
 
 ## Making a license
 

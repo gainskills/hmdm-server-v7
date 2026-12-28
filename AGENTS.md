@@ -1,6 +1,6 @@
 # Headwind MDM Server v7
 
-This repository contains the Java 21 backend, Tomcat 10.1+ / Tomcat 11 WARs (preferring current production releases) and Angular 22 web console for Headwind MDM. Maven builds the server and plugins. PostgreSQL stores the data and Liquibase manages migrations.
+This repository contains the Java 21 backend, Tomcat 10.1+ / Tomcat 11 WARs (preferring current production releases) and Angular 22 web console for Headwind MDM. Use Maven 3.10 with JDK 21 or JDK 27 when checking build-tool compatibility. Keep Java 21 as the release target and configure annotation processors explicitly for JDK 23+. PostgreSQL stores the data and Liquibase manages migrations.
 
 ## Work within the request
 
@@ -19,6 +19,8 @@ For implementation and review, use the repository skill [hmdm-v7](.agents/skills
 - For performance work, check query counts, batch and queue bounds, overload behavior and shutdown. Distinguish measured results from estimates. Profile representative workloads before adding parallelism or hardware-specific acceleration.
 
 ## Verify the outcome
+
+See [BUILD.md](BUILD.md#frontend-development) for frontend commands and [install/README.md](install/README.md) for the Ubuntu and Docker release layout.
 
 Reproduce bugs with a failing test where practical. Exercise invalid inputs for validation changes. For refactors, compare behavior before and after.
 
