@@ -256,3 +256,10 @@ The first build may take a long time, subsequent runs must be faster.
 
 Once the deployment finishes, you'll see that the debug session is active. Open **http://localhost:8080** in the browser window to start debugging. Breakpoints and other debug options should work.
 
+If you encounter rebuilding the server module frontend each time you run the debugger, this is because IDEA touches the `server/pom.xml` file.
+
+To fix the issue, exclude the date check from the `server/pom.xml` file by removing this line:
+
+    <srcfiles dir="${project.basedir}" includes="pom.xml"/>
+
+Notice: this has a side effect: changing the server module version won't trigger the rebuilding of the front-end, so this option isn't included in the code by default.
