@@ -23,7 +23,7 @@
     <Parameter name="secure.enrollment" value="0"/>
     <!-- A shared secret between mobile app and control panel. 
          Don't change this unless you know what you're doing -->
-    <Parameter name="hash.secret" value="LXVoaKBbxZ"/>
+    <Parameter name="hash.secret" value="changeme-C3z9vi54"/>
     <!-- If set to 1, Strict-Transport-Security (HSTS) is turned on -->
 <!--    <Parameter name="strict.transport.security" value="1"/> -->
 
@@ -52,10 +52,6 @@
 
     <!-- Don't change this -->
     <Parameter name="role.orgadmin.id" value="2"/>
-
-    <!-- Swagger Docs UI location -->
-    <Parameter name="swagger.host" value="_BASE_HOST_"/>
-    <Parameter name="swagger.base.path" value="_BASE_PATH_/rest"/>
 
     <Parameter name="initialization.completion.signal.file" value="_INSTALL_FLAG_"/>
 
@@ -88,8 +84,6 @@
     <!-- Optional tag for delaying MQTT messages in milliseconds
      to avoid congestion when all devices are updating configuration at the same time -->
     <!-- <Parameter name="mqtt.message.delay" value="100"/> -->
-
-    <!-- <Parameter name="plugin.knox.license" value=""/> -->
 
     <!-- If you have any reverse proxies, specify them here (IP addresses, 
     comma-separated) for correct logging of IP addresses -->
