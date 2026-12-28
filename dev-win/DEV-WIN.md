@@ -59,22 +59,22 @@ If everything is set up correctly, you must be able to run Maven in another cons
  - Set it up as a Windows service and mark it as automatically starting.
 
 ```
-    cd /d C:\Tools\Tomcat10\bin
-    service.bat install Tomcat10
-    sc config Tomcat10 start= auto
+cd /d C:\Tools\Tomcat10\bin
+service.bat install Tomcat10
+sc config Tomcat10 start= auto
 ```
  - Turn on debugging
 
 Open the service settings:
 
 ```   
-   tomcat10w.exe //ES//Tomcat10
+tomcat10w.exe //ES//Tomcat10
 ```
 
 Add the following line to **Java Options**:
 
 ```
-    -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=localhost:5005
+-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=localhost:5005
 ```
 
 Increase the memofy limits:
@@ -95,7 +95,7 @@ Check that the following page works:  http://localhost:8080/
 Also, check that the debug port is available:
 
 ```
-   netstat -ano | findstr :5005
+netstat -ano | findstr :5005
 ```
 
  - Set the `CATALINA_HOME` variable
@@ -131,15 +131,15 @@ Click "Environment Variables" and add the following path to the `PATH` variable:
  - Create the database for Headwind MDM
 
 ```
-    psql -U postgres
+psql -U postgres
 ```
 
 In the PostgreSQL console, run the commands
 
 ```
-    CREATE USER hmdm WITH PASSWORD 'changeme';
-    CREATE DATABASE hmdm WITH OWNER=hmdm;
-    \q
+CREATE USER hmdm WITH PASSWORD 'changeme';
+CREATE DATABASE hmdm WITH OWNER=hmdm;
+\q
 ```
 
 **Notice: the same password should be set in the `server/build.properties` file.**
@@ -147,7 +147,7 @@ In the PostgreSQL console, run the commands
  - Dump the database from an existing Headwind MDM site and copy it to the development environment.
 
 ```
-     psql -U hmdm hmdm < existing_db_dump.sql
+psql -U hmdm hmdm < existing_db_dump.sql
 ```
 
 **This is an important step because Headwind MDM installer includes the database initialization script, which fills the database with sample values and makes Headwind MDM ready to use. If you didn't install Headwind MDM yet, [here is the instruction](https://h-mdm.com/advanced-web-panel-installation/).**
@@ -181,15 +181,15 @@ The first build takes 10-30 minutes, you should get a **BUILD SUCCESS** message 
  - Remove the default Tomcat app to avoid deployment issues
 
 ```
-    net stop Tomcat10
-    rmdir /S /Q "%CATALINA_HOME%\webapps\ROOT"
-    net start Tomcat10
+net stop Tomcat10
+rmdir /S /Q "%CATALINA_HOME%\webapps\ROOT"
+net start Tomcat10
 ```
 
  - Run the deployment script
 
 ```
-    dev-win\deploy-all.bat
+dev-win\deploy-all.bat
 ```
 
  - Open `http://localhost:8080`, this page should open Headwind MDM (deployment may take several seconds).
@@ -231,13 +231,13 @@ Before Launch:
 - Run Maven Goal
 
 ```
-    install -DskipTests
+install -DskipTests
 ```
 
 - Run External Tool
 
 ``` 
-    Deploy to Tomcat
+Deploy to Tomcat
 ```
 
 ### 8. HotSwap - update code without redeploying (optional)
@@ -263,3 +263,57 @@ To fix the issue, exclude the date check from the `server/pom.xml` file by remov
     <srcfiles dir="${project.basedir}" includes="pom.xml"/>
 
 Notice: this has a side effect: changing the server module version won't trigger the rebuilding of the front-end, so this option isn't included in the code by default.
+
+## Debugging the front-end (TypeScript)
+
+To run Headwind MDM front-end in debug mode, you need to install **Node.js** and **pnpm**.
+
+### Installing Node and PNPM
+
+In the command line prompt, run the command:
+
+    winget install --id OpenJS.NodeJS.LTS -e
+
+Check the installation by opening a new command-line window and running:
+
+    node --version
+    npm --version
+
+Install **pnpm**:
+
+    npm install -g pnpm
+
+Check the installation:
+
+    pnpm --version
+
+### Running Headwind MDM core in debug mode
+
+In debug mode, the back-end is running on port 8080 (Tomcat), whereas the front-end is running via **pnpm** on a separate port. See more details in [this document](FRONTEND_DEV_GUIDE.md).
+
+You can also deploy the back-end in IDEA by using the technique from the previous section.
+
+The recommended browser for debugging the front-end is **Chrome**.
+
+Install the dependencies (need to run only at first start):
+
+```
+cd server/src/main/web
+pnpm install
+```
+
+Run the application:
+
+    pnpm run start
+
+This will start application in development mode at `http://localhost:4200`.
+
+To be able to open the front-end on a separate port, run Chrome with an option disabling CORS errors.
+
+```
+mkdir C:\Tools\ChromeDev
+"C:\Program Files\Google\Chrome\Application\chrome.exe" --disable-web-security --disable-site-isolation-trials --user-data-dir="C:\Tools\ChromeDev"
+```
+
+Once done, open `http://localhost:4200` and use the Chrome developer console to trace TypeScript errors.
+
