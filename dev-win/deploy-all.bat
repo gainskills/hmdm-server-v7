@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 if not defined CATALINA_HOME exit /b 1
 if not exist "%CATALINA_HOME%\conf\Catalina\localhost\ROOT.xml" (
     copy "server\target\context.xml" "%CATALINA_HOME%\conf\Catalina\localhost\ROOT.xml"

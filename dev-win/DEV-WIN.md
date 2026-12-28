@@ -1,0 +1,220 @@
+# Setting up the development environment on Windows
+
+## Install packages required to build and run Headwind MDM
+
+### Git
+
+Run in the command line:
+
+    winget install --id Git.Git -e --source winget
+
+Open and close the command line, then check that  Git is installed.
+
+    git --version
+
+### Java
+
+Run in the command line:
+
+    winget install --id Microsoft.OpenJDK.17 -e --source winget
+
+Open and close the command line, then check that Java is installed.
+
+    java --version
+
+### Maven
+
+Create a directory for tools installed from external sources.
+
+    mkdir C:\Tools
+
+Download the binary ZIP archive from the website https://maven.apache.org/download.cgi and unpack it in C:\Tools.
+
+Add Maven in the environment. Click `Win+R` and run
+
+    sysdm.cpl
+
+Open `Advanced → Environment Variables` and add the following system variable:
+
+    MAVEN_HOME=C:\Tools\apache-maven-<version>
+
+Also, add the Maven path to the `PATH` variable:
+
+    C:\Tools\apache-maven-<version>\bin
+
+(replace <version> with your version of Maven)
+
+If everything is set up correctly, you must be able to run Maven in another console.
+
+    mvn --version
+
+### Tomcat
+
+ - Download Tomcat
+   
+   On https://tomcat.apache.org/download-10.cgi, in **Binary Distributions - Core**, choose **64-bit Windows ZIP**.
+
+ - Create the directory `C:\tools\tomcat10` and unpack the archive contents to that directory.
+
+ - Set it up as a Windows service and mark it as automatically starting.
+
+```
+    cd /d C:\Tools\Tomcat10\bin
+    service.bat install Tomcat10
+    sc config Tomcat10 start= auto
+```
+ - Turn on debugging
+
+Open the service settings:
+
+```   
+   tomcat10w.exe //ES//Tomcat10
+```
+
+Add the following line to **Java Options**:
+
+```
+    -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=localhost:5005
+```
+
+Increase the memofy limits:
+
+Initial memory pool: **512 Mb**
+Maximum memory pool: **2048 Mb**
+
+Click **Apply** to apply settings, then **OK** to close.
+
+ - Start Tomcat
+
+ ```
+ net start Tomcat10
+ ```
+
+Check that the following page works:  http://localhost:8080/
+
+Also, check that the debug port is available:
+
+```
+   netstat -ano | findstr :5005
+```
+
+ - Set the `CATALINA_HOME` variable
+
+ Click **Win+R** and run the command:
+
+     SystemPropertiesAdvanced.exe
+
+Click "Environment Variables" and add the following system variable:
+
+    CATALINA_HOME=C:\Tools\Tomcat10
+
+### PostgreSQL
+
+Unlike Tomcat, PostgreSQL can be installed via `winget`. 
+
+ - Run the following command to install PostgreSQL 16:
+
+    winget install --id PostgreSQL.PostgreSQL.16 -e --source winget --interactive
+
+*If the installer won't ask for the password, use `postgres:postgres` as the default user and password.*
+
+ - Add PostgreSQL to `PATH`.
+
+Click **Win+R** and run the command:
+
+    SystemPropertiesAdvanced.exe
+
+Click "Environment Variables" and add the following path to the `PATH` variable:
+
+    C:\Program Files\PostgreSQL\16\bin
+
+ - Create the database for Headwind MDM
+
+```
+    psql -U postgres
+```
+
+In the PostgreSQL console, run the commands
+
+```
+    CREATE USER hmdm WITH PASSWORD 'changeme';
+    CREATE DATABASE hmdm WITH OWNER=hmdm;
+    \q
+```
+
+**Notice: the same password should be set in the `server/build.properties` file.**
+
+ - Dump the database from an existing Headwind MDM site and copy it to the development environment.
+
+```
+     psql -U hmdm hmdm < existing_db_dump.sql
+```
+
+**This is an important step because Headwind MDM installer includes the database initialization script, which fills the database with sample values and makes Headwind MDM ready to use. If you didn't install Headwind MDM yet, [here is the instruction](https://h-mdm.com/advanced-web-panel-installation/).**
+
+### IntelliJ IDEA Community
+
+Run the following command to install IntellJ IDEA:
+
+    winget install --id JetBrains.IntelliJIDEA -e --source winget
+
+
+## Prepare the project
+
+### Create the project directory and clone the source code
+
+    cd \
+    mkdir Projects
+    cd Projects
+    git clone https://github.com/h-mdm/hmdm-server-v7
+    cd hmdm-server-v7
+
+### Build the project
+
+    copy server\build.properties.example server\build.properties
+    mvn install
+
+The first build takes 10-30 minutes, you should get a **BUILD SUCCESS** message and a location of the web application (WAR) file. The web application should be deployed via Tomcat.
+
+### Deploy the project
+
+ - Remove the default Tomcat app to avoid deployment issues
+
+```
+    net stop Tomcat10
+    rmdir /S /Q "%CATALINA_HOME%\webapps\ROOT"
+    net start Tomcat10
+```
+
+ - Run the deployment script
+
+```
+    dev-win\deploy-all.bat
+```
+
+ - Open `http://localhost:8080`, this page should open Headwind MDM (deployment may take several seconds).
+
+## Development workflow
+
+*Notice: this workflow allows you to debug the back-end (Java code) only. This might be enough for AI-assisted development.*
+
+*For manual front-end development, you may need to run the core and the developed plugin front-end in developer mode. See [FRONTEND_DEV_GUIDE.md](FRONTEND_DEV_GUIDE.md) for details.*
+
+### Open the project in IntelliJ IDEA
+
+Run IntelliJ IDEA from the Windows start menu, and open the `C:\Projects\hmdm-server-v7` directory.
+
+### Create the remote debug configuration
+
+In IntelliJ IDEA, open **Run → Edit Configurations → + → Remote JVM Debug**.
+
+Debugger mode: **Attach to remote JVM**
+
+Transport; **Socket**
+
+Host: **localhost**
+
+Port: **5005**
+
+Use module classpath: **server**
+
