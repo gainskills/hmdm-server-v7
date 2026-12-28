@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -10,6 +10,7 @@ import { User } from '../../../shared/components/user/user';
   selector: 'core-control-panel-wrapper',
   templateUrl: './control-panel-wrapper.html',
   styleUrl: './control-panel-wrapper.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatToolbarModule, MatButtonModule, MatIconModule, RouterOutlet, User, TranslatePipe],
 })
 export class ControlPanelWrapper {

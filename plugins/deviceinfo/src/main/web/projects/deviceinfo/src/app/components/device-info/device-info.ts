@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { DetailsFacadeService } from '../../services/details-facade.service';
 import {
   DynamicDataParserService,
@@ -15,6 +15,7 @@ import { TranslatePipe } from 'hmdm-ui-kit';
   selector: 'di-device-info',
   templateUrl: './device-info.html',
   styleUrl: './device-info.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DatePipe, TranslatePipe],
 })
 export class DeviceInfo {

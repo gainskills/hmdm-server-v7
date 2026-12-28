@@ -17,7 +17,7 @@ export class IdleService implements OnDestroy {
   private readonly ngZone = inject(NgZone);
   private readonly dialog: MatDialog = inject(MatDialog);
   private lastActivityTime: number = Date.now();
-  private timeoutId: ReturnType<typeof setInterval> | null = null;
+  private timeoutId: ReturnType<typeof setTimeout> | null = null;
   private activitySubscription: Subscription | null = null;
   private readonly authSubscription: Subscription;
 
@@ -48,7 +48,7 @@ export class IdleService implements OnDestroy {
 
   clearTimeout(): void {
     if (this.timeoutId !== null) {
-      clearInterval(this.timeoutId);
+      clearTimeout(this.timeoutId);
       this.timeoutId = null;
     }
   }
@@ -70,17 +70,23 @@ export class IdleService implements OnDestroy {
     }
     const idleTimeout = idleSeconds * 1000;
 
-    this.ngZone.runOutsideAngular(() => {
-      this.timeoutId = setInterval(() => {
-        const elapsed = Date.now() - this.lastActivityTime;
-        if (elapsed >= idleTimeout) {
+    const scheduleCheck = (delay: number) => {
+      this.timeoutId = setTimeout(() => {
+        const remaining = idleTimeout - (Date.now() - this.lastActivityTime);
+        if (remaining <= 0) {
           this.stop();
           this.ngZone.run(() => {
             this.dialog.closeAll();
             this.authService.logout().subscribe();
           });
+        } else {
+          scheduleCheck(remaining);
         }
-      }, 5 * 1000);
+      }, delay);
+    };
+
+    this.ngZone.runOutsideAngular(() => {
+      scheduleCheck(Math.max(0, idleTimeout - (Date.now() - this.lastActivityTime)));
     });
   }
 
@@ -94,9 +100,9 @@ export class IdleService implements OnDestroy {
       const pageEvents = merge(
         fromEvent(document, 'mousemove'),
         fromEvent(document, 'mousedown'),
-        fromEvent(document, 'keypress'),
-        fromEvent(document, 'scroll'),
-        fromEvent(document, 'touchstart'),
+        fromEvent(document, 'keydown'),
+        fromEvent(document, 'scroll', { passive: true }),
+        fromEvent(document, 'touchstart', { passive: true }),
         fromEvent(document, 'click'),
       ).pipe(
         throttleTime(2000),

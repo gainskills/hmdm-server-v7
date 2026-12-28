@@ -16,7 +16,11 @@
       "architect": {
         "build": {
           "builder": "@angular-architects/native-federation:build",
-          "options": {},
+          "options": {
+            "entryPoints": ["projects/messaging/src/main.ts"],
+            "projectName": "messaging",
+            "tsConfig": "projects/messaging/tsconfig.federation.json"
+          },
           "configurations": {
             "production": {
               "target": "messaging:esbuild:production"
@@ -40,7 +44,10 @@
             "target": "messaging:serve-original:development",
             "rebuildDelay": 0,
             "dev": true,
-            "port": 0
+            "port": 0,
+            "entryPoints": ["projects/messaging/src/main.ts"],
+            "projectName": "messaging",
+            "tsConfig": "projects/messaging/tsconfig.federation.json"
           }
         },
         "extract-i18n": {
@@ -62,7 +69,7 @@
           }
         },
         "esbuild": {
-          "builder": "@angular-devkit/build-angular:application",
+          "builder": "@angular/build:application",
           "options": {
             "browser": "projects/messaging/src/main.ts",
             "polyfills": ["zone.js", "es-module-shims"],

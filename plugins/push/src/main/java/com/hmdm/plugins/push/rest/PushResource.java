@@ -27,7 +27,6 @@ import com.hmdm.persistence.DeviceDAO;
 import com.hmdm.persistence.GroupDAO;
 import com.hmdm.persistence.UnsecureDAO;
 import com.hmdm.persistence.domain.Device;
-import com.hmdm.persistence.domain.DeviceSearchRequest;
 import com.hmdm.plugin.rest.json.LicenseResponse;
 import com.hmdm.plugin.service.PluginStatusCache;
 import com.hmdm.plugins.push.persistence.PushDAO;
@@ -55,7 +54,6 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
-import java.util.LinkedList;
 import java.util.List;
 
 /**
@@ -159,6 +157,9 @@ public class PushResource {
                     SecurityContext.get().getCurrentUserName());
             return Response.PERMISSION_DENIED();
         }
+        if (filter == null || !PaginatedData.isValidPage(filter.getPageNum(), filter.getPageSize())) {
+            return Response.ERROR("Invalid pagination");
+        }
         try {
             List<PluginPushMessage> records = this.pushDAO.findAll(filter);
             long count = this.pushDAO.countAll(filter);
@@ -195,95 +196,32 @@ public class PushResource {
                 return Response.ERROR("Empty scope while trying to send a Push message!");
             }
 
-            List<PluginPushMessage> messages = new LinkedList<>();
-
-            if ("device".equals(sendRequest.getScope())) {
-                // Send by device number
-                if (sendRequest.getDeviceNumber() != null) {
-                    PluginPushMessage message = new PluginPushMessage();
-                    Device device = deviceDAO.getDeviceByNumber(sendRequest.getDeviceNumber());
-                    if (device == null) {
-                        String error = "Attempt to send Push message to wrong device number " + sendRequest.getDeviceNumber();
-                        logger.error(error);
-                        return Response.ERROR(error);
-                    }
-                    message.setDeviceId(device.getId());
-                    messages.add(message);
-                } else {
-                    String error = "Empty device number while trying to send a Push message!";
-                    logger.error(error);
-                    return Response.ERROR(error);
-                }
-            } else if ("group".equals(sendRequest.getScope())
-                    || "configuration".equals(sendRequest.getScope())
-                    || "all".equals(sendRequest.getScope())) {
-                DeviceSearchRequest dsr = new DeviceSearchRequest();
-                dsr.setPageSize(1000000); // No page limitations
-                dsr.setCustomerId(SecurityContext.get().getCurrentCustomerId().get());
-                dsr.setUserId(SecurityContext.get().getCurrentUser().get().getId());
-                if ("group".equals(sendRequest.getScope())) {
-                    if (sendRequest.getGroupId() == null || sendRequest.getGroupId() == 0) {
-                        String error = "Empty group id while trying to send a Push message to group!";
-                        logger.error(error);
-                        return Response.ERROR(error);
-                    }
-                    dsr.setGroupId(sendRequest.getGroupId());
-                } else if ("configuration".equals(sendRequest.getScope())) {
-                    if (sendRequest.getConfigurationId() == null || sendRequest.getConfigurationId() == 0) {
-                        String error = "Empty configuration id while trying to send a Push message to configuration!";
-                        logger.error(error);
-                        return Response.ERROR(error);
-                    }
-                    dsr.setConfigurationId(sendRequest.getConfigurationId());
-                }
-
-                List<Device> devices = deviceDAO.getAllDevices(dsr).getItems();
-                for (Device device : devices) {
-                    PluginPushMessage message = new PluginPushMessage();
-                    message.setDeviceId(device.getId());
-                    messages.add(message);
-                }
-            } else {
-                String error = "Unknown Push message scope: " + sendRequest.getScope();
-                logger.error(error);
-                return Response.ERROR(error);
-            }
-
-            for (PluginPushMessage message : messages) {
-                message.setMessageType(sendRequest.getMessageType());
-                if (sendRequest.getPayload() != null && !sendRequest.getPayload().trim().equals("")) {
-                    message.setPayload(sendRequest.getPayload());
-                }
-                message.setTs(System.currentTimeMillis());
-                sendSingleMessage(message);
-            }
-
-            return Response.OK();
+            return PushService.dispatch(deviceDAO, sendRequest.getScope(), sendRequest.getDeviceNumber(),
+                    sendRequest.getGroupId(), sendRequest.getConfigurationId(),
+                    device -> sendSingleMessage(sendRequest, device)) ? Response.OK() : Response.ERROR();
+        } catch (SecurityException e) {
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
-            e.printStackTrace();
             logger.error("Unexpected error when sending a Push message", e);
             return Response.ERROR();
         }
     }
 
-    private boolean sendSingleMessage(PluginPushMessage message) {
-         try {
-             this.pushDAO.insertMessage(message);
+    private void sendSingleMessage(PushSendRequest request, Device device) {
+        PluginPushMessage message = new PluginPushMessage();
+        message.setDeviceId(device.getId());
+        message.setMessageType(request.getMessageType());
+        if (request.getPayload() != null && !request.getPayload().trim().isEmpty()) {
+            message.setPayload(request.getPayload());
+        }
+        message.setTs(System.currentTimeMillis());
+        pushDAO.insertMessage(message);
 
-             PushMessage pushMessage = new PushMessage();
-             pushMessage.setDeviceId(message.getDeviceId());
-             pushMessage.setMessageType(message.getMessageType());
-             pushMessage.setPayload(message.getPayload());
-
-             this.pushService.send(pushMessage);
-
-             return true;
-
-         } catch (Exception e) {
-             e.printStackTrace();
-             logger.error("Unexpected error when sending a Push message to " + message.getDeviceId(), e);
-             return false;
-         }
+        PushMessage pushMessage = new PushMessage();
+        pushMessage.setDeviceId(message.getDeviceId());
+        pushMessage.setMessageType(message.getMessageType());
+        pushMessage.setPayload(message.getPayload());
+        pushService.send(pushMessage, device);
     }
 
     // =================================================================================================================
@@ -297,9 +235,7 @@ public class PushResource {
     public Response removeMessage(@PathParam("id")
                                   @Parameter(description = "Message ID", schema = @Schema(type = "integer"))
                                       Integer id) {
-        final boolean canSendMessages = SecurityContext.get().hasPermission("plugin_push_delete");
-
-        if (!(canSendMessages)) {
+        if (!SecurityContext.get().hasPermission("plugin_push_delete")) {
             logger.error("Unauthorized attempt to delete Push message",
                     SecurityException.onCustomerDataAccessViolation(id, "push"));
             return Response.PERMISSION_DENIED();
@@ -376,6 +312,9 @@ public class PushResource {
                     SecurityContext.get().getCurrentUserName());
             return Response.PERMISSION_DENIED();
         }
+        if (filter == null || !PaginatedData.isValidPage(filter.getPageNum(), filter.getPageSize())) {
+            return Response.ERROR("Invalid pagination");
+        }
         try {
             List<PluginPushSchedule> records = this.pushScheduleDAO.findAll(filter);
             long count = this.pushScheduleDAO.countAll(filter);
@@ -398,7 +337,7 @@ public class PushResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     public Response saveTask(PluginPushSchedule task) {
-        if (!SecurityContext.get().hasPermission("plugin_push_delete")) {
+        if (!SecurityContext.get().hasPermission("plugin_push_send")) {
             logger.error("Unauthorized attempt to save scheduled task by user " +
                     SecurityContext.get().getCurrentUserName());
             return Response.PERMISSION_DENIED();
@@ -465,6 +404,8 @@ public class PushResource {
             }
 
             return Response.OK();
+        } catch (SecurityException e) {
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
             logger.error("Failed to create or update scheduled push task", e);
             return Response.INTERNAL_ERROR();
@@ -472,10 +413,14 @@ public class PushResource {
     }
 
     private boolean isExistingScheduleAccessible(PluginPushSchedule existing) {
+        // findById already scopes the schedule to this customer. Its original target may have been removed.
+        if (hasFullDeviceAccess()) {
+            return true;
+        }
         if ("device".equals(existing.getScope())) {
             return existing.getDeviceId() > 0 && deviceDAO.getDeviceById(existing.getDeviceId()) != null;
         }
-        return isScheduledScopeAllowed(existing);
+        return "group".equals(existing.getScope()) && isScheduledScopeAllowed(existing);
     }
 
     /**
@@ -485,9 +430,12 @@ public class PushResource {
      */
     private boolean isScheduledScopeAllowed(PluginPushSchedule task) {
         if ("group".equals(task.getScope())) {
-            return groupDAO.getAllGroups().stream()
-                    .anyMatch(g -> g.getId() != null && g.getId() == task.getGroupId());
+            return groupDAO.canAccessGroup(task.getGroupId());
         }
+        return hasFullDeviceAccess();
+    }
+
+    private boolean hasFullDeviceAccess() {
         return SecurityContext.get().getCurrentUser()
                 .map(u -> u.isSuperAdmin() || u.isAllDevicesAvailable())
                 .orElse(false);

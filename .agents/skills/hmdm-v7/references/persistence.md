@@ -37,7 +37,8 @@ For APK URL normalization use capture-group replacements (e.g., `regexp_replace(
 
 ### SQL safety, MyBatis conventions & exports
 
-- Add `LIMIT 1` or `SELECT EXISTS(...)` on non-unique single-row queries (`UserMapper.hasDeviceAccess`, `DeviceMapper` IMEI/serial/oldNumber/case-insensitive lookups, scalar subqueries) so duplicate rows never throw `TooManyResultsException`.
+- Use `SELECT EXISTS(...)` for access checks and count distinct authorized records when duplicate grants are possible. Use `LIMIT 1` only when any matching row is acceptable. For old numbers, IMEI, serial and case-insensitive device lookups, fetch up to two device IDs before joining groups. Reject ambiguous identities without enrolling a new device or delivering queued commands.
+- Interactive searches use `PaginatedData.isValidPage` at the REST boundary (one-based page, 1–1,000 rows, signed integer offset). Keep export and internal batch sizes independent.
 - Use bind parameters `#{...}` instead of `${...}` for integer IDs; null-guard `sortValue`/`sortDirection` with `'literal'.equals(var)` in MyBatis OGNL; verify filtered collections are non-empty before `<foreach>` inserts; avoid coupling core mappers (`AlertMapper`) to optional plugin tables (`plugin_devicelog_settings`).
 - For CSV exports, set `fetchSize` on MyBatis `Cursor` queries (avoid O(N²) `OFFSET` loops), use `StandardCharsets.UTF_8`, flush `CSVWriter` without closing the servlet `OutputStream`, and sanitize formula prefixes consistently.
 
@@ -62,3 +63,7 @@ Perform post-delete file cleanup (`ApplicationDAO.removeUnusedApks`) and blockin
 Shared application status comes from the owning `customers.master` flag. Keep tenant joins identical in result and count queries. Test local, shared and unrelated records. Validate submitted device group IDs in one customer-scoped query, preserving existing inaccessible memberships.
 
 Keep each plugin's Liquibase SQL inside its own JAR so standalone deployments can load it. Test migration reruns and recovery from an invalid index.
+
+## Asynchronous device identity and status
+
+Capture device and customer IDs when accepting uploads. Revalidate the pair during insertion because numbers can be reassigned. Publish device and configuration status events after transactional writes return. Bound startup scans and configuration reuse to one page, preserve first-match semantics for duplicate telemetry and skip unchanged status writes.

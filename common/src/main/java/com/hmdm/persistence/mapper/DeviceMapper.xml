@@ -32,7 +32,7 @@
         FROM devices
                  LEFT JOIN configurations ON devices.configurationId = configurations.id
                  LEFT JOIN deviceGroups ON devices.id = deviceGroups.deviceId
-                 LEFT JOIN groups ON deviceGroups.groupId = groups.id
+                 LEFT JOIN groups ON deviceGroups.groupId = groups.id AND groups.customerId = devices.customerId
     </sql>
 
     <resultMap id="deviceResult" type="Device">
@@ -139,7 +139,7 @@
         LEFT JOIN applicationVersions ON configurations.mainAppId = applicationVersions.id
         LEFT JOIN applications ON applications.id = applicationVersions.applicationid
         LEFT JOIN deviceGroups ON devices.id = deviceGroups.deviceId
-        LEFT JOIN groups ON deviceGroups.groupId = groups.id
+        LEFT JOIN groups ON deviceGroups.groupId = groups.id AND groups.customerId = devices.customerId
         LEFT JOIN userDeviceGroupsAccess access ON groups.id = access.groupId AND access.userId = users.id
         WHERE devices.customerId = #{customerId}
         AND (users.allDevicesAvailable = TRUE OR NOT access.id IS NULL)
@@ -238,10 +238,49 @@
         </if>
         ) allowedDevicesInner
         ORDER BY sortingValue <if test="'desc'.equalsIgnoreCase(sortDir)">DESC</if>,
-                 searchPriority, LOWER(deviceNumber)
+                 searchPriority DESC, LOWER(deviceNumber)
         OFFSET (#{pageNum} - 1) * #{pageSize}
         LIMIT #{pageSize}
     </sql>
+
+    <select id="getPushTargets" resultType="Device">
+        SELECT d.id, d.number, d.oldNumber
+        FROM devices d
+        <if test="userId != null">
+            INNER JOIN users u ON u.id = #{userId} AND u.customerId = d.customerId
+        </if>
+        <if test="configurationId != null">
+            LEFT JOIN configurations c ON c.id = d.configurationId AND c.customerId = d.customerId
+        </if>
+        WHERE d.customerId = #{customerId} AND d.id &gt; #{afterId}
+        <if test="groupId != null or configurationId != null">
+            AND (
+                <if test="configurationId != null">c.id = #{configurationId}</if>
+                <if test="groupId != null">
+                    <if test="configurationId != null">OR</if>
+                    EXISTS (
+                        SELECT 1 FROM deviceGroups dg
+                        JOIN groups g ON g.id = dg.groupId AND g.customerId = d.customerId
+                        WHERE dg.deviceId = d.id AND g.id = #{groupId}
+                        <if test="userId != null">
+                            AND (u.allDevicesAvailable OR EXISTS (
+                                SELECT 1 FROM userDeviceGroupsAccess a WHERE a.userId = u.id AND a.groupId = g.id
+                            ))
+                        </if>
+                    )
+                </if>
+            )
+        </if>
+        <if test="userId != null and (groupId == null or configurationId != null)">
+            AND (u.allDevicesAvailable OR EXISTS (
+                SELECT 1 FROM deviceGroups dg
+                JOIN groups g ON g.id = dg.groupId AND g.customerId = d.customerId
+                JOIN userDeviceGroupsAccess a ON a.groupId = g.id AND a.userId = u.id
+                WHERE dg.deviceId = d.id
+            ))
+        </if>
+        ORDER BY d.id LIMIT #{limit}
+    </select>
 
     <select id="getAllDevices" parameterType="DeviceSearchRequest" resultMap="deviceResult">
         SELECT devices.id AS deviceId, devices.number, devices.description, devices.lastUpdate,
@@ -265,7 +304,7 @@
         INNER JOIN (<include refid="allowedDevicesSelect"/>) allowedDevices ON allowedDevices.deviceId = devices.id
         LEFT JOIN configurations ON devices.configurationId = configurations.id
         LEFT JOIN deviceGroups ON devices.id = deviceGroups.deviceId
-        LEFT JOIN groups ON deviceGroups.groupId = groups.id
+        LEFT JOIN groups ON deviceGroups.groupId = groups.id AND groups.customerId = devices.customerId
         LEFT JOIN applicationVersions ON configurations.mainAppId = applicationVersions.id
         LEFT JOIN applications ON applications.id = applicationVersions.applicationid
         ORDER BY allowedDevices.sortingValue <if test="'desc'.equalsIgnoreCase(sortDir)">DESC</if>,
@@ -281,7 +320,7 @@
         LEFT JOIN applicationVersions ON configurations.mainAppId = applicationVersions.id
         LEFT JOIN applications ON applications.id = applicationVersions.applicationid
         LEFT JOIN deviceGroups ON devices.id = deviceGroups.deviceId
-        LEFT JOIN groups ON deviceGroups.groupId = groups.id
+        LEFT JOIN groups ON deviceGroups.groupId = groups.id AND groups.customerId = devices.customerId
         LEFT JOIN userDeviceGroupsAccess access ON groups.id = access.groupId AND access.userId = users.id
         WHERE devices.customerId = #{customerId}
         AND (users.allDevicesAvailable = TRUE OR NOT access.id IS NULL)
@@ -386,7 +425,7 @@
         INNER JOIN users ON users.id = #{userId}
         LEFT JOIN deviceStatuses ON devices.id = deviceStatuses.deviceId
         LEFT JOIN deviceGroups ON devices.id = deviceGroups.deviceId
-        LEFT JOIN groups ON deviceGroups.groupId = groups.id
+        LEFT JOIN groups ON deviceGroups.groupId = groups.id AND groups.customerId = devices.customerId
         LEFT JOIN userDeviceGroupsAccess access ON groups.id = access.groupId AND access.userId = users.id
         WHERE devices.customerId = #{customerId}
         <if test="fileStatus != null">
@@ -396,7 +435,7 @@
             AND deviceStatuses.applicationsStatus = #{appStatus}
         </if>
         <if test="minEnrollTime != null">
-            AND devices.enrollTime &gt; #{minEnrollTime}
+            AND devices.enrollTime &gt;= #{minEnrollTime}
         </if>
         <if test="maxEnrollTime != null">
             AND devices.enrollTime &lt; #{maxEnrollTime}
@@ -417,7 +456,7 @@
         LEFT JOIN configurations on devices.configurationId = configurations.id
         LEFT JOIN deviceStatuses ON devices.id = deviceStatuses.deviceId
         LEFT JOIN deviceGroups ON devices.id = deviceGroups.deviceId
-        LEFT JOIN groups ON deviceGroups.groupId = groups.id
+        LEFT JOIN groups ON deviceGroups.groupId = groups.id AND groups.customerId = devices.customerId
         LEFT JOIN userDeviceGroupsAccess access ON groups.id = access.groupId AND access.userId = users.id
         WHERE devices.customerId = #{customerId}
         <if test="fileStatus != null">
@@ -427,7 +466,7 @@
             AND deviceStatuses.applicationsStatus = #{appStatus}
         </if>
         <if test="minEnrollTime != null">
-            AND devices.enrollTime &gt; #{minEnrollTime}
+            AND devices.enrollTime &gt;= #{minEnrollTime}
         </if>
         <if test="maxEnrollTime != null">
             AND devices.enrollTime &lt; #{maxEnrollTime}
@@ -456,22 +495,24 @@
         WHERE devices.number = #{number}
     </select>
 
+    <!-- Bound candidate IDs before joining groups. A second device makes selectOne reject
+         ambiguous identity instead of choosing a tenant or triggering enrollment. -->
     <select id="getDeviceByOldNumber" resultMap="deviceResult">
         <include refid="deviceWithGroupsSelect"/>
-        WHERE devices.id = (SELECT d.id FROM devices d WHERE d.oldNumber = #{number} ORDER BY d.id LIMIT 1)
+        WHERE devices.id IN (SELECT d.id FROM devices d WHERE d.oldNumber = #{number} LIMIT 2)
     </select>
 
     <select id="getDeviceByNumberIgnoreCase" resultMap="deviceResult">
         <include refid="deviceWithGroupsSelect"/>
-        WHERE devices.id = (SELECT d.id FROM devices d WHERE LOWER(d.number) = LOWER(#{number}) ORDER BY d.id LIMIT 1)
+        WHERE devices.id IN (SELECT d.id FROM devices d WHERE LOWER(d.number) = LOWER(#{number}) LIMIT 2)
     </select>
 
     <select id="getDeviceByImeiOrSerial" resultMap="deviceResult">
         <include refid="deviceWithGroupsSelect"/>
-        WHERE devices.id = (
+        WHERE devices.id IN (
             SELECT d.id FROM devices d
             WHERE d.imei = #{number} OR d.infojson -&gt;&gt; 'imei' = #{number} OR d.infojson -&gt;&gt; 'serial' = #{number}
-            ORDER BY d.id LIMIT 1
+            LIMIT 2
         )
     </select>
 
@@ -501,6 +542,7 @@
                      OR
                         EXISTS(SELECT 1
                                FROM deviceGroups
+                                        INNER JOIN groups g ON g.id = deviceGroups.groupId AND g.customerId = devices.customerId
                                         INNER JOIN userDeviceGroupsAccess access
                                                    ON deviceGroups.groupId = access.groupId AND access.userId = users.id
                                WHERE devices.id = deviceGroups.deviceId

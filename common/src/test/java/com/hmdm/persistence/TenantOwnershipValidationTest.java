@@ -67,10 +67,29 @@ class TenantOwnershipValidationTest {
         Configuration cfgWithForeignMainApp = new Configuration();
         cfgWithForeignMainApp.setName("cfg2");
         cfgWithForeignMainApp.setMainAppId(888);
-        when(mapper.countAccessibleApplicationVersions(eq(10), any())).thenReturn(0);
+        when(mapper.accessibleVersionOwners(eq(10), any())).thenReturn(List.of());
 
         assertThrows(SecurityException.class, () -> dao.insertConfiguration(cfgWithForeignMainApp));
         verify(mapper, never()).insertConfiguration(any());
+    }
+
+    @Test
+    void accessibleVersionMustBelongToSubmittedApplication() {
+        ConfigurationMapper mapper = mock(ConfigurationMapper.class);
+        ConfigurationDAO dao = new ConfigurationDAO(mapper, null, null, null, "", null);
+        Application app = new Application();
+        app.setId(20);
+        app.setUsedVersionId(42);
+        Configuration cfg = new Configuration();
+        cfg.setApplications(List.of(app));
+        when(mapper.countAccessibleApplications(eq(10), any())).thenReturn(1);
+        when(mapper.accessibleVersionOwners(eq(10), any())).thenReturn(List.of(new ConfigurationMapper.VersionOwner(42, 21)));
+        assertThrows(SecurityException.class, () -> dao.insertConfiguration(cfg));
+        verify(mapper, never()).insertConfiguration(any());
+        app.setId(21);
+        cfg.setMainAppId(42);
+        dao.insertConfiguration(cfg);
+        verify(mapper).insertConfiguration(cfg);
     }
 
     @Test

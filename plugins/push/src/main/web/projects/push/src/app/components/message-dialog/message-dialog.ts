@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { DialogBase, DialogCommonButtons, DialogTemplate } from 'hmdm-ui-kit';
 import { MessageFormConfig } from '../../config/message-form.config';
 import { toRequestMessageType } from '../../utils/message-type.util';
@@ -8,6 +8,7 @@ import { MessageForm } from '../message-form/message-form';
   selector: 'push-message-dialog',
   templateUrl: './message-dialog.html',
   styleUrl: './message-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, DialogCommonButtons, MessageForm],
 })
 export class MessageDialog extends DialogBase {

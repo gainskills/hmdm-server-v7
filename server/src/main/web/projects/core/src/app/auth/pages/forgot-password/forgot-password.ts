@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -12,6 +12,7 @@ import { TForgotPasswordForm } from '../../types/forgot-password-form.type';
   selector: 'core-forgot-password',
   templateUrl: './forgot-password.html',
   styleUrl: './forgot-password.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ReactiveFormsModule, TranslatePipe, TextInputComponent, MatButtonModule, RouterLink],
 })
 export class ForgotPassword extends BaseComponent implements OnInit {

@@ -24,22 +24,17 @@ package com.hmdm.plugins.devicelog.rest.resource;
 import com.hmdm.persistence.UnsecureDAO;
 import com.hmdm.persistence.domain.Device;
 import com.hmdm.plugin.service.PluginStatusCache;
-import com.hmdm.plugins.devicelog.model.DeviceLogRecord;
 import com.hmdm.plugins.devicelog.persistence.DeviceLogDAO;
 import com.hmdm.plugins.devicelog.rest.json.AppliedDeviceLogRule;
-import com.hmdm.plugins.devicelog.rest.json.DeviceLogFilter;
 import com.hmdm.plugins.devicelog.rest.json.UploadedDeviceLogRecord;
 import com.hmdm.plugins.devicelog.task.InsertDeviceLogRecordsTask;
-import com.hmdm.rest.json.PaginatedData;
 import com.hmdm.rest.json.Response;
 import com.hmdm.security.SecurityContext;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -47,19 +42,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.StreamingOutput;
-import org.glassfish.jersey.media.multipart.ContentDisposition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.text.DateFormat;
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.hmdm.plugins.devicelog.DeviceLogPluginConfigurationImpl.PLUGIN_ID;
 
@@ -151,7 +137,7 @@ public class DeviceLogPublicResource {
     private Response uploadLogsInternal(String deviceNumber,
                 List<UploadedDeviceLogRecord> logs,
                 @Context HttpServletRequest httpRequest) {
-        logger.debug("#uploadLogs: {} => {}", deviceNumber, logs);
+        logger.debug("Received {} log records from device {}", logs == null ? 0 : logs.size(), deviceNumber);
         try {
             final Device dbDevice = this.unsecureDAO.getDeviceByNumber(deviceNumber);
             if (dbDevice == null) {
@@ -175,12 +161,14 @@ public class DeviceLogPublicResource {
                 }
 
                 this.taskRunner.submitTask(
-                        new InsertDeviceLogRecordsTask(deviceNumber, httpRequest.getRemoteAddr(), logs, this.deviceLogDAO)
+                        new InsertDeviceLogRecordsTask(dbDevice.getId(), dbDevice.getCustomerId(), httpRequest.getRemoteAddr(), logs, this.deviceLogDAO)
                 );
                 return Response.OK();
             } finally {
                 SecurityContext.release();
             }
+        } catch (java.util.concurrent.RejectedExecutionException busy) {
+            return Response.ERROR();
         } catch (Exception e) {
             logger.error("Unexpected error when handling uploaded log records", e);
             return Response.INTERNAL_ERROR();

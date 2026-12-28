@@ -15,7 +15,7 @@ public class BaseIPFilter {
 
     public class Net {
         private byte[] value;
-        private byte[] mask = new byte[4];
+        private byte[] mask;
 
         public Net(String net) throws Exception {
             String[] s = net.trim().split("/");
@@ -23,32 +23,21 @@ public class BaseIPFilter {
                 throw new Exception("Wrong network description, should be at most one / sign");
             }
             value = InetAddress.getByName(s[0].trim()).getAddress();
-            if (value.length != 4) {
-                throw new Exception("Only IPv4 network descriptions are supported: " + net);
-            }
-            int maskLength;
-            if (s.length == 1) {
-                // Single IP address
-                maskLength = 32;
-            } else {
-                maskLength = Integer.parseInt(s[1].trim());
-            }
-            if (maskLength < 0 || maskLength > 32) {
+            int maxBits = value.length * 8;
+            int maskLength = s.length == 1 ? maxBits : Integer.parseInt(s[1].trim());
+            if (maskLength < 0 || maskLength > maxBits) {
                 throw new Exception("Invalid CIDR prefix length: " + maskLength);
             }
-            int maskInt = maskLength == 0 ? 0 : (-1 << (32 - maskLength));
-            mask[0] = (byte) (maskInt >>> 24);
-            mask[1] = (byte) (maskInt >>> 16);
-            mask[2] = (byte) (maskInt >>> 8);
-            mask[3] = (byte) maskInt;
-            for (int i = 0; i < 4; i++) {
+            mask = new byte[value.length];
+            for (int i = 0; i < value.length; i++) {
+                int bits = Math.min(8, Math.max(0, maskLength - i * 8));
+                mask[i] = bits == 0 ? 0 : (byte) (0xFF << (8 - bits));
                 value[i] = (byte) (value[i] & mask[i]);
             }
         }
 
         public boolean match(byte[] ip) {
             if (ip.length != mask.length) {
-                logger.warn("Wrong IP address length: " + ip.length);
                 return false;
             }
             for (int i = 0; i < ip.length; i++) {
@@ -144,8 +133,9 @@ public class BaseIPFilter {
         }
         if (isFromProxy) {
             String forwardedIp = request.getHeader(ipHeader);
-            if (forwardedIp != null) {
-                return forwardedIp;
+            if (forwardedIp != null && !forwardedIp.isBlank()) {
+                int comma = forwardedIp.indexOf(',');
+                return (comma >= 0 ? forwardedIp.substring(0, comma) : forwardedIp).trim();
             }
         }
         return request.getRemoteAddr();

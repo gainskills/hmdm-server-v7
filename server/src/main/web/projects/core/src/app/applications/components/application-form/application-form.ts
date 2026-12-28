@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
   WritableSignal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatDivider } from '@angular/material/divider';
@@ -32,6 +33,7 @@ import { TFileUploadResult } from '../../../entity/application/types/file-upload
   selector: 'core-application-form',
   templateUrl: './application-form.html',
   styleUrl: './application-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     Selector,

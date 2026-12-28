@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { provideNgxMask } from 'ngx-mask';
 
 @Component({
@@ -6,6 +6,7 @@ import { provideNgxMask } from 'ngx-mask';
   imports: [],
   template: ` <p>hmdm-ui-kit works!</p> `,
   styles: ``,
+  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [provideNgxMask()],
 })
 export class HmdmUiKit {}

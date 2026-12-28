@@ -104,6 +104,9 @@ public class AuditResource {
                     SecurityContext.get().getCurrentUserName());
             return Response.PERMISSION_DENIED();
         }
+        if (filter == null || !PaginatedData.isValidPage(filter.getPageNum(), filter.getPageSize())) {
+            return Response.ERROR("Invalid pagination");
+        }
         try {
             List<AuditLogRecord> records = this.auditDAO.findAll(filter);
             long count = this.auditDAO.countAll(filter);

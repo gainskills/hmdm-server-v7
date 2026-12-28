@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -10,6 +10,7 @@ import { ControlPanelAppsFacadeService } from '../../services/control-panel-apps
 @Component({
   selector: 'core-cp-app-actions-cell',
   imports: [MatIconModule, MatButtonModule, TranslatePipe, MatTooltip],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <div class="table-action-cells">
       @if (params().data.commonApplication) {

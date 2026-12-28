@@ -127,6 +127,22 @@ class DeviceSummaryAndStatusTest {
     }
 
     @Test
+    void enrollmentWindowsIncludeOnlyTheirLowerBoundary() {
+        var config = new org.apache.ibatis.session.Configuration();
+        config.getTypeAliasRegistry().registerAliases("com.hmdm.persistence.domain");
+        config.addMapper(DeviceMapper.class);
+        var request = new DeviceSummaryRequest();
+        request.setMinEnrollTime(100L);
+        request.setMaxEnrollTime(200L);
+        for (String method : List.of("countAllDevicesForSummary", "countDevicesByConfig")) {
+            String sql = config.getMappedStatement(DeviceMapper.class.getName() + "." + method)
+                    .getBoundSql(request).getSql();
+            assertTrue(sql.contains("devices.enrollTime >= ?"), sql);
+            assertTrue(sql.contains("devices.enrollTime < ?"), sql);
+        }
+    }
+
+    @Test
     void mappersAvoidTempTableCartesianExplosionAndInvalidInClause() throws Exception {
         Path base = Path.of("").toAbsolutePath();
         if (!Files.isDirectory(base.resolve("src/main/java/com/hmdm/persistence/mapper"))) {

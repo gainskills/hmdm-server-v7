@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { BaseCellRenderer, MatButtonModule, MatIconModule, TranslatePipe } from 'hmdm-ui-kit';
@@ -17,6 +17,7 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
     HasPermissionDirective,
   ],
   templateUrl: './versions-action-cell.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './versions-action-cell.scss',
 })
 export class VersionsActionCell extends BaseCellRenderer<TVersionDTO, null> {
@@ -47,8 +48,6 @@ export class VersionsActionCell extends BaseCellRenderer<TVersionDTO, null> {
   }
 
   onEditClick(): void {
-    console.log('Edit version clicked for version:', this.params().data);
-
     this.versionDialogService.openEditVersionDialog(this.params().data);
   }
 }

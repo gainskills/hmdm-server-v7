@@ -1,4 +1,4 @@
-import { Component, input, InputSignal } from '@angular/core';
+import { Component, input, InputSignal, ChangeDetectionStrategy } from '@angular/core';
 import { ChartConfiguration, ChartType, Plugin } from 'chart.js';
 import { BaseChartDirective } from 'ng2-charts';
 
@@ -17,6 +17,7 @@ import { BaseChartDirective } from 'ng2-charts';
   selector: 'hmdm-chart',
   imports: [BaseChartDirective],
   templateUrl: './chart.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './chart.scss',
 })
 export class Chart {

@@ -85,7 +85,11 @@ The plugin is built as a standalone WAR file and accompanied by its XML config f
 
 ## Building as WAR
 
-To build the plugin as WAR:
+The simple plugin template provides the `war` profile. The six built-in plugin
+POMs declare JAR packaging. Running `-P war` on those POMs alone will not build
+a standalone ZIP. Use matching standalone artifacts from your plugin distributor.
+
+To build a plugin generated from the simple template as a WAR:
 - Remove the plugin dependency from `server/pom.xml`.
 - run the command
 
@@ -101,6 +105,30 @@ To deploy the plugin, copy it to the `/var/lib/tomcat11` directory and unzip.
 
 The plugin should be available within a few seconds once Tomcat deploys the plugin web application. Reload the 
 Headwind MDM web application to make the plugin available in **Functions** and **Settings** menus.
+
+### MQTT delivery from standalone plugins
+
+Deploy the plugin and core on the same trusted Tomcat host. The plugin context
+needs `crossContext="true"` to access core configuration and its MQTT publisher.
+The default core path is `/`. For a core deployed at `/mdm`, use this in the
+plugin's context XML, preserving any other parameters.
+
+```xml
+<Context crossContext="true">
+    <Parameter name="core.context.path" value="/mdm"/>
+</Context>
+```
+
+Push, Messaging, Device Info and Device Log use the core publisher. Custom plugins
+using these notification bindings should pass their own servlet context to
+`new NotificationEngineSelectorModule(context)`. Keep the MQTT broker and publisher
+lifecycle in the core WAR. Only deploy trusted applications with cross-context access.
+
+To verify deployment, send a harmless test message to one MQTT-connected test device
+and check delivery before and after redeploying the core WAR. If the plugin reports
+`Core MQTT publisher unavailable`, check the configured path, cross-context access
+and core startup logs. Standalone plugins persist polling messages in PostgreSQL. Only the core WAR
+owns active long polls, so delivery can wait until the device's next poll.
 
 ## Troubleshooting
 

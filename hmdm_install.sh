@@ -49,14 +49,23 @@ SMTP_PASSWORD=
 SMTP_FROM=
 
 install_soft() {
-    read -e -p "Install missing package(s) automatically? (Y/n)?" -n 1 -r
+    local package=$1
+    read -e -p "Install missing $package automatically? (Y/n)? " -n 1 -r
     echo
     if [[ ! "$REPLY" =~ ^[Yy]$ ]]; then
-        echo "Please run: apt install $1"
+        echo "Install $package before continuing. See BUILD.md."
         exit 1
     fi
-    apt update
-    apt install -y tomcat10 postgresql vim
+    apt update || exit 1
+    if [[ "$package" == tomcat ]]; then
+        # Prefer 11 on distributions that ship it. Ubuntu 24.04 supplies Tomcat 10.1.
+        if apt-cache show tomcat11 >/dev/null 2>&1; then
+            package=tomcat11
+        else
+            package=tomcat10
+        fi
+    fi
+    apt install -y "$package" || exit 1
     detect_tomcat
 }
 
@@ -86,6 +95,10 @@ if ! which psql > /dev/null; then
         echo "PostgreSQL installation did not provide psql; aborting."
         exit 1
     fi
+fi
+
+if [[ -z "$TOMCAT_HOME" ]] && ! getent passwd tomcat >/dev/null; then
+    install_soft tomcat
 fi
 
 # Check if tomcat user exists
@@ -235,7 +248,7 @@ read -rs -p "PostgreSQL password: " SQL_PASS
 echo
 
 run_psql() {
-    PGPASSWORD="$SQL_PASS" psql -h "$SQL_HOST" -p "$SQL_PORT" -U "$SQL_USER" -d "$SQL_BASE" "$@"
+    PGPASSWORD="$SQL_PASS" psql -X -v ON_ERROR_STOP=1 -h "$SQL_HOST" -p "$SQL_PORT" -U "$SQL_USER" -d "$SQL_BASE" "$@"
 }
 
 # Check the PostgreSQL access
@@ -245,19 +258,13 @@ if ! echo "SELECT 1" | run_psql > /dev/null 2>&1; then
     exit 1
 fi
 
-TABLE_EXISTS=$(echo "\dt users" | run_psql 2>&1 | grep public || true)
-if [ ! -z "$TABLE_EXISTS" ]; then
+TABLE_EXISTS=$(echo "SELECT to_regclass('public.users') IS NOT NULL" | run_psql -At) || exit 1
+if [[ "$TABLE_EXISTS" == t ]]; then
     echo "The database is already setup."
     echo "To re-deploy Headwind MDM, the database needs to be cleared."
     echo "Clear the database? ALL DATA WILL BE LOST!"
     read -e -p "Type \"erase\" to clear the database and continue setup: " RESPONSE
-    if [ "$RESPONSE" == "erase" ]; then
-        if ! echo "DROP TABLE IF EXISTS alerts, applicationfilestocopytemp, applications, applicationversions, applicationversionstemp, configurationapplicationparameters, configurationapplications, configurationapplicationsettings, configurationfiles, configurations, customers, databasechangelog, databasechangeloglock, deviceapplicationsettings, devicegroups, devices, devicestatuses, groups, icons, licenses, pendingpushes, pendingsignup, permissions, plugin_apuppet_data, plugin_apuppet_settings, plugin_audit_log, plugin_deviceinfo_deviceparams, plugin_deviceinfo_deviceparams_device, plugin_deviceinfo_deviceparams_gps, plugin_deviceinfo_deviceparams_mobile, plugin_deviceinfo_deviceparams_mobile2, plugin_deviceinfo_deviceparams_wifi, plugin_deviceinfo_settings, plugin_devicelocations_history, plugin_devicelocations_latest, plugin_devicelocations_settings, plugin_devicelog_log, plugin_devicelog_setting_rule_devices, plugin_devicelog_settings, plugin_devicelog_settings_rules, plugin_devicereset_status, plugin_knox_rules, plugin_messaging_messages, plugin_openvpn_defaults, plugin_photo_photo, plugin_photo_photo_places, plugin_photo_places, plugin_photo_settings, plugin_push_messages, plugin_push_schedule, plugin_urlfilter_lists, plugins, pluginsdisabled, pushmessages, sessions, settings, trialkey, usagestats, uploadedfiles, userconfigurationaccess, userdevicegroupsaccess, userhints, userhinttypes, userrolepermissions, userroles, userrolesettings, users CASCADE" | run_psql >/dev/null 2>&1; then
-            echo "ERROR: failed to clear the database!" >&2
-            exit 1
-        fi
-        echo "Database has been cleared."
-    else
+    if [[ "$RESPONSE" != erase ]]; then
         echo "Headwind MDM installation aborted"
         exit 1
     fi
@@ -300,7 +307,7 @@ echo
 
 read -e -p "Protocol (http|https) [$DEFAULT_PROTOCOL]: " -i "$DEFAULT_PROTOCOL" PROTOCOL
 while [ -z "$BASE_DOMAIN" ]; do
-    read -e -p "Domain name or public IP (e.g. example.com): " -i "$DEFAULT_BASE_DOMAIN" BASE_DOMAIN
+    read -e -p "Domain name or public IP (e.g. example.com): " -i "$DEFAULT_BASE_DOMAIN" BASE_DOMAIN || exit 1
     if [ -z "$BASE_DOMAIN" ]; then
         echo "Please enter a non-empty domain name"
     fi
@@ -339,6 +346,10 @@ else
     TOMCAT_DEPLOY_PATH="${TOMCAT_DEPLOY_PATH//\//#}"
 fi
 
+case "$TOMCAT_DEPLOY_PATH" in
+    ""|.|..) echo "Invalid project path" >&2; exit 1 ;;
+esac
+
 if [[ ! -z "$PORT" ]]; then
     BASE_HOST="$BASE_DOMAIN:$PORT"
 else
@@ -370,16 +381,16 @@ done
 
 # Logger configuration
 sed "s|_BASE_DIRECTORY_|$(sed_escape_repl "$LOCATION")|g" ./install/logback_template.xml > "$LOCATION/logback-hmdm.xml" || exit 1
-chown "$TOMCAT_USER:$TOMCAT_USER" "$LOCATION/logback-hmdm.xml"
+chown "$TOMCAT_USER:$TOMCAT_USER" "$LOCATION/logback-hmdm.xml" || exit 1
 
-cp -r ./install/emails "$LOCATION"
-chown -R "$TOMCAT_USER:$TOMCAT_USER" "$LOCATION/emails"
+cp -r ./install/emails "$LOCATION" || exit 1
+chown -R "$TOMCAT_USER:$TOMCAT_USER" "$LOCATION/emails" || exit 1
 
 if [ ! -d "$SCRIPT_LOCATION" ]; then
     mkdir -p "$SCRIPT_LOCATION" || exit 1
 fi
-cp ./cpu_monitor.sh "$SCRIPT_LOCATION"
-cp ./update-web-app.sh "$SCRIPT_LOCATION"
+cp ./cpu_monitor.sh "$SCRIPT_LOCATION" || exit 1
+bash ./install/install-updater.sh "$SCRIPT_LOCATION" "$TOMCAT_HOME" "$TOMCAT_SERVICE" "$LOCATION/files" "$TOMCAT_DEPLOY_PATH.war" "$INSTALL_FLAG_FILE" || exit 1
 
 # Prepare the XML config
 if [ ! -f ./install/context_template.xml ]; then
@@ -455,59 +466,54 @@ render_context_template() {
     done
 }
 
-# Removing old application if required
-if [ -d $TOMCAT_HOME/webapps/$TOMCAT_DEPLOY_PATH ]; then
-    rm -rf $TOMCAT_HOME/webapps/$TOMCAT_DEPLOY_PATH > /dev/null 2>&1
-    rm -f $TOMCAT_HOME/webapps/$TOMCAT_DEPLOY_PATH.war > /dev/null 2>&1
-    echo "Waiting for undeploying the previous version"
-    for i in {1..10}; do
-        echo -n "."
-        sleep 1
-    done
-    echo
-fi
-
-echo "Copying required libraries to $TOMCAT_HOME/lib ..."
-cp "$LIB_DIR"/*.jar "$TOMCAT_HOME/lib/" || exit 1
-# Restart to load new libraries
-service $TOMCAT_SERVICE restart
-sleep 5
-
 TOMCAT_CONFIG_PATH=$TOMCAT_HOME/conf/$TOMCAT_ENGINE/$TOMCAT_HOST
-if [ ! -d $TOMCAT_CONFIG_PATH ]; then
-    mkdir -p $TOMCAT_CONFIG_PATH || exit 1
-    chown root:$TOMCAT_USER $TOMCAT_CONFIG_PATH
+if [ ! -d "$TOMCAT_CONFIG_PATH" ]; then
+    mkdir -p "$TOMCAT_CONFIG_PATH" || exit 1
+    chown root:"$TOMCAT_USER" "$TOMCAT_CONFIG_PATH" || exit 1
     chmod 750 "$TOMCAT_CONFIG_PATH" || exit 1
 fi
 context_file="$TOMCAT_CONFIG_PATH/$TOMCAT_DEPLOY_PATH.xml"
-if ! (
-    set -o pipefail
-    umask 027
-    tmp_context=$(mktemp "$TOMCAT_CONFIG_PATH/.context.XXXXXXXX") || exit 1
-    trap 'rm -f "$tmp_context" "$tmp_context~"' EXIT
-    render_context_template < ./install/context_template.xml > "$tmp_context" || exit 1
-    chown root:"$TOMCAT_USER" "$tmp_context" || exit 1
-    chmod 640 "$tmp_context" || exit 1
-    # Replace both legacy files without writing secrets into their old inodes.
-    cp -p "$tmp_context" "$tmp_context~" || exit 1
-    mv -fT "$tmp_context~" "$context_file~" || exit 1
-    mv -fT "$tmp_context" "$context_file" || exit 1
-); then
-    echo "Failed to create Tomcat config file $context_file!"
-    exit 1
-fi
+
+# Stage files privately before touching the running deployment or database.
+stage=$(mktemp -d "$TOMCAT_CONFIG_PATH/.install.XXXXXXXX") || exit 1
+trap 'rm -rf -- "$stage"' EXIT
+tmp_sql="$stage/init.sql"
+tmp_war="$stage/launcher.war"
+tmp_context="$stage/context.xml"
+sed "s|_HMDM_BASE_|$(sed_escape_repl "$(sql_escape_literal "$LOCATION")")|g; s|_HMDM_VERSION_|$(sed_escape_repl "$(sql_escape_literal "$CLIENT_VERSION")")|g; s|_HMDM_APK_|$(sed_escape_repl "$(sql_escape_literal "$CLIENT_APK")")|g; s|_ADMIN_EMAIL_|$(sed_escape_repl "$(sql_escape_literal "$ADMIN_EMAIL")")|g;" "./install/sql/hmdm_init.$LANGUAGE.sql" > "$tmp_sql" || exit 1
+cp -- "$SERVER_WAR" "$tmp_war" || exit 1
+chmod 644 "$tmp_war" || exit 1
+python3 -I ./install/check-war.py "$tmp_war" || exit 1
+render_context_template < ./install/context_template.xml > "$tmp_context" || exit 1
+chown root:"$TOMCAT_USER" "$tmp_context" || exit 1
+chmod 640 "$tmp_context" || exit 1
+cp -p "$tmp_context" "$tmp_context~" || exit 1
+
+# Keep auto-deploy from starting Liquibase while replacing the old deployment.
+service "$TOMCAT_SERVICE" stop || exit 1
+cp "$LIB_DIR"/*.jar "$TOMCAT_HOME/lib/" || exit 1
+rm -rf -- "$TOMCAT_HOME/webapps/$TOMCAT_DEPLOY_PATH" || exit 1
+mv -fT "$tmp_context~" "$context_file~" || exit 1
+mv -fT "$tmp_context" "$context_file" || exit 1
 echo "Tomcat config file created: $context_file"
 
 echo "Deploying $SERVER_WAR to Tomcat: $TOMCAT_HOME/webapps/$TOMCAT_DEPLOY_PATH.war"
-rm -f $INSTALL_FLAG_FILE > /dev/null 2>&1
-cp $SERVER_WAR $TOMCAT_HOME/webapps/$TOMCAT_DEPLOY_PATH.war
-chmod 644 $TOMCAT_HOME/webapps/$TOMCAT_DEPLOY_PATH.war
+rm -f -- "$INSTALL_FLAG_FILE" || exit 1
+mv -fT "$tmp_war" "$TOMCAT_HOME/webapps/$TOMCAT_DEPLOY_PATH.war" || exit 1
+if [[ "$TABLE_EXISTS" == t ]]; then
+    if ! echo "DROP TABLE IF EXISTS alerts, applicationfilestocopytemp, applications, applicationversions, applicationversionstemp, configurationapplicationparameters, configurationapplications, configurationapplicationsettings, configurationfiles, configurations, customers, databasechangelog, databasechangeloglock, deviceapplicationsettings, devicegroups, devices, devicestatuses, groups, icons, licenses, pendingpushes, pendingsignup, permissions, plugin_apuppet_data, plugin_apuppet_settings, plugin_audit_log, plugin_deviceinfo_deviceparams, plugin_deviceinfo_deviceparams_device, plugin_deviceinfo_deviceparams_gps, plugin_deviceinfo_deviceparams_mobile, plugin_deviceinfo_deviceparams_mobile2, plugin_deviceinfo_deviceparams_wifi, plugin_deviceinfo_settings, plugin_devicelocations_history, plugin_devicelocations_latest, plugin_devicelocations_settings, plugin_devicelog_log, plugin_devicelog_setting_rule_devices, plugin_devicelog_settings, plugin_devicelog_settings_rules, plugin_devicereset_status, plugin_knox_rules, plugin_messaging_messages, plugin_openvpn_defaults, plugin_photo_photo, plugin_photo_photo_places, plugin_photo_places, plugin_photo_settings, plugin_push_messages, plugin_push_schedule, plugin_urlfilter_lists, plugins, pluginsdisabled, pushmessages, sessions, settings, trialkey, usagestats, uploadedfiles, userconfigurationaccess, userdevicegroupsaccess, userhints, userhinttypes, userrolepermissions, userroles, userrolesettings, users CASCADE" | run_psql >/dev/null 2>&1; then
+        echo "ERROR: failed to clear the database!" >&2
+        exit 1
+    fi
+    echo "Database has been cleared."
+fi
+service "$TOMCAT_SERVICE" start || exit 1
 
 # Waiting until the end of deployment
 SUCCESSFUL_DEPLOY=0
 for i in {1..120}; do
-    if [ -f $INSTALL_FLAG_FILE ]; then
-        if [[ $(< $INSTALL_FLAG_FILE) == "OK" ]]; then
+    if [ -f "$INSTALL_FLAG_FILE" ]; then
+        if [[ $(< "$INSTALL_FLAG_FILE") == "OK" ]]; then
             SUCCESSFUL_DEPLOY=1
         else
             SUCCESSFUL_DEPLOY=0
@@ -518,7 +524,7 @@ for i in {1..120}; do
     sleep 1
 done
 echo
-rm -f $INSTALL_FLAG_FILE > /dev/null 2>&1
+rm -f -- "$INSTALL_FLAG_FILE" || exit 1
 if [ $SUCCESSFUL_DEPLOY -ne 1 ]; then
     echo "ERROR: failed to deploy WAR file!"
     echo "Please check $TOMCAT_HOME/logs/catalina.out for details."
@@ -526,14 +532,8 @@ if [ $SUCCESSFUL_DEPLOY -ne 1 ]; then
 fi
 echo "Deployment successful, initializing the database..."
 
-# Initialize database
-if ! (
-    umask 077
-    tmp_sql=$(mktemp) || exit 1
-    trap 'rm -f "$tmp_sql"' EXIT
-    sed "s|_HMDM_BASE_|$(sed_escape_repl "$(sql_escape_literal "$LOCATION")")|g; s|_HMDM_VERSION_|$(sed_escape_repl "$(sql_escape_literal "$CLIENT_VERSION")")|g; s|_HMDM_APK_|$(sed_escape_repl "$(sql_escape_literal "$CLIENT_APK")")|g; s|_ADMIN_EMAIL_|$(sed_escape_repl "$(sql_escape_literal "$ADMIN_EMAIL")")|g;" "./install/sql/hmdm_init.$LANGUAGE.sql" > "$tmp_sql" || exit 1
-    run_psql < "$tmp_sql" > /dev/null 2>&1 || exit 1
-); then
+# Liquibase has created the schema. Apply all seed statements together.
+if ! run_psql --single-transaction -f "$tmp_sql" > /dev/null 2>&1; then
     echo "ERROR: failed to execute SQL script!"
     exit 1
 fi
@@ -541,11 +541,11 @@ fi
 
 # Restarting Tomcat to initialize plugins properly
 echo "Reloading the database..."
-service $TOMCAT_SERVICE restart
+service "$TOMCAT_SERVICE" restart || exit 1
 SUCCESSFUL_DEPLOY=0
 for i in {1..120}; do
-    if [ -f $INSTALL_FLAG_FILE ]; then
-        if [[ $(< $INSTALL_FLAG_FILE) == "OK" ]]; then
+    if [ -f "$INSTALL_FLAG_FILE" ]; then
+        if [[ $(< "$INSTALL_FLAG_FILE") == "OK" ]]; then
             SUCCESSFUL_DEPLOY=1
         else
             SUCCESSFUL_DEPLOY=0
@@ -556,7 +556,7 @@ for i in {1..120}; do
     sleep 1
 done
 echo
-rm -f $INSTALL_FLAG_FILE > /dev/null 2>&1
+rm -f -- "$INSTALL_FLAG_FILE" || exit 1
 if [ $SUCCESSFUL_DEPLOY -ne 1 ]; then
     echo "ERROR: failed to start Headwind MDM!"
     echo "Please check $TOMCAT_HOME/logs/catalina.out for details."
@@ -649,7 +649,7 @@ if [[ "$REPLY" =~ ^[Yy]$ ]]; then
                 {
                     printf '%s' "${original%%"$connector"*}"
                     cat <<CONNECTOR
-<Connector port="8443" protocol="org.apache.coyote.http11.Http11NioProtocol" maxThreads="150" SSLEnabled="true" maxParameterCount="1000">
+<Connector port="8443" protocol="org.apache.coyote.http11.Http11NioProtocol" maxThreads="150" SSLEnabled="true" maxParameterCount="1000" compression="on" compressibleMimeType="text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json,image/svg+xml">
         <UpgradeProtocol className="org.apache.coyote.http2.Http2Protocol" />
         <SSLHostConfig>
             <Certificate certificateKeyFile="$(xml_escape_attr "$TOMCAT_HOME/ssl/$BASE_DOMAIN.key.pem")" certificateFile="$(xml_escape_attr "$TOMCAT_HOME/ssl/$BASE_DOMAIN.fullchain.pem")" />
@@ -706,7 +706,7 @@ fi
 # Download required files
 read -e -p "Move required APKs from h-mdm.com to your server [Y/n]?: " -i "Y" REPLY
 if [[ "$REPLY" =~ ^[Yy]$ ]]; then
-    FILES=$(echo "SELECT url FROM applicationversions WHERE url IS NOT NULL" | run_psql 2>/dev/null | tail -n +3 | head -n -2)
+    FILES=$(echo "SELECT url FROM applicationversions WHERE url IS NOT NULL" | run_psql -At) || exit 1
     CURRENT_DIR=$(pwd)
     cd "$LOCATION/files" || exit 1
     DOWNLOAD_FAILED=0
@@ -725,7 +725,7 @@ if [[ "$REPLY" =~ ^[Yy]$ ]]; then
     fi
     if (( DOWNLOAD_FAILED == 0 )); then
         ESC_URL=$(sql_escape_literal "$PROTOCOL://$BASE_HOST$BASE_PATH")
-        echo "UPDATE applicationversions SET url=REPLACE(url, 'https://h-mdm.com', '$ESC_URL') WHERE url IS NOT NULL" | run_psql >/dev/null 2>&1
+        echo "UPDATE applicationversions SET url=REPLACE(url, 'https://h-mdm.com', '$ESC_URL') WHERE url IS NOT NULL" | run_psql >/dev/null 2>&1 || exit 1
     else
         echo "WARNING: skipping applicationversions URL rewrite because one or more APK downloads failed." >&2
     fi

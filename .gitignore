@@ -35,6 +35,3 @@ plugins/pom.xml.bak
 test/
 !**/src/test/
 webtarget/
-
-# Native federation files
-**/tsconfig.federation.json

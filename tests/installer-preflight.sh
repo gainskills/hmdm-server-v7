@@ -10,6 +10,24 @@ touch lib/example-1.jar server/target/launcher.war
 cp "$root/install/check-shared-libs.sh" "$root/install/check-mqtt-uri.py" install/
 unset MQTT_SERVER_URI MQTT_DEVICE_URI MQTT_EXTERNAL SSL_PEM_CONFIG_PATH
 
+# Isolate package selection from the host's apt repositories and services.
+awk '/^install_soft\(\)/ { copy=1 } copy {print} copy && /^}/ {exit}' "$root/hmdm_install.sh" > packages.sh
+(
+    source packages.sh
+    apt() { echo "$*" >> calls; }
+    apt-cache() { [[ $2 == tomcat11 && $available == 11 ]]; }
+    detect_tomcat() { :; }
+    for available in 11 10; do
+        TOMCAT_HOME=
+        : > calls
+        install_soft tomcat <<< y
+        grep -Fxq "install -y tomcat$available" calls || exit 1
+    done
+    : > calls
+    install_soft postgresql <<< y
+    grep -Fxq 'install -y postgresql' calls || exit 1
+) || { echo 'Unexpected automatic package selection' >&2; exit 1; }
+
 # Exercise the real preflight without host probes, prompts or database access.
 awk '
     /^# Search for the WAR/ { start=1 }

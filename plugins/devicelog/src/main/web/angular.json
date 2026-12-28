@@ -16,7 +16,11 @@
       "architect": {
         "build": {
           "builder": "@angular-architects/native-federation:build",
-          "options": {},
+          "options": {
+            "entryPoints": ["projects/devicelog/src/main.ts"],
+            "projectName": "devicelog",
+            "tsConfig": "projects/devicelog/tsconfig.federation.json"
+          },
           "configurations": {
             "production": {
               "target": "devicelog:esbuild:production"
@@ -34,7 +38,10 @@
             "target": "devicelog:serve-original:development",
             "rebuildDelay": 0,
             "dev": true,
-            "port": 0
+            "port": 0,
+            "entryPoints": ["projects/devicelog/src/main.ts"],
+            "projectName": "devicelog",
+            "tsConfig": "projects/devicelog/tsconfig.federation.json"
           }
         },
         "extract-i18n": {
@@ -56,7 +63,7 @@
           }
         },
         "esbuild": {
-          "builder": "@angular-devkit/build-angular:application",
+          "builder": "@angular/build:application",
           "options": {
             "browser": "projects/devicelog/src/main.ts",
             "polyfills": ["zone.js", "es-module-shims"],

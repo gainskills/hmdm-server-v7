@@ -8,6 +8,7 @@ import {
   output,
   OutputEmitterRef,
   Signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -30,6 +31,7 @@ import { TCustomerFormValue } from '../../types/customer-form-value.type';
   selector: 'core-customer-form',
   templateUrl: './customer-form.html',
   styleUrl: './customer-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     TextInputComponent,

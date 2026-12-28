@@ -4,9 +4,8 @@
   "compileOnSave": false,
   "compilerOptions": {
     "strict": true,
-    "baseUrl": ".",
     "paths": {
-      "hmdm-ui-kit": ["dist/hmdm-ui-kit"]
+      "hmdm-ui-kit": ["./dist/hmdm-ui-kit"]
     },
     "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": true,

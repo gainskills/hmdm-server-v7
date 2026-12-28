@@ -1,4 +1,4 @@
-import { Component, HostListener, inject, OnInit } from '@angular/core';
+import { Component, HostListener, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute } from '@angular/router';
@@ -12,6 +12,7 @@ import { TPasswordResetForm } from '../../types/password-reset-form.type';
   selector: 'core-reset-password',
   templateUrl: './reset-password.html',
   styleUrl: './reset-password.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     TranslatePipe,
@@ -38,9 +39,11 @@ export class ResetPassword extends BaseComponent implements OnInit {
       .subscribe({
         next: () => {
           this.formGroup = this.formConfig.getFormGroup();
-          this.formGroup.controls.newPassword.valueChanges.pipe(this.untilDestroyed()).subscribe(() => {
-            this.formGroup?.controls.confirm.updateValueAndValidity();
-          });
+          this.formGroup.controls.newPassword.valueChanges
+            .pipe(this.untilDestroyed())
+            .subscribe(() => {
+              this.formGroup?.controls.confirm.updateValueAndValidity();
+            });
           this.isLoading = false;
         },
         error: () => {

@@ -64,14 +64,26 @@ public class EventListenerModule {
         this.eventService.addEventListener(new ConfigurationUpdatedEventListener(deviceMapper, deviceStatusService));
 
         executorService.submit(() -> {
-            List<Integer> deviceIds = this.deviceMapper.getAllDeviceIds();
-            for (Integer deviceId : deviceIds) {
-                if (executorService.isShutdown() || Thread.currentThread().isInterrupted()) return;
-                try {
-                    this.deviceStatusService.recalcDeviceStatuses(deviceId);
-                } catch (Exception e) {
-                    logger.warn("Failed to recalculate statuses for device: {}", deviceId, e);
+            try {
+                int after = 0;
+                while (!executorService.isShutdown() && !Thread.currentThread().isInterrupted()) {
+                    List<Integer> deviceIds = deviceMapper.getDeviceIdsAfter(after);
+                    if (deviceIds.isEmpty()) break;
+                    var batch = new DeviceStatusService.ConfigurationBatch();
+                    for (Integer deviceId : deviceIds) {
+                        if (executorService.isShutdown() || Thread.currentThread().isInterrupted()) return;
+                        try {
+                            this.deviceStatusService.recalcDeviceStatuses(deviceId, batch);
+                        } catch (Exception e) {
+                            logger.warn("Failed to recalculate statuses for device: {}", deviceId, e);
+                        }
+                    }
+                    after = deviceIds.getLast();
                 }
+            } catch (RuntimeException e) {
+                logger.error("Device status scan failed", e);
+            } finally {
+                executorService.shutdown();
             }
         });
     }

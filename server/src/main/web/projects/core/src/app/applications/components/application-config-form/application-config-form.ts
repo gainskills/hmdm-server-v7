@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import {
   Component,
   InputSignal,
@@ -7,6 +6,7 @@ import {
   input,
   output,
   signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { MatFormFieldModule, MatSelectModule, TOption, TranslatePipe, MatInput } from 'hmdm-ui-kit';
 import { TAppConfigurationDTO } from '../../../entity/configuration/types/app-configuration-dto.type';
@@ -34,7 +34,8 @@ export interface TSimpleApplication {
   selector: 'core-application-config-form',
   templateUrl: './application-config-form.html',
   styleUrl: './application-config-form.scss',
-  imports: [CommonModule, MatSelectModule, MatFormFieldModule, TranslatePipe, MatCheckbox],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [MatSelectModule, MatFormFieldModule, TranslatePipe, MatCheckbox],
 })
 export class ApplicationConfigForm {
   configurations: InputSignal<TConfigurationWithSelection[]> = input.required();
@@ -122,8 +123,6 @@ export class ApplicationConfigForm {
   }
 
   onConfigurationSelectionChange(configId: number, checked: boolean): void {
-    console.log(checked, 'ab');
-
     const updatedConfigs = this.configurations().map((config) =>
       config.configurationId === configId ? { ...config, selected: checked } : config,
     );
@@ -141,8 +140,6 @@ export class ApplicationConfigForm {
   }
 
   onConfigurationActionChange(configId: number, action: number): void {
-    console.log(action);
-
     const updatedConfigs = this.configurations().map((config) =>
       config.configurationId === configId
         ? {

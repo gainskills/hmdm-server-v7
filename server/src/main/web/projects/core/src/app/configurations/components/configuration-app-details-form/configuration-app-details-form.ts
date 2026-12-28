@@ -1,4 +1,12 @@
-import { Component, input, InputSignal, OnInit, output, OutputEmitterRef } from '@angular/core';
+import {
+  Component,
+  input,
+  InputSignal,
+  OnInit,
+  output,
+  OutputEmitterRef,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { BaseComponent, Checkbox, TextInputComponent, TranslatePipe } from 'hmdm-ui-kit';
 import {
@@ -10,6 +18,7 @@ import {
   selector: 'core-configuration-app-details-form',
   templateUrl: './configuration-app-details-form.html',
   styleUrl: './configuration-app-details-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ReactiveFormsModule, Checkbox, TextInputComponent, TranslatePipe],
 })
 export class ConfigurationAppDetailsForm extends BaseComponent implements OnInit {

@@ -26,6 +26,8 @@ import com.google.common.io.BaseEncoding;
 import com.hmdm.rest.json.Response;
 import com.hmdm.rest.json.SyncResponseInt;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -35,8 +37,12 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.util.regex.Pattern;
 
 public class CryptoUtil {
+    private static final Logger logger = LoggerFactory.getLogger(CryptoUtil.class);
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final Pattern WHITESPACE = Pattern.compile("\\s");
 
     private static final char[] hexArray = "0123456789abcdef".toCharArray();
 
@@ -84,9 +90,8 @@ public class CryptoUtil {
         MessageDigest md = MessageDigest.getInstance("MD5");
         try (InputStream is = new BufferedInputStream(fileContent);
              DigestInputStream dis = new DigestInputStream(is, md)) {
-            /* Read decorated stream (dis) to EOF as normal... */
-            int b;
-            while ((b = dis.read()) != -1) {
+            byte[] buffer = new byte[65536];
+            while (dis.read(buffer) != -1) {
                 // digest will consume the content when read() called
             }
         }
@@ -128,14 +133,13 @@ public class CryptoUtil {
     }
 
     public static String getDataSignature(String hashSecret, Object data) {
-        ObjectMapper objectMapper = new ObjectMapper();
         String s = "";
         try {
-            s = objectMapper.writeValueAsString(data);
+            s = OBJECT_MAPPER.writeValueAsString(data);
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.warn("Failed to serialize data for signature", e);
         }
-        s = s.replaceAll("\\s", "");
+        s = WHITESPACE.matcher(s).replaceAll("");
         String signature = CryptoUtil.getSHA1String(hashSecret + s);
         return signature;
     }

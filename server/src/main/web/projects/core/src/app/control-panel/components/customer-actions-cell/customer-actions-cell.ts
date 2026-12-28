@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -10,6 +10,7 @@ import { TCustomer } from '../../types/customer.type';
 @Component({
   selector: 'core-customer-actions-cell',
   imports: [MatIconModule, MatButtonModule, TranslatePipe, MatTooltip],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <div class="table-action-cells">
       <button matIconButton [matTooltip]="'button.change' | translate" (click)="onEditClick()">
@@ -25,7 +26,11 @@ import { TCustomer } from '../../types/customer.type';
       <button matIconButton [matTooltip]="'button.login' | translate" (click)="onLoginAsClick()">
         <mat-icon>login</mat-icon>
       </button>
-      <button matIconButton [matTooltip]="'button.cleanup.files' | translate" (click)="onCleanupClick()">
+      <button
+        matIconButton
+        [matTooltip]="'button.cleanup.files' | translate"
+        (click)="onCleanupClick()"
+      >
         <mat-icon>cleaning_services</mat-icon>
       </button>
       <button matIconButton [matTooltip]="'button.delete' | translate" (click)="onDeleteClick()">

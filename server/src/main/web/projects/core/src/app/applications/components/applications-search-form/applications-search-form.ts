@@ -1,4 +1,4 @@
-import { Component, inject, input, InputSignal } from '@angular/core';
+import { Component, inject, input, InputSignal, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import {
   Checkbox,
@@ -13,6 +13,7 @@ import { ApplicationFacadeService } from '../../services/application-facade.serv
   selector: 'core-applications-search-form',
   templateUrl: './applications-search-form.html',
   styleUrl: './applications-search-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     Checkbox,
     TranslatePipe,

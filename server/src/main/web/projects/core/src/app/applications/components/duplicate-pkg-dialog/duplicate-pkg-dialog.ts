@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -25,6 +25,7 @@ export type TDuplicatePkgDialogResult =
   selector: 'core-duplicate-pkg-dialog',
   templateUrl: './duplicate-pkg-dialog.html',
   styleUrl: './duplicate-pkg-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     DialogTemplate,
     MatButtonModule,

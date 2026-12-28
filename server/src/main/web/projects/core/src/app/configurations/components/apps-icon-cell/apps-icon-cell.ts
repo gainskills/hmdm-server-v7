@@ -1,4 +1,11 @@
-import { Component, computed, effect, inject, Signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  Signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { BaseCellRenderer, Selector, TOption } from 'hmdm-ui-kit';
 import { TApplicationDTO } from '../../../entity/application/types/application-dto.type';
@@ -10,6 +17,7 @@ import { ConfigurationAppsFacadeService } from '../../services/configuration-app
   selector: 'core-apps-icon-cell',
   templateUrl: './apps-icon-cell.html',
   styleUrl: './apps-icon-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Selector, ReactiveFormsModule],
 })
 export class AppsIconCell extends BaseCellRenderer<TApplicationDTO> {

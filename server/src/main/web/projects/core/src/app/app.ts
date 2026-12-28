@@ -1,8 +1,13 @@
-import { Component, inject, OnInit, signal, ViewContainerRef, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { MatSidenavModule } from '@angular/material/sidenav';
 import { RouterOutlet } from '@angular/router';
-import { provideNgxMask } from 'ngx-mask';
 import { catchError, finalize, of, switchMap, take } from 'rxjs';
 import { AuthService } from './shared/services/auth.service';
 import { AuthStateService } from './shared/services/auth-state.service';
@@ -14,8 +19,8 @@ import { environment } from '../environments/environment';
   selector: 'core-root',
   templateUrl: './app.html',
   styleUrl: './app.scss',
-  providers: [provideNgxMask()],
-  imports: [RouterOutlet, MatSidenavModule, MatProgressSpinner],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [RouterOutlet, MatProgressSpinner],
 })
 export class App implements OnInit {
   private authService: AuthService = inject(AuthService);
@@ -25,8 +30,6 @@ export class App implements OnInit {
 
   isLoading: WritableSignal<boolean> = signal(true);
 
-  constructor(public viewContainerRef: ViewContainerRef) {}
-
   ngOnInit(): void {
     !environment.development && this.versionCheckerService.startChecking();
 
@@ -34,7 +37,9 @@ export class App implements OnInit {
       .getCurrentUser()
       .pipe(
         switchMap(() => this.authService.init()),
-        switchMap(() => this.settingsFacadeService.fetchSettings().pipe(catchError(() => of(void 0)))),
+        switchMap(() =>
+          this.settingsFacadeService.fetchSettings().pipe(catchError(() => of(void 0))),
+        ),
         switchMap(() =>
           this.settingsFacadeService.fetchStorageLimit().pipe(catchError(() => of(void 0))),
         ),

@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import {
   DialogBase,
   DialogCommonButtons,
@@ -14,6 +14,7 @@ import { FilesConfigForm } from '../files-config-form/files-config-form';
   selector: 'core-files-config-dialog',
   templateUrl: './files-config-dialog.html',
   styleUrl: './files-config-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, DialogCommonButtons, FilesConfigForm, TranslatePipe],
 })
 export class FilesConfigDialog extends DialogBase implements OnInit {
@@ -29,8 +30,6 @@ export class FilesConfigDialog extends DialogBase implements OnInit {
   }
 
   onFormChange($event: TFileConfigDTO[]): void {
-    console.log('Config form change:', $event);
-
     this.configData = $event;
   }
 

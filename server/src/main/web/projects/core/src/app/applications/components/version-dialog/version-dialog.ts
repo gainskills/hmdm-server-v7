@@ -1,5 +1,11 @@
-import { CommonModule } from '@angular/common';
-import { Component, computed, inject, OnInit, signal, ViewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  signal,
+  ViewChild,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import {
   DialogBase,
   DialogCommonButtons,
@@ -19,9 +25,10 @@ import { AddVersionForm } from '../add-version-form/add-version-form';
   selector: 'core-version-dialog',
   templateUrl: './version-dialog.html',
   styleUrl: './version-dialog.scss',
-  imports: [AddVersionForm, DialogTemplate, MatButtonModule, CommonModule, DialogCommonButtons],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [AddVersionForm, DialogTemplate, MatButtonModule, DialogCommonButtons],
 })
-export class VersionDialog extends DialogBase implements OnInit {
+export class VersionDialog extends DialogBase {
   @ViewChild(AddVersionForm) versionForm!: AddVersionForm;
 
   private readonly applicationService = inject(ApplicationService);
@@ -34,10 +41,6 @@ export class VersionDialog extends DialogBase implements OnInit {
   isEdit = computed(() => !!this.data.version);
 
   currentVersion = computed(() => this.data.version || null);
-
-  ngOnInit(): void {
-    console.log('VersionDialog initialized with data:', this.data);
-  }
 
   override onSave(): void {
     this.saving.set(true);

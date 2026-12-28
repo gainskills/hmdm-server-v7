@@ -9,6 +9,7 @@ import {
   signal,
   TemplateRef,
   WritableSignal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatBadgeModule } from '@angular/material/badge';
@@ -23,6 +24,7 @@ import { ClickOutsideDirective } from '../../shared/directives/click-outside.dir
   selector: 'hmdm-search-container',
   templateUrl: './search-container.html',
   styleUrl: './search-container.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     CommonModule,
     ReactiveFormsModule,

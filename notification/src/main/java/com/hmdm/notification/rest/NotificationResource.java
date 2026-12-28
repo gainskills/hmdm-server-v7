@@ -124,7 +124,7 @@ public class NotificationResource {
                 dbDevice = this.unsecureDAO.getDeviceByOldNumber(deviceNumber);
             }
             if (dbDevice != null) {
-                List<PushMessage> messages = this.notificationDAO.getPendingMessagesForDelivery(deviceNumber);
+                List<PushMessage> messages = this.notificationDAO.getPendingMessagesForDelivery(dbDevice.getId());
                 log.info("Delivering {} push-messages to device '{}'", messages.size(), deviceNumber);
 
                 final List<PlainPushMessage> messagesToDeliver
@@ -133,6 +133,8 @@ public class NotificationResource {
             } else {
                 return Response.DEVICE_NOT_FOUND_ERROR();
             }
+        } catch (org.apache.ibatis.exceptions.TooManyResultsException ambiguous) {
+            return Response.DEVICE_NOT_FOUND_ERROR();
         } catch (Exception e) {
             log.error("Unexpected error when querying for pending messages for device: {}", deviceNumber, e);
             return Response.INTERNAL_ERROR();

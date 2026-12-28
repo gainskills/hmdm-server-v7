@@ -24,7 +24,6 @@ package com.hmdm.plugins.devicelog.persistence.postgres.dao;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.hmdm.persistence.AbstractDAO;
-import com.hmdm.persistence.CustomerDAO;
 import com.hmdm.persistence.UnsecureDAO;
 import com.hmdm.persistence.domain.Customer;
 import com.hmdm.persistence.domain.Device;
@@ -102,6 +101,20 @@ public class PostgresDeviceLogDAO extends AbstractDAO<PostgresDeviceLogRecord> i
         return new ArrayList<>(result);
     }
 
+    @Override
+    @Transactional
+    public void export(DeviceLogFilter filter, RecordWriter writer) throws java.io.IOException {
+        var user = SecurityContext.get().getCurrentUser()
+                .orElseThrow(com.hmdm.security.SecurityException::onAnonymousAccess);
+        prepareFilter(filter);
+        filter.setCustomerId(user.getCustomerId());
+        filter.setUserId(user.getId());
+        filter.setExport(true);
+        try (var records = deviceLogMapper.exportLogRecords(filter)) {
+            for (var record : records) writer.write(record);
+        }
+    }
+
     /**
      * <p>Counts the log records matching the specified filter.</p>
      *
@@ -131,41 +144,48 @@ public class PostgresDeviceLogDAO extends AbstractDAO<PostgresDeviceLogRecord> i
     @Override
     public int insertDeviceLogRecords(String deviceNumber, String ipAddress, List<UploadedDeviceLogRecord> logs) {
         final Device dbDevice = this.unsecureDAO.getDeviceByNumber(deviceNumber);
-        if (dbDevice != null) {
-            // Build the cache of applications
-            final Set<String> appPackages
-                    = logs.stream().map(UploadedDeviceLogRecord::getPackageId).collect(Collectors.toSet());
-            final Map<String, Integer> appCache
-                    = this.unsecureDAO.buildPackageIdMapping(dbDevice.getCustomerId(), appPackages);
+        return dbDevice == null ? 0 : insertDeviceLogRecords(dbDevice.getId(), dbDevice.getCustomerId(), ipAddress, logs);
+    }
 
-            final List<PostgresDeviceLogRecord> postgresLogs = logs.stream().map(log -> {
-                try {
-                    PostgresDeviceLogRecord postgresRecord = new PostgresDeviceLogRecord();
-                    postgresRecord.setCustomerId(dbDevice.getCustomerId());
-                    postgresRecord.setApplicationId(appCache.get(log.getPackageId()));
-                    postgresRecord.setCreateTime(log.getTimestamp());
-                    postgresRecord.setDeviceId(dbDevice.getId());
-                    postgresRecord.setMessage(log.getMessage());
-                    postgresRecord.setSeverity(LogLevel.byId(log.getLogLevel()).orElse(LogLevel.NONE));
-                    postgresRecord.setIpAddress(ipAddress);
+    @Override
+    @Transactional
+    public int insertDeviceLogRecords(int deviceId, int customerId, String ipAddress, List<UploadedDeviceLogRecord> logs) {
+        // A number can be reassigned while the upload waits for a worker.
+        if (deviceLogMapper.lockLogDevice(deviceId, customerId) == null) return 0;
+        if (logs.stream().allMatch(Objects::isNull)) return 0;
+        // Build the cache of applications
+        final Set<String> appPackages
+                = logs.stream().filter(Objects::nonNull).map(UploadedDeviceLogRecord::getPackageId).collect(Collectors.toSet());
+        final Map<String, Integer> appCache
+                = this.unsecureDAO.buildPackageIdMapping(customerId, appPackages);
 
-                    return postgresRecord;
-                } catch (Exception e) {
-                    logger.error("Unexpected error when converting log record {}. This record will be skipped. ", log, e);
-                    return null;
-                }
-            }).filter(Objects::nonNull).collect(Collectors.toList());
+        final List<PostgresDeviceLogRecord> postgresLogs = logs.stream().filter(Objects::nonNull).map(log -> {
+            try {
+                PostgresDeviceLogRecord postgresRecord = new PostgresDeviceLogRecord();
+                postgresRecord.setCustomerId(customerId);
+                postgresRecord.setApplicationId(appCache.get(log.getPackageId()));
+                postgresRecord.setCreateTime(log.getTimestamp());
+                postgresRecord.setDeviceId(deviceId);
+                postgresRecord.setMessage(log.getMessage());
+                postgresRecord.setSeverity(LogLevel.byId(log.getLogLevel()).orElse(LogLevel.NONE));
+                postgresRecord.setIpAddress(ipAddress);
 
-            if (!postgresLogs.isEmpty()) {
-                // Chunk inserts so parameter count (8 * chunkSize) stays well below PostgreSQL's 65,535 bind limit.
-                final int chunkSize = 500;
-                int insertCount = 0;
-                for (int i = 0; i < postgresLogs.size(); i += chunkSize) {
-                    int end = Math.min(i + chunkSize, postgresLogs.size());
-                    insertCount += this.deviceLogMapper.insertDeviceLogRecords(postgresLogs.subList(i, end));
-                }
-                return insertCount;
+                return postgresRecord;
+            } catch (Exception e) {
+                logger.error("Skipping malformed log record for device {}", deviceId);
+                return null;
             }
+        }).filter(Objects::nonNull).collect(Collectors.toList());
+
+        if (!postgresLogs.isEmpty()) {
+            // Chunk inserts so parameter count (8 * chunkSize) stays well below PostgreSQL's 65,535 bind limit.
+            final int chunkSize = 500;
+            int insertCount = 0;
+            for (int i = 0; i < postgresLogs.size(); i += chunkSize) {
+                int end = Math.min(i + chunkSize, postgresLogs.size());
+                insertCount += this.deviceLogMapper.insertDeviceLogRecords(postgresLogs.subList(i, end));
+            }
+            return insertCount;
         }
 
         return 0;

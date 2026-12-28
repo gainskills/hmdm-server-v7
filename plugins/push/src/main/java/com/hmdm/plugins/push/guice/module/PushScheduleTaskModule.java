@@ -24,23 +24,18 @@ package com.hmdm.plugins.push.guice.module;
 import com.google.inject.Inject;
 import com.hmdm.notification.PushService;
 import com.hmdm.notification.persistence.domain.PushMessage;
-import com.hmdm.persistence.DeviceDAO;
 import com.hmdm.persistence.UnsecureDAO;
 import com.hmdm.persistence.domain.Device;
-import com.hmdm.persistence.domain.DeviceSearchRequest;
 import com.hmdm.plugin.PluginTaskModule;
 import com.hmdm.plugins.push.persistence.PushDAO;
 import com.hmdm.plugins.push.persistence.PushScheduleDAO;
 import com.hmdm.plugins.push.persistence.domain.PluginPushMessage;
 import com.hmdm.plugins.push.persistence.domain.PluginPushSchedule;
-import com.hmdm.rest.json.Response;
-import com.hmdm.security.SecurityContext;
 import com.hmdm.util.BackgroundTaskRunnerService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Calendar;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -120,7 +115,14 @@ public class PushScheduleTaskModule implements PluginTaskModule {
             }
             List<PluginPushSchedule> taskList = pushScheduleDAO.findMatchingTime(now);
             lastProcessedMinute.set(currentMinute);
-            taskList.forEach(this::sendScheduledMessage);
+            for (PluginPushSchedule task : taskList) {
+                try {
+                    sendScheduledMessage(task);
+                } catch (RuntimeException e) {
+                    // Earlier targets may already have received their command. Continue without replaying them.
+                    logger.error("Failed to dispatch scheduled push {}", task.getId(), e);
+                }
+            }
         } catch (Exception e) {
             logger.error("Failed to process scheduled push messages", e);
         }
@@ -130,8 +132,6 @@ public class PushScheduleTaskModule implements PluginTaskModule {
         if (task == null || task.getScope() == null) {
             return;
         }
-        List<PluginPushMessage> messages = new LinkedList<>();
-        List<Device> devices = new LinkedList<>();
         logger.info("Processing scheduled message: type {}, customer {}, scope {}, device {}, group {}, config {}",
                 task.getMessageType(), task.getCustomerId(), task.getScope(),
                 task.getDeviceId(), task.getGroupId(), task.getConfigurationId());
@@ -142,38 +142,31 @@ public class PushScheduleTaskModule implements PluginTaskModule {
                 logger.warn("Skipping scheduled push for missing or foreign device id {}", task.getDeviceId());
                 return;
             }
-            PluginPushMessage message = new PluginPushMessage();
-            message.setDeviceId(task.getDeviceId());
-            messages.add(message);
-        } else if ("group".equals(task.getScope())) {
-            devices = unsecureDAO.getAllGroupDevices(task.getGroupId(), task.getCustomerId());
-        } else if ("configuration".equals(task.getScope())) {
-            devices = unsecureDAO.getAllConfigurationDevices(task.getConfigurationId(), task.getCustomerId());
+            sendSingleMessage(task, target);
+        } else if ("group".equals(task.getScope()) && task.getGroupId() > 0) {
+            unsecureDAO.forEachScheduledPushTarget(task.getCustomerId(), task.getGroupId(), null,
+                    device -> sendSingleMessage(task, device));
+        } else if ("configuration".equals(task.getScope()) && task.getConfigurationId() > 0) {
+            unsecureDAO.forEachScheduledPushTarget(task.getCustomerId(), null, task.getConfigurationId(),
+                    device -> sendSingleMessage(task, device));
+        } else if ("all".equals(task.getScope())) {
+            unsecureDAO.forEachScheduledPushTarget(task.getCustomerId(), null, null,
+                    device -> sendSingleMessage(task, device));
         } else {
-            devices = unsecureDAO.getAllCustomerDevices(task.getCustomerId());
+            logger.warn("Skipping scheduled push with invalid target for task {}", task.getId());
         }
+    }
 
-        for (Device device : devices) {
+    private void sendSingleMessage(PluginPushSchedule task, Device device) {
+        try {
             PluginPushMessage message = new PluginPushMessage();
             message.setDeviceId(device.getId());
-            messages.add(message);
-        }
-
-        for (PluginPushMessage message : messages) {
             message.setCustomerId(task.getCustomerId());
             message.setMessageType(task.getMessageType());
             if (task.getPayload() != null && !task.getPayload().trim().isEmpty()) {
                 message.setPayload(task.getPayload());
             }
             message.setTs(System.currentTimeMillis());
-            sendSingleMessage(message);
-        }
-
-    }
-
-    private boolean sendSingleMessage(PluginPushMessage message) {
-        logger.info("Sending Push message {} to device {}", message.getMessageType(), message.getDeviceId());
-        try {
             this.pushDAO.insertRawMessage(message);
 
             PushMessage pushMessage = new PushMessage();
@@ -181,13 +174,9 @@ public class PushScheduleTaskModule implements PluginTaskModule {
             pushMessage.setMessageType(message.getMessageType());
             pushMessage.setPayload(message.getPayload());
 
-            this.pushService.send(pushMessage);
-
-            return true;
-
+            this.pushService.send(pushMessage, device);
         } catch (Exception e) {
-            logger.error("Unexpected error when sending a Push message to {}", message.getDeviceId(), e);
-            return false;
+            logger.error("Unexpected error when sending a Push message to {}", device.getId(), e);
         }
     }
 }

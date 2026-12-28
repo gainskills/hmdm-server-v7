@@ -4,7 +4,6 @@ import { Subject, debounceTime, takeUntil } from 'rxjs';
 
 @Directive({
   selector: '[hmdmPersistForm]',
-  standalone: true,
 })
 export class PersistFormDirective implements OnInit, OnDestroy {
   @Input() hmdmPersistForm!: FormGroup;

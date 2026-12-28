@@ -1,4 +1,4 @@
-import { Component, computed, inject, Signal } from '@angular/core';
+import { Component, computed, inject, Signal, ChangeDetectionStrategy } from '@angular/core';
 import { BaseCellRenderer } from 'hmdm-ui-kit';
 import { TDevice } from '../../types/device.type';
 import { Router } from '@angular/router';
@@ -7,14 +7,13 @@ import { Router } from '@angular/router';
   selector: 'core-configuration-cell',
   templateUrl: './configuration-cell.html',
   styleUrl: './configuration-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [],
 })
 export class ConfigurationCell extends BaseCellRenderer<TDevice, null> {
   private readonly router = inject(Router);
 
-  configurationName: Signal<string> = computed(
-    () => this.params().data?.configuration?.name ?? '',
-  );
+  configurationName: Signal<string> = computed(() => this.params().data?.configuration?.name ?? '');
 
   onClick(): void {
     this.router.navigate([

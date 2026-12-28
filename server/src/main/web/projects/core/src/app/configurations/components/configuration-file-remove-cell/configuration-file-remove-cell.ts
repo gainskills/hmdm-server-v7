@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { BaseCellRenderer, Checkbox } from 'hmdm-ui-kit';
 import { ConfigurationDetailsFacadeService } from '../../services/configuration-details-facade.service';
@@ -7,6 +7,7 @@ import { ConfigurationDetailsFacadeService } from '../../services/configuration-
   selector: 'core-configuration-file-remove-cell',
   templateUrl: './configuration-file-remove-cell.html',
   styleUrl: './configuration-file-remove-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Checkbox, ReactiveFormsModule],
 })
 export class ConfigurationFileRemoveCell extends BaseCellRenderer implements OnInit {

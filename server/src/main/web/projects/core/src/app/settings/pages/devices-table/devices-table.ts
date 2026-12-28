@@ -1,4 +1,4 @@
-import { Component, effect, inject, OnInit } from '@angular/core';
+import { Component, effect, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -17,6 +17,7 @@ import { RoleFacadeService } from '../../services/role-facade.service';
   selector: 'core-devices-table',
   templateUrl: './devices-table.html',
   styleUrl: './devices-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatCardModule, MatButtonModule, TranslatePipe, Selector, ReactiveFormsModule, Checkbox],
 })
 export class DevicesTable extends BaseComponent implements OnInit {

@@ -1,4 +1,4 @@
-import { Component, inject, input, InputSignal } from '@angular/core';
+import { Component, inject, input, InputSignal, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Selector, TextInputComponent, TranslatePipe } from 'hmdm-ui-kit';
 import { RoleFacadeService } from '../../services/role-facade.service';
@@ -8,6 +8,7 @@ import { TRoleForm } from '../../types/role-form.type';
   selector: 'core-role-form',
   templateUrl: './role-form.html',
   styleUrl: './role-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ReactiveFormsModule, TextInputComponent, Selector, TranslatePipe],
 })
 export class RoleForm {

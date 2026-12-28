@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { BaseCellRenderer, MatButtonModule, MatIconModule } from 'hmdm-ui-kit';
 import { TUserDTO } from '../../../entity/user/types/user-dto.type';
 import { UsersDialogService } from '../../services/users-dialog.service';
@@ -7,6 +7,7 @@ import { UsersDialogService } from '../../services/users-dialog.service';
   selector: 'core-user-action-cell',
   templateUrl: './user-action-cell.html',
   styleUrl: './user-action-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatIconModule, MatButtonModule],
 })
 export class UserActionCell extends BaseCellRenderer<TUserDTO> {

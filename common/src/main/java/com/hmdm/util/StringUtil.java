@@ -36,6 +36,16 @@ public final class StringUtil {
     private StringUtil() {
     }
 
+    /** Normalize a contains filter once, even when a mutable search request is reused for counting. */
+    public static String normalizeLikeFilter(String value) {
+        if (value == null) return null;
+        int start = 0;
+        int end = value.length();
+        while (start < end && (value.charAt(start) <= ' ' || value.charAt(start) == '%')) start++;
+        while (end > start && (value.charAt(end - 1) <= ' ' || value.charAt(end - 1) == '%')) end--;
+        return start == end ? null : '%' + value.substring(start, end) + '%';
+    }
+
     /**
      * <p>Removes the specified string from trailing positions in specified text.</p>
      *

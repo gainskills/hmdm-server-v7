@@ -30,6 +30,9 @@ import org.apache.ibatis.annotations.Update;
 import com.hmdm.persistence.domain.User;
 import com.hmdm.persistence.domain.UserRole;
 
+import com.hmdm.rest.json.LookupItem;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 public interface UserMapper {
@@ -46,13 +49,43 @@ public interface UserMapper {
 
     User findById(@Param("userId") Integer userId);
 
-    List<User> findAll(@Param("customerId") Integer customerId);
+    default List<User> findAll(Integer customerId) {
+        return withMemberships(listUsers(customerId, null));
+    }
 
     User findFirstByRole(@Param("customerId") Integer customerId, @Param("roleId") Integer roleId);
 
-    List<User> findAllByFilter(@Param("customerId") Integer customerId, @Param("value") String value);
+    default List<User> findAllByFilter(Integer customerId, String value) {
+        return value == null ? List.of() : withMemberships(listUsers(customerId, value));
+    }
 
-    List<User> findAllWithOldPassword();
+    default List<User> findAllWithOldPassword() {
+        return withMemberships(listUsersWithOldPassword());
+    }
+
+    List<User> listUsers(@Param("customerId") Integer customerId, @Param("value") String value);
+
+    List<User> listUsersWithOldPassword();
+
+    record Membership(int userId, int id, String name, boolean configuration) {}
+
+    List<Membership> findMemberships(@Param("ids") Integer[] ids);
+
+    private List<User> withMemberships(List<User> users) {
+        if (users.isEmpty()) return users;
+        var byId = new HashMap<Integer, User>();
+        for (User user : users) {
+            byId.put(user.getId(), user);
+            user.setGroups(new ArrayList<>());
+            user.setConfigurations(new ArrayList<>());
+        }
+        for (Membership item : findMemberships(byId.keySet().toArray(Integer[]::new))) {
+            User user = byId.get(item.userId());
+            var target = item.configuration() ? user.getConfigurations() : user.getGroups();
+            target.add(new LookupItem(item.id(), item.name()));
+        }
+        return users;
+    }
 
     @Insert({"INSERT INTO users (login, email, name, password, customerId, userRoleId, " +
             "allDevicesAvailable, allConfigAvailable, passwordReset, authToken, " +

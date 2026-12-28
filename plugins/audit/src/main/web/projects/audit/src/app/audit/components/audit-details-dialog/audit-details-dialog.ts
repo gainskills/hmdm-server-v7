@@ -1,4 +1,11 @@
-import { Component, inject, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import {
   DialogBase,
   MAT_DIALOG_DATA,
@@ -13,6 +20,7 @@ import { DatePipe } from '@angular/common';
   selector: 'audit-audit-details-dialog',
   templateUrl: './audit-details-dialog.html',
   styleUrl: './audit-details-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, DatePipe, MatButtonModule, TranslatePipe],
 })
 export class AuditDetailsDialog extends DialogBase {

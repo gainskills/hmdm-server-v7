@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ValidatorFn, Validators } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
 import { patternMessageValidator } from 'hmdm-ui-kit';
-import { catchError, map, Observable, of, take, tap } from 'rxjs';
+import { catchError, filter, map, Observable, of, take, tap } from 'rxjs';
 import { FileService } from '../../entity/file/services/file.service';
 import { TLimitResponse } from '../../entity/file/types/limit-response.type';
 import { SettingsService } from '../../entity/settings/services/settings.service';
@@ -19,7 +19,7 @@ export class SettingsFacadeService {
   private readonly fileService: FileService = inject(FileService);
   private readonly translateService = inject(TranslateService);
   private readonly userStateService = inject(UserStateService);
-  private lastUserKey: string | null = null;
+  private lastSession: symbol | null = null;
   private readonly currentLang = toSignal(
     this.translateService.onLangChange.pipe(map((event) => event.lang)),
     {
@@ -32,19 +32,13 @@ export class SettingsFacadeService {
 
   constructor() {
     effect(() => {
-      const user = this.userStateService.currentUser();
-      const userKey = user ? `${user.customerId}:${user.id}` : null;
-      if (userKey === this.lastUserKey) {
-        return;
-      }
-      const switchedUser = this.lastUserKey !== null && userKey !== null;
-      this.lastUserKey = userKey;
-      if (!userKey) {
-        this.settings.set(null);
-        this.storageLimit.set(null);
-      } else if (switchedUser) {
-        this.settings.set(null);
-        this.storageLimit.set(null);
+      const session = this.userStateService.session();
+      const previous = this.lastSession;
+      this.lastSession = session;
+      if (!previous) return;
+      this.settings.set(null);
+      this.storageLimit.set(null);
+      if (session) {
         this.fetchSettings().pipe(catchError(() => of(void 0))).subscribe();
         this.fetchStorageLimit().pipe(catchError(() => of(void 0))).subscribe();
       }
@@ -87,8 +81,10 @@ export class SettingsFacadeService {
   });
 
   fetchSettings(): Observable<void> {
+    const session = this.userStateService.session();
     return this.settingsService.getSettings().pipe(
       take(1),
+      filter(() => session !== null && session === this.userStateService.session()),
       tap((settings) => {
         this.settings.set(settings);
       }),
@@ -97,8 +93,10 @@ export class SettingsFacadeService {
   }
 
   fetchStorageLimit(): Observable<void> {
+    const session = this.userStateService.session();
     return this.fileService.getStorageLimit().pipe(
       take(1),
+      filter(() => session !== null && session === this.userStateService.session()),
       tap((limit) => {
         this.storageLimit.set(limit);
       }),

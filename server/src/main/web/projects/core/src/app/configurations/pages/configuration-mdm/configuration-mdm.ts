@@ -1,4 +1,12 @@
-import { Component, effect, inject, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  effect,
+  inject,
+  OnInit,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import {
   BaseComponent,
@@ -19,6 +27,7 @@ import { ConfigurationAppsFacadeService } from '../../services/configuration-app
   selector: 'core-configuration-mdm',
   templateUrl: './configuration-mdm.html',
   styleUrl: './configuration-mdm.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     Checkbox,
     SelectSearch,

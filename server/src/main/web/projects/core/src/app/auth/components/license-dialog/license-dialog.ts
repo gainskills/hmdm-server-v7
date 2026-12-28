@@ -1,20 +1,16 @@
-import {Component, inject, OnInit} from '@angular/core';
-import {MatButton} from '@angular/material/button';
-import {FormControl, ReactiveFormsModule} from '@angular/forms';
-import {SnackBarService, TextAreaInputComponent} from 'hmdm-ui-kit';
-import {LicenseService} from '../../services/license.service';
-import {Router} from '@angular/router';
-import {TranslatePipe} from '@ngx-translate/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { SnackBarService, TextAreaInputComponent } from 'hmdm-ui-kit';
+import { LicenseService } from '../../services/license.service';
+import { Router } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
   selector: 'core-license-dialog',
-  imports: [
-    MatButton,
-    ReactiveFormsModule,
-    TextAreaInputComponent,
-    TranslatePipe
-  ],
+  imports: [MatButton, ReactiveFormsModule, TextAreaInputComponent, TranslatePipe],
   templateUrl: './license-dialog.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './license-dialog.scss',
 })
 export class LicenseDialog implements OnInit {
@@ -23,7 +19,7 @@ export class LicenseDialog implements OnInit {
   private readonly snackbar = inject(SnackBarService);
 
   pluginLicenseKeyData = this.licenseService.pluginLicenseKeyData;
-  licenseKeyControl: FormControl<string> = new FormControl('', {nonNullable: true});
+  licenseKeyControl: FormControl<string> = new FormControl('', { nonNullable: true });
 
   ngOnInit(): void {
     const licenseData = this.pluginLicenseKeyData();
@@ -43,7 +39,7 @@ export class LicenseDialog implements OnInit {
       },
       error: (error) => {
         this.snackbar.error('missing.license.alert');
-      }
+      },
     });
   }
 

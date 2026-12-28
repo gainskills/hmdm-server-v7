@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal, WritableSignal } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatDividerModule } from '@angular/material/divider';
@@ -19,6 +19,7 @@ import { UsersFacadeService } from '../../services/users-facade.service';
   selector: 'core-users',
   templateUrl: './users.html',
   styleUrl: './users.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatCardModule,
     SearchContainer,
@@ -34,7 +35,7 @@ export class Users extends BaseComponent implements OnInit {
   private readonly usersDialogService = inject(UsersDialogService);
   private readonly usersFacadeService = inject(UsersFacadeService);
 
-  isLoadingUsers: WritableSignal<boolean> = signal(false);
+  readonly isLoadingUsers = this.usersFacadeService.isLoadingUsers;
   usersSearchControl: FormControl<string> = new FormControl('', { nonNullable: true });
 
   ngOnInit(): void {

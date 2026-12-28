@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { DialogBase, DialogCommonButtons, DialogTemplate, MAT_DIALOG_DATA } from 'hmdm-ui-kit';
 import { ConfigurationAppSettingsForm } from '../../../configurations/components/configuration-app-settings-form/configuration-app-settings-form';
 import { ConfigurationAppSettingsFormConfig } from '../../../configurations/configs/configuration-app-settings-form.config';
@@ -15,6 +15,7 @@ export type TDeviceAppSettingDialogData = {
 @Component({
   selector: 'core-device-app-setting-dialog',
   templateUrl: './device-app-setting-dialog.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, DialogCommonButtons, ConfigurationAppSettingsForm],
 })
 export class DeviceAppSettingDialog extends DialogBase implements OnInit {

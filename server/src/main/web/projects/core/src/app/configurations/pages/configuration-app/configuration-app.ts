@@ -1,4 +1,11 @@
-import { Component, inject, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatDividerModule } from '@angular/material/divider';
@@ -21,6 +28,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
   selector: 'core-configuration-app',
   templateUrl: './configuration-app.html',
   styleUrl: './configuration-app.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatCardModule,
     SearchContainer,

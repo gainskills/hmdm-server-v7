@@ -1,10 +1,11 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { BaseCellRenderer } from 'hmdm-ui-kit';
 
 @Component({
   selector: 'core-size-cell',
   templateUrl: './size-cell.html',
   styleUrl: './size-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [],
 })
 /**

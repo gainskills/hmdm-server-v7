@@ -1,4 +1,11 @@
-import { Component, inject, input, InputSignal, OnInit } from '@angular/core';
+import {
+  Component,
+  inject,
+  input,
+  InputSignal,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import {
   AsyncSelectSearch,
@@ -20,6 +27,7 @@ import { TTaskForm } from '../../types/task-form.type';
   selector: 'push-task-form',
   templateUrl: './task-form.html',
   styleUrl: './task-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     Selector,

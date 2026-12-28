@@ -1,4 +1,4 @@
-import { Component, inject, ViewChild } from '@angular/core';
+import { Component, inject, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { PageEvent, Table } from 'hmdm-ui-kit';
 import { LogsTableConfig } from '../../config/logs-table.config';
 import { LogsFacadeService } from '../../services/logs-facade.service';
@@ -7,6 +7,7 @@ import { LogsFacadeService } from '../../services/logs-facade.service';
   selector: 'logs-table',
   templateUrl: './logs-table.html',
   styleUrl: './logs-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class LogsTable {

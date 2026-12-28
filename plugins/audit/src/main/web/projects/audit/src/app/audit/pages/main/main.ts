@@ -1,4 +1,12 @@
-import { Component, inject, AfterViewInit, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  AfterViewInit,
+  OnInit,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import {
   BaseComponent,
@@ -30,6 +38,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
     AuditTableConfig,
     AuditDialogService,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatCardModule,
     LoaderDirective,

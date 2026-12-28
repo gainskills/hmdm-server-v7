@@ -69,6 +69,8 @@ public class RsaKeyService {
                 // Non-POSIX filesystem
                 FileUtils.writeByteArrayToFile(pvtFile, pvt.getEncoded());
             }
+            cachedPublicKey = kp.getPublic();
+            cachedPrivateKey = kp.getPrivate();
         } catch (NoSuchAlgorithmException e) {
             logger.error("Failed to initialize RSA key: no such algorithm", e);
             return false;
@@ -79,49 +81,68 @@ public class RsaKeyService {
         return true;
     }
 
+    private volatile PrivateKey cachedPrivateKey;
+    private volatile PublicKey cachedPublicKey;
+
     // Return the private key for using asymmetric encryption at the front-end
     // If it doesn't exist, generate and save it
-    public synchronized PrivateKey getPrivateKey() {
-        File keyFile = new File(baseDirectory, pvtKeyFileName);
-        if (!keyFile.exists()) {
-            if (!generateKeys()) {
+    public PrivateKey getPrivateKey() {
+        PrivateKey key = cachedPrivateKey;
+        if (key != null) {
+            return key;
+        }
+        synchronized (this) {
+            if (cachedPrivateKey != null) {
+                return cachedPrivateKey;
+            }
+            File keyFile = new File(baseDirectory, pvtKeyFileName);
+            if (!keyFile.exists() && !generateKeys()) {
                 return null;
             }
-        }
-        if (!keyFile.exists()) {
-            return null;
-        }
-        try {
-            byte[] bytes = FileUtils.readFileToByteArray(keyFile);
-            PKCS8EncodedKeySpec ks = new PKCS8EncodedKeySpec(bytes);
-            KeyFactory kf = KeyFactory.getInstance("RSA");
-            return kf.generatePrivate(ks);
-        } catch (Exception e) {
-            logger.error("Failed to load RSA private key", e);
-            return null;
+            if (!keyFile.exists()) {
+                return null;
+            }
+            try {
+                byte[] bytes = FileUtils.readFileToByteArray(keyFile);
+                PKCS8EncodedKeySpec ks = new PKCS8EncodedKeySpec(bytes);
+                KeyFactory kf = KeyFactory.getInstance("RSA");
+                cachedPrivateKey = kf.generatePrivate(ks);
+                return cachedPrivateKey;
+            } catch (Exception e) {
+                logger.error("Failed to load RSA private key", e);
+                return null;
+            }
         }
     }
 
     // Return the public key for using asymmetric encryption at the front-end
     // If it doesn't exist, generate and save it
-    public synchronized PublicKey getPublicKey() {
-        File keyFile = new File(baseDirectory, pubKeyFileName);
-        if (!keyFile.exists()) {
-            if (!generateKeys()) {
+    public PublicKey getPublicKey() {
+        PublicKey key = cachedPublicKey;
+        if (key != null) {
+            return key;
+        }
+        synchronized (this) {
+            if (cachedPublicKey != null) {
+                return cachedPublicKey;
+            }
+            File keyFile = new File(baseDirectory, pubKeyFileName);
+            if (!keyFile.exists() && !generateKeys()) {
                 return null;
             }
-        }
-        if (!keyFile.exists()) {
-            return null;
-        }
-        try {
-            byte[] bytes = FileUtils.readFileToByteArray(keyFile);
-            X509EncodedKeySpec ks = new X509EncodedKeySpec(bytes);
-            KeyFactory kf = KeyFactory.getInstance("RSA");
-            return kf.generatePublic(ks);
-        } catch (Exception e) {
-            logger.error("Failed to load RSA public key", e);
-            return null;
+            if (!keyFile.exists()) {
+                return null;
+            }
+            try {
+                byte[] bytes = FileUtils.readFileToByteArray(keyFile);
+                X509EncodedKeySpec ks = new X509EncodedKeySpec(bytes);
+                KeyFactory kf = KeyFactory.getInstance("RSA");
+                cachedPublicKey = kf.generatePublic(ks);
+                return cachedPublicKey;
+            } catch (Exception e) {
+                logger.error("Failed to load RSA public key", e);
+                return null;
+            }
         }
     }
 

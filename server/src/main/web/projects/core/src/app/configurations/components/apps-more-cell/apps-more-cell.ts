@@ -1,4 +1,4 @@
-import { Component, computed, inject, Signal } from '@angular/core';
+import { Component, computed, inject, Signal, ChangeDetectionStrategy } from '@angular/core';
 import { MatTooltip } from '@angular/material/tooltip';
 import { BaseCellRenderer, MatButtonModule, MatIconModule, TranslatePipe } from 'hmdm-ui-kit';
 import { TApplicationDTO } from '../../../entity/application/types/application-dto.type';
@@ -10,6 +10,7 @@ import { ConfigurationAppsFacadeService } from '../../services/configuration-app
   selector: 'core-apps-more-cell',
   templateUrl: './apps-more-cell.html',
   styleUrl: './apps-more-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatButtonModule, MatIconModule, MatTooltip, TranslatePipe],
 })
 export class AppsMoreCell extends BaseCellRenderer<TApplicationDTO> {

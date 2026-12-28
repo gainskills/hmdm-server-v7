@@ -30,10 +30,8 @@ public class PushSenderPolling implements PushSender {
         // Do nothing here
     }
 
-    // TODO: this will not work if called from a plugin deployed as another WAR file!
-    // To make it working from standalone WAR plugins, an internal REST API should be defined
-    // which is served by the "server" WAR and called by the plugin WAR.
-    // (this method should be limited to localhost calls!)
+    // Standalone plugin WARs have their own empty context map. They persist messages
+    // for the core WAR to retrieve on the device's next poll.
     @Override
     public int send(PushMessage message) {
         DeviceEntry deviceEntry = deviceIdMap.get(message.getDeviceId());

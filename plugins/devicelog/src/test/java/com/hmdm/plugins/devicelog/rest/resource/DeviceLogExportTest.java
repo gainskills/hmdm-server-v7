@@ -23,7 +23,7 @@ class DeviceLogExportTest {
     private final DeviceLogResource resource = new DeviceLogResource(dao, null, null);
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws IOException {
         UserRolePermission permission = new UserRolePermission();
         permission.setName("plugin_devicelog_access");
         UserRole role = new UserRole();
@@ -34,7 +34,12 @@ class DeviceLogExportTest {
 
         DeviceLogRecord record = mock(DeviceLogRecord.class);
         when(record.getCreateTime()).thenReturn(1L);
-        when(dao.findAll(filter)).thenReturn(List.of(record, record), List.of());
+        doAnswer(call -> {
+            DeviceLogDAO.RecordWriter writer = call.getArgument(1);
+            writer.write(record);
+            writer.write(record);
+            return null;
+        }).when(dao).export(eq(filter), any());
     }
 
     @AfterEach
@@ -43,14 +48,14 @@ class DeviceLogExportTest {
     }
 
     @Test
-    void flushesOncePerPageRatherThanPerRecord() throws Exception {
+    void flushesAfterStreamingTheCursor() throws Exception {
         OutputStream output = mock(OutputStream.class);
         try (var response = resource.exportLogs(filter)) {
             ((StreamingOutput) response.getEntity()).write(output);
         }
         verify(output, times(2)).write(any(byte[].class));
         verify(output).flush();
-        verify(dao, times(2)).findAll(filter);
+        verify(dao).export(eq(filter), any());
     }
 
     @Test
@@ -58,11 +63,12 @@ class DeviceLogExportTest {
         OutputStream output = mock(OutputStream.class);
         doThrow(new IOException("client disconnected")).when(output).write(any(byte[].class));
         try (var response = resource.exportLogs(filter)) {
-            ((StreamingOutput) response.getEntity()).write(output);
+            org.junit.jupiter.api.Assertions.assertThrows(IOException.class,
+                    () -> ((StreamingOutput) response.getEntity()).write(output));
         }
         verify(output).write(any(byte[].class));
         verify(output, never()).flush();
-        verify(dao).findAll(filter);
+        verify(dao).export(eq(filter), any());
     }
 
     @Test

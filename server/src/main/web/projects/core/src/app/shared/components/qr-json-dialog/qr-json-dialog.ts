@@ -1,4 +1,11 @@
-import { Component, inject, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CdkTextareaAutosize } from '@angular/cdk/text-field';
 import {
   DialogBase,
@@ -16,6 +23,7 @@ import { JsonPipe } from '@angular/common';
   selector: 'core-qr-json-dialog',
   templateUrl: './qr-json-dialog.html',
   styleUrl: './qr-json-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     DialogTemplate,
     MatButtonModule,

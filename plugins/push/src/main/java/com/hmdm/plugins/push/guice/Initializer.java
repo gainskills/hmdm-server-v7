@@ -54,7 +54,7 @@ public final class Initializer extends AbstractPluginInitializer {
                 new PluginPlatformPersistenceModule(coreContext),
                 // Notification modules
                 new NotificationPersistenceModule(coreContext),
-                new NotificationEngineSelectorModule(),
+                new NotificationEngineSelectorModule(context),
                 new NotificationMqttConfigModule(coreContext),
                 // Own modules
                 new PushPersistenceModule(coreContext),

@@ -22,7 +22,8 @@ Check numeric status codes (`event instanceof HttpResponse && (event.status < 20
 
 - Resolve WebSocket URLs against `document.baseURI` (never relative `'ws/alerts'`), guard alert WS connections with `hasPermission('alerts')`, handle errors, and reconnect on impersonation.
 - Support standalone plugin WARs and non-ROOT context paths: route plugin URLs (including 2FA QR) through `baseUrlInterceptor` / `__DYNPLUGINS__`, and wrap dynamic URL path/query segments in `encodeURIComponent` / `HttpParams`. Guard `JSON.parse` on raw XHR uploaders (or use `HttpClient`).
-- Run global DOM listeners and timers (`IdleService`) inside `NgZone.runOutsideAngular()`, unsubscribe prior listeners before re-initializing, and tear down on logout/destroy.
+- Run global DOM listeners and timers (`IdleService`, `VersionCheckerService`) inside `NgZone.runOutsideAngular()`, use passive scroll/touch listeners and remaining-time `setTimeout` instead of fixed polling intervals, unsubscribe prior listeners before re-initializing, and tear down on logout/destroy.
+- Keep `federation.config.mjs`, `tsconfig.federation.json`, and Angular/Native Federation versions aligned across `core`, `hmdm-ui-kit`, all 6 plugins, and `plugin-dev/templates/simple`. Memoize `hmdm-table` cell-renderer inputs and prefer `OnPush` + signals for new components.
 - Avoid duplicating shared services/types between `projects/core` and `projects/hmdm-ui-kit`, and keep production code free of debug `console.log` statements.
 
 ## Plugins & intentionally omitted v7 pages
@@ -30,3 +31,7 @@ Check numeric status codes (`event instanceof HttpResponse && (event.status < 20
 - `PluginsStateService` owns per-customer active/available plugin state (with request coalescing, generation counter, and automatic reset on logout / 403 / save).
 - Keep `ActionsCell` plugin filtering aligned with `isPluginValidGuard`.
 - `settings/plugins` and `updates/` are supported; legacy `settings/design` is intentionally omitted in v7.
+
+## Frontend build dependencies
+
+Check pnpm overrides and frozen lockfiles across the shell, six remotes and generator. The plugin parent owns the shared Maven build checks. Verify that UI kit changes invalidate consumers and that server cleanup preserves the kit. Profile rendering with representative table sizes before changing existing change detection.

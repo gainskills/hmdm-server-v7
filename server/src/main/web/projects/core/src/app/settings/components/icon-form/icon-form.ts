@@ -1,4 +1,4 @@
-import { Component, inject, input, InputSignal } from '@angular/core';
+import { Component, inject, input, InputSignal, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Selector, TextInputComponent, TranslatePipe } from 'hmdm-ui-kit';
 import { TIconForm } from '../../types/icon-form.type';
@@ -8,6 +8,7 @@ import { FilesFacadeService } from '../../../files/services/files-facade.service
   selector: 'core-icon-form',
   templateUrl: './icon-form.html',
   styleUrl: './icon-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ReactiveFormsModule, TextInputComponent, Selector, TranslatePipe],
 })
 export class IconForm {

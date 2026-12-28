@@ -4,7 +4,6 @@ import { Subject, takeUntil } from 'rxjs';
 
 @Directive({
   selector: '[hmdmPersistControl]',
-  standalone: true,
 })
 export class PersistControlDirective implements OnInit, OnDestroy {
   hmdmPersistControl: InputSignal<string> = input.required();

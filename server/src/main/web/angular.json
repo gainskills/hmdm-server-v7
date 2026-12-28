@@ -20,7 +20,10 @@
             "styles": [
               "node_modules/normalize.css/normalize.css",
               "projects/core/src/custom-theme.scss"
-            ]
+            ],
+            "entryPoints": ["projects/core/src/main.ts"],
+            "projectName": "core",
+            "tsConfig": "projects/core/tsconfig.federation.json"
           },
           "configurations": {
             "production": {
@@ -52,7 +55,10 @@
               }
             ],
             "dev": true,
-            "port": 0
+            "port": 0,
+            "entryPoints": ["projects/core/src/main.ts"],
+            "projectName": "core",
+            "tsConfig": "projects/core/tsconfig.federation.json"
           }
         },
         "extract-i18n": {
@@ -74,7 +80,7 @@
           }
         },
         "esbuild": {
-          "builder": "@angular-devkit/build-angular:application",
+          "builder": "@angular/build:application",
           "options": {
             "browser": "projects/core/src/main.ts",
             "polyfills": ["zone.js", "es-module-shims"],
@@ -159,7 +165,7 @@
       "prefix": "hmdm",
       "architect": {
         "build": {
-          "builder": "@angular/build:ng-packagr",
+          "builder": "@angular/build:library",
           "configurations": {
             "production": {
               "tsConfig": "projects/hmdm-ui-kit/tsconfig.lib.prod.json"

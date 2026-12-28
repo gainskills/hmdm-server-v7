@@ -1,4 +1,12 @@
-import { Component, DestroyRef, inject, signal, OnInit, OnDestroy } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  inject,
+  signal,
+  OnInit,
+  OnDestroy,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 import { Subject, takeUntil } from 'rxjs';
@@ -24,6 +32,7 @@ import { trackUploadProgress } from '../../../shared/utils/track-upload-progress
   selector: 'core-add-version-form',
   templateUrl: './add-version-form.html',
   styleUrl: './add-version-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     TextInputComponent,

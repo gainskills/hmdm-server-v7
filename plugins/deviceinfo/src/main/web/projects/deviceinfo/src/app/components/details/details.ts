@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { DetailsFacadeService } from '../../services/details-facade.service';
 import { LatestDynamic } from '../latest-dynamic/latest-dynamic';
 import { DeviceInfo } from '../device-info/device-info';
@@ -7,6 +7,7 @@ import { DeviceInfo } from '../device-info/device-info';
   selector: 'di-details',
   templateUrl: './details.html',
   styleUrl: './details.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [LatestDynamic, DeviceInfo],
 })
 export class Details {

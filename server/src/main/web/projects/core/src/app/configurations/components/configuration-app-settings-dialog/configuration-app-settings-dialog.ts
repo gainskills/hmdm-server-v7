@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { DialogBase, DialogCommonButtons, DialogTemplate, MAT_DIALOG_DATA } from 'hmdm-ui-kit';
 import { ConfigurationAppSettingsForm } from '../configuration-app-settings-form/configuration-app-settings-form';
 import { ConfigurationAppSettingsFormConfig } from '../../configs/configuration-app-settings-form.config';
@@ -10,6 +10,7 @@ import { TConfigurationAppSettingsFormValue } from '../../types/configuration-ap
   selector: 'core-configuration-app-settings-dialog',
   templateUrl: './configuration-app-settings-dialog.html',
   styleUrl: './configuration-app-settings-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, DialogCommonButtons, ConfigurationAppSettingsForm],
 })
 export class ConfigurationAppSettingsDialog extends DialogBase implements OnInit {

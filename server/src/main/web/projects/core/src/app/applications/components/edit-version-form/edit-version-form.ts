@@ -6,6 +6,7 @@ import {
   OnInit,
   output,
   OutputEmitterRef,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { BaseComponent, Checkbox, TextInputComponent, TranslatePipe } from 'hmdm-ui-kit';
@@ -17,6 +18,7 @@ import { TEditVersionFormValue } from '../../types/edit-version-form.type';
   selector: 'core-edit-version-form',
   templateUrl: './edit-version-form.html',
   styleUrl: './edit-version-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ReactiveFormsModule, TextInputComponent, TranslatePipe, Checkbox],
 })
 export class EditVersionForm extends BaseComponent implements OnInit {

@@ -1,4 +1,12 @@
-import { Component, inject, input, InputSignal, output, OutputEmitterRef } from '@angular/core';
+import {
+  Component,
+  inject,
+  input,
+  InputSignal,
+  output,
+  OutputEmitterRef,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Selector, TextAreaInputComponent, TextInputComponent } from 'hmdm-ui-kit';
@@ -13,6 +21,7 @@ import { TDevice } from '../../types/device.type';
   selector: 'core-device-form',
   templateUrl: './device-form.html',
   styleUrl: './device-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TextInputComponent,
     TextAreaInputComponent,

@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { DialogBase, DialogCommonButtons, DialogTemplate, MAT_DIALOG_DATA } from 'hmdm-ui-kit';
 import { GroupFormConfig } from '../../configuration/group-form.config';
 import { GroupsForm } from '../groups-form/groups-form';
@@ -7,6 +7,7 @@ import { GroupsForm } from '../groups-form/groups-form';
   selector: 'core-groups-dialog',
   templateUrl: './groups-dialog.html',
   styleUrl: './groups-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, DialogCommonButtons, GroupsForm],
 })
 export class GroupsDialog extends DialogBase implements OnInit {

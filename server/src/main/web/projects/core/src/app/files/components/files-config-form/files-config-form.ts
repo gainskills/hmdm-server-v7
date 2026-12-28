@@ -6,6 +6,7 @@ import {
   OnInit,
   output,
   OutputEmitterRef,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { TFileConfigDTO } from '../../../entity/file/types/file-config-dto.type';
@@ -14,6 +15,7 @@ import { TFileConfigDTO } from '../../../entity/file/types/file-config-dto.type'
   selector: 'core-files-config-form',
   templateUrl: './files-config-form.html',
   styleUrl: './files-config-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatCheckbox],
 })
 export class FilesConfigForm {

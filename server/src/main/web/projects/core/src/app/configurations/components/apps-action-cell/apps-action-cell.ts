@@ -1,4 +1,11 @@
-import { Component, computed, effect, inject, Signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  Signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatTooltip } from '@angular/material/tooltip';
 import { BaseCellRenderer, Selector, TOption, TranslatePipe } from 'hmdm-ui-kit';
@@ -9,6 +16,7 @@ import { ConfigurationAppsFacadeService } from '../../services/configuration-app
   selector: 'core-apps-action-cell',
   templateUrl: './apps-action-cell.html',
   styleUrl: './apps-action-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Selector, ReactiveFormsModule, MatTooltip, TranslatePipe],
 })
 export class AppsActionCell extends BaseCellRenderer<TApplicationDTO> {

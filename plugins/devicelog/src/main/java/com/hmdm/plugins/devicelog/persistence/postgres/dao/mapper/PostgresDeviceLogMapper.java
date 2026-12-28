@@ -26,6 +26,7 @@ import com.hmdm.plugins.devicelog.persistence.postgres.dao.domain.PostgresDevice
 import com.hmdm.plugins.devicelog.persistence.postgres.dao.domain.PostgresDeviceLogRule;
 import com.hmdm.plugins.devicelog.rest.json.DeviceLogFilter;
 import com.hmdm.rest.json.LookupItem;
+import com.hmdm.persistence.domain.Device;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
@@ -43,6 +44,11 @@ import java.util.List;
 public interface PostgresDeviceLogMapper {
 
     List<PostgresDeviceLogRecord> findAllLogRecordsByCustomerId(DeviceLogFilter filter);
+
+    org.apache.ibatis.cursor.Cursor<PostgresDeviceLogRecord> exportLogRecords(DeviceLogFilter filter);
+
+    @Select("SELECT id FROM devices WHERE id = #{deviceId} AND customerId = #{customerId} FOR SHARE")
+    Integer lockLogDevice(@Param("deviceId") int deviceId, @Param("customerId") int customerId);
 
     long countAll(DeviceLogFilter filter);
 
@@ -104,7 +110,7 @@ public interface PostgresDeviceLogMapper {
     @Select("SELECT settings.id, settings.customerId " +
             "FROM plugin_devicelog_settings_rules rules " +
             "INNER JOIN plugin_devicelog_settings settings ON settings.id = rules.settingId " +
-            "WHERE rules.id = #{id}")
+            "WHERE rules.id = #{id} FOR UPDATE OF rules")
     PostgresDeviceLogPluginSettings getPluginSettingsByRuleIdForAuthorization(@Param("id") int id);
 
     @Select("SELECT * FROM plugin_devicelog_settings_rules WHERE id = #{id}")
@@ -115,6 +121,22 @@ public interface PostgresDeviceLogMapper {
             "INNER JOIN devices d ON d.id = rd.deviceId " +
             "WHERE rd.ruleId = #{id}")
     List<LookupItem> getPluginSettingsRuleDevices(@Param("id") int ruleId);
+
+    @Select("""
+            SELECT d.id, d.number, d.oldNumber FROM devices d
+            JOIN users u ON u.id = #{userId} AND u.customerId = d.customerId
+            WHERE d.customerId = #{customerId}
+              AND d.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
+              AND (u.allDevicesAvailable OR EXISTS (
+                  SELECT 1 FROM deviceGroups dg
+                  JOIN groups g ON g.id = dg.groupId AND g.customerId = d.customerId
+                  JOIN userDeviceGroupsAccess a ON a.groupId = g.id AND a.userId = u.id
+                  WHERE dg.deviceId = d.id
+              ))
+            """)
+    List<Device> getAccessibleRuleDevices(@Param("customerId") int customerId,
+                                          @Param("userId") int userId,
+                                          @Param("ids") Integer[] ids);
 
     @Delete("DELETE FROM plugin_devicelog_setting_rule_devices WHERE ruleId = #{id}")
     void deletePluginSettingsRuleDevices(@Param("id") int ruleId);

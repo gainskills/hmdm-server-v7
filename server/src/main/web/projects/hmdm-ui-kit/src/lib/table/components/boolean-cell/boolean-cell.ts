@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { BaseCellRenderer } from '../../base/base-cell-renderer';
 
@@ -6,6 +6,7 @@ import { BaseCellRenderer } from '../../base/base-cell-renderer';
   selector: 'hmdm-boolean-cell',
   templateUrl: './boolean-cell.html',
   styleUrl: './boolean-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatIconModule],
 })
 export class BooleanCell extends BaseCellRenderer {

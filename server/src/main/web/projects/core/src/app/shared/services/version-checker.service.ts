@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, NgZone } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { SwUpdate } from '@angular/service-worker';
 import { ConfirmDialog } from 'hmdm-ui-kit';
@@ -16,6 +16,7 @@ const VERSION_CHECK_INTERVAL: number = 90000; // 1.5 min;
 export class VersionCheckerService {
   private version: string = environment.version;
   private dialog: MatDialog = inject(MatDialog);
+  private readonly ngZone = inject(NgZone);
   private userPreventedReload: boolean = false;
 
   constructor(
@@ -40,19 +41,22 @@ export class VersionCheckerService {
 
   public startChecking(): void {
     this.triggerFirstCheck();
-    interval(VERSION_CHECK_INTERVAL)
-      .pipe(
-        switchMap(() => this.checkVersion()),
-        tap((res: { version: string }) => {
-          if (res?.version && this.version !== res?.version && !this.userPreventedReload) {
-            this.version = res.version;
-            this.clearCache();
-            sessionStorage.clear();
-            this.showPopup();
-          }
-        }),
-      )
-      .subscribe();
+    this.ngZone.runOutsideAngular(() => {
+      interval(VERSION_CHECK_INTERVAL)
+        .pipe(
+          filter(() => !this.userPreventedReload && !document.hidden),
+          switchMap(() => this.checkVersion()),
+          tap((res: { version: string }) => {
+            if (res?.version && this.version !== res?.version && !this.userPreventedReload) {
+              this.version = res.version;
+              this.clearCache();
+              sessionStorage.clear();
+              this.ngZone.run(() => this.showPopup());
+            }
+          }),
+        )
+        .subscribe();
+    });
   }
 
   public showPopup(): void {
@@ -74,7 +78,6 @@ export class VersionCheckerService {
         filter(Boolean),
       )
       .subscribe(() => {
-        window.location.href = location.href;
         window.location.reload();
       });
   }

@@ -51,9 +51,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.StreamingOutput;
-import java.io.IOException;
-import java.text.DateFormat;
-import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
 
@@ -132,6 +129,9 @@ public class DeviceLogResource {
                     SecurityContext.get().getCurrentUserName());
             return Response.PERMISSION_DENIED();
         }
+        if (filter == null || !PaginatedData.isValidPage(filter.getPageNum(), filter.getPageSize())) {
+            return Response.ERROR("Invalid pagination");
+        }
         try {
             List<DeviceLogRecord> records = this.deviceLogDAO.findAll(filter);
             long count = this.deviceLogDAO.countAll(filter);
@@ -169,53 +169,37 @@ public class DeviceLogResource {
                     .build();
         }
 
-        filter.setPageNum(1);
-        if (filter.getPageSize() <= 0) {
-            filter.setPageSize(500);
+        if (filter == null) {
+            return jakarta.ws.rs.core.Response.status(jakarta.ws.rs.core.Response.Status.BAD_REQUEST).build();
         }
-        filter.setExport(true);
+
+        if (!"createTime".equals(filter.getSortValue()) && !"deviceNumber".equals(filter.getSortValue())) {
+            filter.setSortValue("createTime");
+        }
 
         ContentDisposition contentDisposition = ContentDisposition.type("attachment").fileName("logs.csv").creationDate(new Date()).build();
 
-        DateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss.SSS");
+        java.time.format.DateTimeFormatter dateFormat = java.time.format.DateTimeFormatter
+                .ofPattern("dd/MM/yyyy HH:mm:ss.SSS")
+                .withZone(java.time.ZoneId.systemDefault());
 
         return jakarta.ws.rs.core.Response.ok((StreamingOutput) output -> {
-            boolean stop = false;
-            try {
-                List<DeviceLogRecord> records = this.deviceLogDAO.findAll(filter);
-                while (!stop && !records.isEmpty()) {
-                    for (DeviceLogRecord log : records) {
-                        try {
-                            StringBuilder b = new StringBuilder();
-                            b.append(escapeCsvCell(log.getDeviceNumber()));
-                            b.append(",");
-                            b.append(escapeCsvCell(dateFormat.format(new Date(log.getCreateTime()))));
-                            b.append(",");
-                            b.append(escapeCsvCell(log.getApplicationPkg()));
-                            b.append(",");
-                            b.append(escapeCsvCell(log.getSeverity() != null ? log.getSeverity().toString() : ""));
-                            b.append(",");
-                            b.append(escapeCsvCell(log.getMessage()));
-                            b.append('\n');
+            deviceLogDAO.export(filter, log -> {
+                StringBuilder b = new StringBuilder();
+                b.append(escapeCsvCell(log.getDeviceNumber()));
+                b.append(",");
+                b.append(escapeCsvCell(dateFormat.format(java.time.Instant.ofEpochMilli(log.getCreateTime()))));
+                b.append(",");
+                b.append(escapeCsvCell(log.getApplicationPkg()));
+                b.append(",");
+                b.append(escapeCsvCell(log.getSeverity() != null ? log.getSeverity().toString() : ""));
+                b.append(",");
+                b.append(escapeCsvCell(log.getMessage()));
+                b.append('\n');
 
-                            output.write(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                        } catch (IOException e) {
-                            logger.error("Failed to write log record {} to output stream. Stopping to export the " +
-                                    "further log records.", log, e);
-                            stop = true;
-                            break;
-                        }
-                    }
-
-                    if (!stop) {
-                        output.flush();
-                        filter.setPageNum(filter.getPageNum() + 1);
-                        records = this.deviceLogDAO.findAll(filter);
-                    }
-                }
-            } catch (Exception e) {
-                logger.error("Failed to export the device log records due to unexpected error. Filter: {}", filter, e);
-            }
+                output.write(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            });
+            output.flush();
         })
                 .header("Cache-Control", "no-cache")
                 .header( "Content-Type", "text/plain" )

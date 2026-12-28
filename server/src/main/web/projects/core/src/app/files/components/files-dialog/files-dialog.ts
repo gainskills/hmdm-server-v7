@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { DialogBase, DialogCommonButtons, DialogTemplate, MAT_DIALOG_DATA } from 'hmdm-ui-kit';
 import { filter, finalize, Subject, switchMap, take, takeUntil, tap } from 'rxjs';
@@ -14,6 +14,7 @@ import { FilesForm } from '../files-form/files-form';
   selector: 'core-files-dialog',
   templateUrl: './files-dialog.html',
   styleUrl: './files-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, DialogCommonButtons, FilesForm, MatProgressBarModule],
 })
 export class FilesDialog extends DialogBase implements OnInit {

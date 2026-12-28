@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { DialogBase, DialogTemplate, MatButtonModule, TranslatePipe } from 'hmdm-ui-kit';
 import { TApplicationDTO } from '../../../entity/application/types/application-dto.type';
 import { ApplicationDialogService } from '../../../applications/services/application-dialog.service';
@@ -12,6 +12,7 @@ import { ConfigurationAppsFacadeService } from '../../services/configuration-app
   selector: 'core-configuration-apps-dialog',
   templateUrl: './configuration-apps-dialog.html',
   styleUrl: './configuration-apps-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     DialogTemplate,
     ConfigurationAppForm,

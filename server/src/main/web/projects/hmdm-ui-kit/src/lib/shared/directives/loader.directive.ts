@@ -15,7 +15,6 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 
 @Directive({
   selector: '[hmdmLoader]',
-  standalone: true,
 })
 export class LoaderDirective implements OnChanges, OnDestroy {
   @Input() hmdmLoader: boolean = false;

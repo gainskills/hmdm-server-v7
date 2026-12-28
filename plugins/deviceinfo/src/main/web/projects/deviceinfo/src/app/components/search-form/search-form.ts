@@ -1,4 +1,4 @@
-import { Component, input, InputSignal } from '@angular/core';
+import { Component, input, InputSignal, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { TSearchForm } from '../../types/search-form.type';
 import { Selector, TranslatePipe, DateRange, Timepicker, PersistFormDirective } from 'hmdm-ui-kit';
@@ -8,6 +8,7 @@ import { INTERVAL_OPTIONS } from '../../const/interval-options.const';
   selector: 'di-search-form',
   templateUrl: './search-form.html',
   styleUrl: './search-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     Selector,

@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { DialogBase, DialogCommonButtons, DialogTemplate, MAT_DIALOG_DATA } from 'hmdm-ui-kit';
 import { TaskFormConfig } from '../../config/task-form.config';
 import { toFormMessageType, toRequestMessageType } from '../../utils/message-type.util';
@@ -8,6 +8,7 @@ import { TaskForm } from '../task-form/task-form';
   selector: 'push-task-dialog',
   templateUrl: './task-dialog.html',
   styleUrl: './task-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, DialogCommonButtons, TaskForm],
 })
 export class TaskDialog extends DialogBase implements OnInit {

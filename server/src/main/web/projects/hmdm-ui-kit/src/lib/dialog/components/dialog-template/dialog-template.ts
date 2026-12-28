@@ -1,10 +1,11 @@
-import { Component, inject, input, InputSignal } from '@angular/core';
+import { Component, inject, input, InputSignal, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialogRef } from '@angular/material/dialog';
 
 @Component({
   selector: 'hmdm-dialog-template',
   templateUrl: './dialog-template.html',
   styleUrl: './dialog-template.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [],
 })
 export class DialogTemplate {

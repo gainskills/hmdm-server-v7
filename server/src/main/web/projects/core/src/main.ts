@@ -1,5 +1,6 @@
 import { initFederation } from '@angular-architects/native-federation';
-import { THttpResponse } from '../../hmdm-ui-kit/src/public-api';
+import type { Routes } from '@angular/router';
+import type { THttpResponse } from 'hmdm-ui-kit';
 import { environment } from './environments/environment';
 
 export type TServerPlugin = {
@@ -23,69 +24,47 @@ export type TServerPlugin = {
 // Plugins served by the panel itself are registered as /plugins/<id> and need this in front.
 const basePath = new URL(document.baseURI).pathname.replace(/\/$/, '');
 
-fetch(`${environment.baseApiUrl}rest/public/plugin/main/registered`)
-  .then((response) => response.json())
-  .then((serverManifest) => {
-    // Transform server format to Native Federation format
-    const federationManifest = transformManifest(serverManifest);
-
-    return initFederation(federationManifest);
-  })
-  .then((map) => {
-    const availablePlugins = Object.keys(map?.scopes || {});
-    const isDevelopment = environment.development;
-
-    (window as any).__DYNPLUGINS__ = (window as any).__DYNPLUGINS__.filter(
-      (plugin: any) =>
-        !!availablePlugins.find((availablePlugin) => {
-          if (isDevelopment) {
-            return availablePlugin.startsWith(plugin.baseUrl);
-          }
-
-          return availablePlugin === `${basePath}/plugins/${plugin.identifier}/`;
-        }),
-    );
-
-    return import('./bootstrap');
-  })
-  .catch((err) => {
-    console.error('Federation init failed:', err);
-    console.warn('Initializing with empty federation to allow main app to work');
-    // Initialize empty __DYNPLUGINS__ array for main app
-    (window as any).__DYNPLUGINS__ = [];
-    // Initialize with empty federation so main app can still work
-    return initFederation({})
-      .then(() => import('./bootstrap'))
-      .catch((bootstrapErr) => console.error('Bootstrap failed:', bootstrapErr));
-  });
-
-function transformManifest(serverManifest: THttpResponse<TServerPlugin[]>) {
-  if (!serverManifest?.data) {
-    console.error('Server manifest invalid or missing');
-    return {};
+async function start() {
+  let plugins: TServerPlugin[] = [];
+  try {
+    const response = await fetch(`${environment.baseApiUrl}rest/public/plugin/main/registered`);
+    if (!response.ok) throw new Error(`Plugin discovery failed (HTTP ${response.status})`);
+    const manifest: THttpResponse<TServerPlugin[]> = await response.json();
+    if (Array.isArray(manifest.data)) plugins = manifest.data;
+  } catch (error) {
+    console.error('Plugin discovery failed', error);
   }
 
-  const serverManifestData = serverManifest.data;
-  const manifest: Record<string, string> = {};
-
-  (window as any).__DYNPLUGINS__ = [];
-
-  return serverManifestData
-    .filter((plugin) => !plugin.disabled && (!!plugin.baseUrl || !!plugin.baseUrlDev))
-    .reduce((acc, plugin) => {
-      const baseUrl = environment.development
+  const candidates = plugins
+    .filter((plugin) => !plugin.disabled)
+    .map((plugin) => ({
+      ...plugin,
+      path: `plugins/${plugin.identifier}`,
+      baseUrl: environment.development
         ? plugin.baseUrlDev
         : plugin.baseUrl?.startsWith('/plugins/')
           ? basePath + plugin.baseUrl
-          : plugin.baseUrl;
+          : plugin.baseUrl,
+    }))
+    .filter((plugin) => plugin.baseUrl);
 
-      (window as any).__DYNPLUGINS__.push({
-        ...plugin,
-        path: `plugins/${plugin.identifier}`,
-        baseUrl,
-      });
+  const manifest = Object.fromEntries(
+    candidates.map(({ identifier, baseUrl }) => [identifier, `${baseUrl}/remoteEntry.json`]),
+  );
+  const { adapters, loadRemoteModule } = await initFederation(manifest).catch((error) => {
+    console.error('Plugin initialization failed', error);
+    return initFederation({});
+  });
 
-      acc[plugin.identifier] = baseUrl + '/remoteEntry.json';
-      return acc;
-    }, manifest);
+  (window as any).__DYNPLUGINS__ = candidates
+    .filter(({ identifier }) => adapters.remoteInfoRepo.contains(identifier))
+    .map((plugin) => ({
+      ...plugin,
+      loadRoutes: () =>
+        loadRemoteModule<{ MFE_ROUTES: Routes }>(plugin.identifier, './routes').then((m) => m.MFE_ROUTES),
+    }));
+
+  await import('./bootstrap');
 }
+
+start().catch((error) => console.error('Bootstrap failed', error));

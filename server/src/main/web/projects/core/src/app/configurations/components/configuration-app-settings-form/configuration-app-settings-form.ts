@@ -1,4 +1,11 @@
-import { Component, inject, input, InputSignal, OnInit } from '@angular/core';
+import {
+  Component,
+  inject,
+  input,
+  InputSignal,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import {
   Checkbox,
@@ -14,6 +21,7 @@ import { TConfigurationAppSettingsForm } from '../../types/configuration-app-set
   selector: 'core-configuration-app-settings-form',
   templateUrl: './configuration-app-settings-form.html',
   styleUrl: './configuration-app-settings-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     TextInputComponent,

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
@@ -13,6 +13,7 @@ import { AuthService } from '../../../shared/services/auth.service';
   selector: 'core-application-action-cell',
   templateUrl: './application-action-cell.html',
   styleUrl: './application-action-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatIconModule,
     MatButtonModule,

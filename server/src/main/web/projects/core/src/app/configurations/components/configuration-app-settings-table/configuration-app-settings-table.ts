@@ -1,4 +1,11 @@
-import { Component, effect, inject, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  effect,
+  inject,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { Table } from 'hmdm-ui-kit';
 import { TAppSettingsDTO } from '../../../entity/configuration/types/app-settings-dto.type';
 import { ConfigurationAppsSettingsTableConfig } from '../../configs/configuration-apps-settings-table.config';
@@ -8,6 +15,7 @@ import { ConfigurationDetailsFacadeService } from '../../services/configuration-
   selector: 'core-configuration-app-settings-table',
   templateUrl: './configuration-app-settings-table.html',
   styleUrl: './configuration-app-settings-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class ConfigurationAppSettingsTable {

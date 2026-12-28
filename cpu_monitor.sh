@@ -3,6 +3,7 @@
 # CPU monitoring for Headwind MDM
 #
 set -euo pipefail
+export LC_ALL=C
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 MAILS="${MAILS:-}"
@@ -11,42 +12,54 @@ ERROR_LOG_FILE="${ERROR_LOG_FILE:-$SCRIPT_DIR/cpu_error.log}"
 CRITICAL_CPU_USAGE=200
 
 shopt -s nullglob
-tomcat_dirs=(/var/lib/tomcat*)
-TOMCAT_SERVICE="tomcat10"
-if (( ${#tomcat_dirs[@]} > 0 )); then
-    TOMCAT_HOME=$(printf '%s\n' "${tomcat_dirs[@]}" | sort -V | tail -n1)
-    TOMCAT_SERVICE=$(basename "$TOMCAT_HOME")
+if [[ -z "${TOMCAT_SERVICE:-}" ]]; then
+    tomcat_dirs=(/var/lib/tomcat[0-9]*)
+    TOMCAT_SERVICE=$(printf '%s\n' "${tomcat_dirs[@]##*/}" | grep -E '^tomcat[0-9]+$' | sort -V | tail -n1)
 fi
-FIX_SCRIPT="/usr/sbin/service $TOMCAT_SERVICE restart"
 
 mkdir -p -m 0700 "$STATE_DIR"
 mkdir -p "$(dirname "$ERROR_LOG_FILE")"
 ERROR_FLAG_FILE="$STATE_DIR/error_flag"
 LAST_RESTART_FILE="$STATE_DIR/last_restart"
 
-if ! command -v bc >/dev/null 2>&1; then
-    apt-get update && apt-get install -y bc
-fi
+# Only one cron invocation may sample and restart a unit at a time.
+exec 9>"$STATE_DIR/monitor.lock"
+flock -n 9 || exit 0
+main_pid() {
+    systemctl show --property MainPID --value "$TOMCAT_SERVICE"
+}
+TOMCAT_PID=$(main_pid)
+[[ "$TOMCAT_PID" =~ ^[1-9][0-9]*$ ]] || exit 1
 
-TOMCAT_PID=$(ps ax | grep java | grep -v grep | grep "var/lib/tomcat" | awk '{print $1}' | head -n1 || true)
-if [[ -z "$TOMCAT_PID" ]]; then
-    # Tomcat not running
-    exit 1
-fi
+# /proc/<pid>/stat fields 14, 15 and 22 after removing pid and (comm).
+# Compare process start ticks as well as PID to reject recycled PIDs.
+sample_cpu() {
+    awk 'NR == 1 { uptime = $1; next }
+         { sub(/^.*\) /, ""); print uptime, $20, $12, $13 }' /proc/uptime "/proc/$TOMCAT_PID/stat"
+}
 
-CPU_TOTAL=0
-INTERVAL=5
-for _ in $(seq 1 "$INTERVAL"); do
-    CPU=$(LC_ALL=C top -b -n 1 -p "$TOMCAT_PID" | tail -1 | awk '{print $9}')
-    if [[ ! "$CPU" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
-        exit 1
+ticks=$(getconf CLK_TCK)
+before=$(sample_cpu)
+CPU_EXCEEDS=1
+for interval in 1 2 3; do
+    sleep 5
+    after=$(sample_cpu)
+    CPU_TOTAL=$(printf '%s\n' "$before" "$after" | awk -v ticks="$ticks" '
+        NF != 4 || $1 !~ /^[0-9]+[.][0-9]+$/ || $2 !~ /^[0-9]+$/ ||
+            $3 !~ /^[0-9]+$/ || $4 !~ /^[0-9]+$/ {exit 1}
+        NR == 1 { t=$1; start=$2; cpu=$3+$4; next }
+        NR == 2 {
+            if ($2 != start || $1 <= t || $3+$4 < cpu || ticks <= 0) exit 1
+            printf "%.0f", 100 * ($3+$4-cpu) / (ticks * ($1-t))
+        }')
+    [[ "$CPU_TOTAL" =~ ^[0-9]+$ ]] || exit 1
+    if (( CPU_TOTAL <= CRITICAL_CPU_USAGE )); then
+        CPU_EXCEEDS=0
+        break
     fi
-    CPU_TOTAL=$(echo "$CPU_TOTAL + $CPU" | bc)
-    sleep 1
+    before=$after
 done
-
-CPU_TOTAL=$(echo "$CPU_TOTAL / $INTERVAL" | bc)
-CPU_EXCEEDS=$(echo "$CPU_TOTAL > $CRITICAL_CPU_USAGE" | bc)
+[[ "$(main_pid)" == "$TOMCAT_PID" ]] || exit 1
 
 send_mail() {
     local subject=$1 body=$2
@@ -75,7 +88,8 @@ if [[ "$CPU_EXCEEDS" -eq 1 ]]; then
     fi
     CURRENT_TIME=$(date +"%s")
     if [[ -z "$LAST_RESTART_TIME" ]] || (( LAST_RESTART_TIME + 3600 < CURRENT_TIME )); then
-        $FIX_SCRIPT &
+        [[ "$(main_pid)" == "$TOMCAT_PID" ]] || exit 1
+        systemctl restart "$TOMCAT_SERVICE"
         echo "$CURRENT_TIME" > "$LAST_RESTART_FILE"
     fi
 else

@@ -1,4 +1,4 @@
-import { Component, input, InputSignal } from '@angular/core';
+import { Component, input, InputSignal, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { TextInputComponent, TranslatePipe } from 'hmdm-ui-kit';
 import { TGroupForm } from '../../types/group-form.type';
@@ -7,6 +7,7 @@ import { TGroupForm } from '../../types/group-form.type';
   selector: 'core-groups-form',
   templateUrl: './groups-form.html',
   styleUrl: './groups-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ReactiveFormsModule, TextInputComponent, TranslatePipe],
 })
 export class GroupsForm {

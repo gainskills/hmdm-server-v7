@@ -37,7 +37,7 @@ class InitializerShutdownTest {
         var statuses = mock(DeviceStatusService.class);
         var started = new CountDownLatch(1);
         var release = new CountDownLatch(1);
-        when(devices.getAllDeviceIds()).thenReturn(List.of(1, 2));
+        when(devices.getDeviceIdsAfter(0)).thenReturn(List.of(1, 2));
         doAnswer(call -> {
             started.countDown();
             try {
@@ -46,7 +46,7 @@ class InitializerShutdownTest {
                 // Model a service that clears the interrupt while unwinding.
             }
             return null;
-        }).when(statuses).recalcDeviceStatuses(1);
+        }).when(statuses).recalcDeviceStatuses(org.mockito.ArgumentMatchers.eq(1), org.mockito.ArgumentMatchers.any());
         var module = new EventListenerModule(mock(EventService.class), devices, statuses);
         try {
             module.init();
@@ -55,7 +55,7 @@ class InitializerShutdownTest {
             module.shutdown();
             release.countDown();
         }
-        verify(statuses, never()).recalcDeviceStatuses(2);
+        verify(statuses, never()).recalcDeviceStatuses(org.mockito.ArgumentMatchers.eq(2), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -95,6 +95,17 @@ class InitializerShutdownTest {
         assertEquals("Application is not initialized", failure.getMessage());
         initializer.contextDestroyed(event);
         assertEquals(List.of(3, 2, 1), calls);
+    }
+
+    @Test
+    void signalPublicationDoesNotFollowDanglingLinks(@TempDir Path directory) throws Exception {
+        Path target = directory.resolve("unrelated");
+        Path signal = Files.createSymbolicLink(directory.resolve("install.flag"), target);
+        Initializer.writeSignal(signal, null);
+        assertFalse(Files.exists(target));
+        Files.delete(signal);
+        Initializer.writeSignal(signal, null);
+        assertEquals("OK", Files.readString(signal));
     }
 
     @Test

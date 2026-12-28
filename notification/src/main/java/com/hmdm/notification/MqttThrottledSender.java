@@ -68,23 +68,23 @@ public class MqttThrottledSender implements Runnable {
     public void run() {
         worker = Thread.currentThread();
         log.info("Push message sending throttled, delay={}ms", mqttDelay);
+        MqttEnvelope pending = null;
         while (!stopped && !Thread.currentThread().isInterrupted()) {
             try {
+                if (pending == null) {
+                    pending = queue.take();
+                }
                 var client = mqttClient;
                 if (client == null || !client.getState().isConnected()) {
-                    if (client != null && !queue.isEmpty() && disconnectWarnings.tryAcquire()) {
+                    if (client != null && disconnectWarnings.tryAcquire()) {
                         log.warn("MQTT client disconnected (state={}), pausing throttled queue drain (warnings limited to once per 30 seconds)",
                                 client.getState());
                     }
                     Thread.sleep(500);
                     continue;
                 }
-                MqttEnvelope msg = queue.take();
-                client = mqttClient;
-                if (client == null || !client.getState().isConnected()) {
-                    queue.offer(msg);
-                    continue;
-                }
+                MqttEnvelope msg = pending;
+                pending = null;
                 try {
                     // A lost QoS 2 acknowledgement leaves delivery uncertain. A fresh
                     // publish would be a different transaction and could repeat a command.

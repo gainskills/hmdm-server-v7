@@ -1,4 +1,4 @@
-import { Component, effect, inject } from '@angular/core';
+import { Component, effect, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   LoaderDirective,
@@ -19,6 +19,7 @@ import { RulesDialogService } from '../../services/rules-dialog.service';
   selector: 'logs-settings',
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatCardModule,
     TextInputComponent,

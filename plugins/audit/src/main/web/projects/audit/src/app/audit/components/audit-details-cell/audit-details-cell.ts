@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { BaseCellRenderer, MatButtonModule, MatIconModule } from 'hmdm-ui-kit';
 import { AuditDialogService } from '../../services/audit-dialog.service';
 import { TAuditDTO } from '../../types/audit-dto.type';
@@ -7,6 +7,7 @@ import { TAuditDTO } from '../../types/audit-dto.type';
   selector: 'audit-details-cell',
   templateUrl: './audit-details-cell.html',
   styleUrl: './audit-details-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatButtonModule, MatIconModule],
 })
 export class AuditDetailsCell extends BaseCellRenderer<TAuditDTO, void> {

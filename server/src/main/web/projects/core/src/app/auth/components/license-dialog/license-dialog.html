@@ -2,9 +2,12 @@
   <div class="dialog-top">
     <h4 class="dialog-title">
       @if (!pluginLicenseKeyData()?.valid) {
-        {{'missing.license.expired' | translate}}
+        {{ 'missing.license.expired' | translate }}
       } @else {
-        {{ 'missing.license.expires.in' | translate: {days: pluginLicenseKeyData()?.expiryDays} }}
+        {{
+          'missing.license.expires.in'
+            | translate: { days: $safeNavigationMigration(pluginLicenseKeyData()?.expiryDays) }
+        }}
       }
     </h4>
   </div>
@@ -20,20 +23,18 @@
   </div>
 
   <div class="dialog-actions">
-    <button matButton (click)="cancel()">{{'button.cancel' | translate}}</button>
+    <button matButton (click)="cancel()">{{ 'button.cancel' | translate }}</button>
     @if (pluginLicenseKeyData()?.purchaseLink) {
       <a
         matButton
-        [href]="pluginLicenseKeyData()?.purchaseLink"
+        [href]="$safeNavigationMigration(pluginLicenseKeyData()?.purchaseLink)"
         target="_blank"
       >
         {{ 'missing.license.button.purchase' | translate }}
       </a>
     }
-    <button
-      matButton="filled"
-      [disabled]="!licenseKeyControl.value"
-      (click)="submit()"
-    >{{'button.save' | translate}}</button>
+    <button matButton="filled" [disabled]="!licenseKeyControl.value" (click)="submit()">
+      {{ 'button.save' | translate }}
+    </button>
   </div>
 </div>

@@ -1,8 +1,20 @@
-import { HttpClient, HttpResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpResponse,
+  provideHttpClient,
+  withInterceptors,
+  withXhr,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  Router,
+  RouterStateSnapshot,
+  UrlTree,
+  provideRouter,
+} from '@angular/router';
 import { firstValueFrom, Observable, of } from 'rxjs';
 import { HasPermissionDirective } from './directives/has-permission.directive';
 import { isAuthenticatedGuard } from './guards/is-authenticated.guard';
@@ -11,10 +23,18 @@ import { responseAlertInterceptor } from './interceptors/response-alert.intercep
 import { responseInterceptor } from './interceptors/response.interceptor';
 import { AuthStateService } from './services/auth-state.service';
 import { AuthService } from './services/auth.service';
+import { TranslateService } from '@ngx-translate/core';
+import { TUserDTO } from '../entity/user/types/user-dto.type';
+import { ConfigurationService } from './services/configuration.service';
+import { GroupService } from './services/group.service';
+import { FilesOptionsService } from './services/files-options.service';
+import { UserStateService } from './services/user-state.service';
 import { IdleService } from './services/idle.service';
 import { PushMessagesService } from './services/push-messages.service';
 import { SettingsFacadeService } from './services/settings-facade.service';
 import { SnackBarService } from './services/snack-bar.service';
+import { Users } from '../settings/pages/users/users';
+import { UsersFacadeService } from '../settings/services/users-facade.service';
 import { LicenseService } from '../auth/services/license.service';
 import {
   ConfigurationsOptionsService,
@@ -23,8 +43,8 @@ import {
 } from 'hmdm-ui-kit';
 
 @Component({
-  standalone: true,
   imports: [HasPermissionDirective],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<span class="perm-item" *hmdmHasPermission="'edit_devices'">Edit</span>`,
 })
 class PermissionHostComponent {}
@@ -35,7 +55,7 @@ describe('Frontend security & stability fixes', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([responseAlertInterceptor])),
+        provideHttpClient(withXhr(), withInterceptors([responseAlertInterceptor])),
         provideHttpClientTesting(),
         { provide: SnackBarService, useValue: snackBar },
       ],
@@ -46,10 +66,9 @@ describe('Frontend security & stability fixes', () => {
 
     let okResp: unknown;
     http.get('rest/private/test-ok').subscribe((r) => (okResp = r));
-    httpMock.expectOne('rest/private/test-ok').flush(
-      { status: 'OK', data: 1 },
-      { status: 200, statusText: '' },
-    );
+    httpMock
+      .expectOne('rest/private/test-ok')
+      .flush({ status: 'OK', data: 1 }, { status: 200, statusText: '' });
     expect(okResp).toEqual({ status: 'OK', data: 1 });
     expect(snackBar.error).not.toHaveBeenCalled();
 
@@ -60,10 +79,9 @@ describe('Frontend security & stability fixes', () => {
     expect(snackBar.error).not.toHaveBeenCalled();
 
     http.get('rest/private/test-err').subscribe();
-    httpMock.expectOne('rest/private/test-err').flush(
-      { status: 'ERROR', message: 'error.bad' },
-      { status: 200, statusText: '' },
-    );
+    httpMock
+      .expectOne('rest/private/test-err')
+      .flush({ status: 'ERROR', message: 'error.bad' }, { status: 200, statusText: '' });
     expect(snackBar.error).toHaveBeenCalledWith('error.bad');
     httpMock.verify();
   });
@@ -109,11 +127,18 @@ describe('Frontend security & stability fixes', () => {
     });
 
     expect(result instanceof UrlTree).toBeTrue();
-    expect(router.serializeUrl(result as UrlTree)).toBe('/auth/sign-in?returnUrl=%2Fhome%2Fdevices');
+    expect(router.serializeUrl(result as UrlTree)).toBe(
+      '/auth/sign-in?returnUrl=%2Fhome%2Fdevices',
+    );
   });
 
   it('resolves PushMessagesService WebSocket URL against document.baseURI', () => {
-    const uiSnack = jasmine.createSpyObj<UiKitSnackBarService>('SnackBarService', ['success', 'warning', 'error', 'info']);
+    const uiSnack = jasmine.createSpyObj<UiKitSnackBarService>('SnackBarService', [
+      'success',
+      'warning',
+      'error',
+      'info',
+    ]);
     TestBed.configureTestingModule({
       providers: [{ provide: UiKitSnackBarService, useValue: uiSnack }],
     });
@@ -130,7 +155,7 @@ describe('Frontend security & stability fixes', () => {
     (window as any).__DYNPLUGINS__ = [{ identifier: 'audit' }];
     try {
       TestBed.configureTestingModule({
-        providers: [provideHttpClient(), provideHttpClientTesting()],
+        providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
       });
       const licenseService = TestBed.inject(LicenseService);
       const authState = TestBed.inject(AuthStateService);
@@ -203,7 +228,7 @@ describe('Frontend security & stability fixes', () => {
   it('does not fire unauthenticated requests in ConfigurationsOptionsService and GroupsOptionsService constructors', () => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         ConfigurationsOptionsService,
         GroupsOptionsService,
@@ -237,6 +262,207 @@ describe('Frontend security & stability fixes', () => {
     httpMock.verify();
   });
 
+  it('ignores late settings and storage responses after switching customers or logging out', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+        { provide: TranslateService, useValue: { onLangChange: of(), getCurrentLang: () => 'en' } },
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const users = TestBed.inject(UserStateService);
+    const facade = TestBed.inject(SettingsFacadeService);
+    const settings = 'rest/private/settings';
+    const limit = 'rest/private/web-ui-files/limit';
+    users.setCurrentUser({ customerId: 1, id: 1 } as TUserDTO);
+    TestBed.tick();
+    facade.fetchSettings().subscribe();
+    facade.fetchStorageLimit().subscribe();
+    const oldSettings = http.expectOne(settings);
+    const oldLimit = http.expectOne(limit);
+
+    users.setCurrentUser({ customerId: 2, id: 1 } as TUserDTO);
+    TestBed.tick();
+    http.expectOne(settings).flush({ data: { passwordLength: 12 } });
+    http.expectOne(limit).flush({ data: { sizeLimit: 100 } });
+    oldSettings.flush({ data: { passwordLength: 8 } });
+    oldLimit.flush({ data: { sizeLimit: 10 } });
+    expect(facade.settings()?.passwordLength).toBe(12);
+    expect(facade.storageLimit()?.sizeLimit).toBe(100);
+
+    facade.fetchSettings().subscribe();
+    facade.fetchStorageLimit().subscribe();
+    users.setCurrentUser(null);
+    TestBed.tick();
+    http.expectOne(settings).flush({ data: { passwordLength: 12 } });
+    http.expectOne(limit).flush({ data: { sizeLimit: 100 } });
+    expect(facade.settings()).toBeNull();
+    expect(facade.storageLimit()).toBeNull();
+    http.verify();
+  });
+
+  it('clears groups and configurations immediately and ignores late refreshes', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const users = TestBed.inject(UserStateService);
+    const groups = TestBed.inject(GroupService);
+    const configs = TestBed.inject(ConfigurationService);
+    const pending = () => [
+      http.expectOne('rest/private/groups/search'),
+      http.expectOne('rest/private/configurations/list'),
+    ];
+    const refresh = () => {
+      groups.fetchAll();
+      configs.fetchAll();
+      return pending();
+    };
+    const old = { data: [{ id: 1, name: 'Old' }] };
+    const current = { data: [{ id: 2, name: 'Current' }] };
+    users.setCurrentUser({ customerId: 1, id: 1 } as TUserDTO);
+    TestBed.tick();
+    pending().forEach((request) => request.flush(old));
+    expect(groups.allGroups()[0].id).toBe(1);
+    expect(configs.allConfigurations()[0].id).toBe(1);
+    const previous = refresh();
+
+    users.setCurrentUser({ customerId: 2, id: 1 } as TUserDTO);
+    expect(groups.allGroups()).toEqual([]);
+    expect(configs.allConfigurations()).toEqual([]);
+    TestBed.tick();
+    const superseded = pending();
+    refresh().forEach((request) => request.flush(current));
+    previous.forEach((request) => request.flush(old));
+    superseded.forEach((request) =>
+      request.flush(null, { status: 503, statusText: 'Unavailable' }),
+    );
+    expect(groups.groupsOptions()).toEqual([{ value: 2, viewValue: 'Current' }]);
+    expect(configs.configOptions()).toEqual([{ value: 2, viewValue: 'Current' }]);
+
+    const last = refresh();
+    users.setCurrentUser(null);
+    TestBed.tick();
+    last.forEach((request) => request.flush(current));
+    expect(groups.allGroups()).toEqual([]);
+    expect(configs.allConfigurations()).toEqual([]);
+    http.verify();
+  });
+
+  it('loads file options once, retries failures and ignores a superseded request', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const users = TestBed.inject(UserStateService);
+    users.setCurrentUser({ customerId: 1, id: 1 } as TUserDTO);
+    const files = TestBed.inject(FilesOptionsService);
+    const url = 'rest/private/web-ui-files/search';
+    expect(files.filesOptions()).toEqual([]);
+    TestBed.tick();
+    http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
+    expect(files.filesOptions()).toEqual([]);
+    http.expectOne(url).flush({ status: 'ERROR' });
+    expect(files.filesOptions()).toEqual([]);
+    const stale = http.expectOne(url);
+    files.searchFiles();
+    http.expectOne(url).flush({ data: [{ id: 2, description: 'Current' }] });
+    stale.flush(null, { status: 503, statusText: 'Unavailable' });
+    expect(files.filesOptions()).toEqual([{ value: 2, viewValue: 'Current' }]);
+
+    files.searchFiles();
+    const previous = http.expectOne(url);
+    users.setCurrentUser({ customerId: 2, id: 1 } as TUserDTO);
+    TestBed.tick();
+    expect(files.filesOptions()).toEqual([]);
+    http.expectOne(url).flush({ data: [{ id: 3, description: 'New' }] });
+    previous.flush({ data: [{ id: 2, description: 'Current' }] });
+    expect(files.filesOptions()).toEqual([{ value: 3, viewValue: 'New' }]);
+    users.setCurrentUser(null);
+    TestBed.tick();
+    expect(files.filesOptions()).toEqual([]);
+    http.verify();
+  });
+
+  it('retries failed options on next access without invalidating a newer load', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+        ConfigurationsOptionsService,
+        GroupsOptionsService,
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const groups = TestBed.inject(GroupsOptionsService);
+    const configs = TestBed.inject(ConfigurationsOptionsService);
+    for (const { service, read, url } of [
+      { service: groups, read: () => groups.groupsOptions(), url: 'rest/private/groups/search' },
+      {
+        service: configs,
+        read: () => configs.configurationsOptions(),
+        url: 'rest/private/configurations/list',
+      },
+    ]) {
+      expect(read()).toEqual([]);
+      const stale = http.expectOne(url);
+      service.reload();
+      http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
+      expect(read()).toEqual([]);
+      http.expectOne(url).flush({ status: 'ERROR' });
+      expect(read()).toEqual([]);
+      http.expectOne(url).flush({ status: 'OK', data: [{ id: 1, name: 'Current' }] });
+      stale.flush(null, { status: 503, statusText: 'Unavailable' });
+      expect(read()).toEqual([{ value: 1, viewValue: 'Current' }]);
+    }
+    http.verify();
+  });
+
+  it('cancels superseded user searches and keeps loading until the latest result', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: {} },
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const facade = TestBed.inject(UsersFacadeService);
+    const page = TestBed.runInInjectionContext(() => new Users());
+    facade.searchUsers();
+    const first = http.expectOne('rest/private/users/all?filter=');
+    facade.updateSearchTerm('new');
+    facade.searchUsers();
+    expect(first.cancelled).toBeTrue();
+    expect(page.isLoadingUsers()).toBeTrue();
+    http.expectOne('rest/private/users/all?filter=new').flush({ data: [{ id: 2 }] });
+    expect(facade.users().map((user) => user.id)).toEqual([2]);
+    expect(page.isLoadingUsers()).toBeFalse();
+    http.verify();
+  });
+
+  it('clears tenant options once through the authentication event on logout', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        GroupsOptionsService,
+        ConfigurationsOptionsService,
+      ],
+    });
+    spyOn(TestBed.inject(Router), 'navigate');
+    const groups = spyOn(TestBed.inject(GroupsOptionsService), 'clear');
+    const configs = spyOn(TestBed.inject(ConfigurationsOptionsService), 'clear');
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(AuthService).logout().subscribe();
+    http.expectOne('rest/public/auth/logout').flush(null);
+    expect(groups).toHaveBeenCalledTimes(1);
+    expect(configs).toHaveBeenCalledTimes(1);
+    http.verify();
+  });
+
   it('prefixes standalone plugin paths via addPluginPrefix for twofactor QR images', () => {
     const originalPlugins = (window as any).__DYNPLUGINS__;
     try {
@@ -257,7 +483,7 @@ describe('Frontend security & stability fixes', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        provideHttpClient(withInterceptors([responseInterceptor])),
+        provideHttpClient(withXhr(), withInterceptors([responseInterceptor])),
         provideHttpClientTesting(),
       ],
     });
@@ -289,7 +515,7 @@ describe('Frontend security & stability fixes', () => {
     (window as any).__DYNPLUGINS__ = [{ identifier: 'audit' }];
     try {
       TestBed.configureTestingModule({
-        providers: [provideHttpClient(), provideHttpClientTesting()],
+        providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
       });
       const licenseService = TestBed.inject(LicenseService);
       const httpMock = TestBed.inject(HttpTestingController);

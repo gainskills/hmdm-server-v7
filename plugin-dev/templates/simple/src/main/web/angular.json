@@ -16,7 +16,9 @@
       "architect": {
         "build": {
           "builder": "@angular-architects/native-federation:build",
-          "options": {},
+          "options": {
+            "tsConfig": "projects/__PLUGIN_ID__/tsconfig.federation.json"
+          },
           "configurations": {
             "production": {
               "target": "__PLUGIN_ID__:esbuild:production"
@@ -34,7 +36,8 @@
             "target": "__PLUGIN_ID__:serve-original:development",
             "rebuildDelay": 0,
             "dev": true,
-            "port": 0
+            "port": 0,
+            "tsConfig": "projects/__PLUGIN_ID__/tsconfig.federation.json"
           }
         },
         "extract-i18n": {
@@ -56,7 +59,7 @@
           }
         },
         "esbuild": {
-          "builder": "@angular-devkit/build-angular:application",
+          "builder": "@angular/build:application",
           "options": {
             "browser": "projects/__PLUGIN_ID__/src/main.ts",
             "polyfills": ["zone.js", "es-module-shims"],

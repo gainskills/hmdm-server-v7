@@ -23,11 +23,40 @@ The following software versions are required to work with the project:
 
 | Requirement | Version | Current  |
 | :---------- | :------ | :------- |
-| Angular     | 20      | 20.2.2   |
-| Node        | 22      | v22.17.0 |
-| PNPM        | 10      | 10.17.1  |
+| Angular     | 22      | 22.3.4   |
+| Node        | 24      | v24.20.0 |
+| PNPM        | 10      | 10.33.0  |
 
-> 💡 **Note:** Using the exact versions listed above is recommended to avoid compatibility issues.
+The root Maven POM pins `node.version` and `pnpm.version` for the shell, UI library,
+six plugin builds and simple plugin template. Use matching versions locally.
+
+#### Coordinated Angular releases
+
+The Angular 20 to 22 upgrade applied the Angular 21 and 22 migrations in order.
+The console uses TypeScript 6.0 and Native Federation 22.3.3. Rebuild and deploy
+the shell, UI kit and remotes together, including any external web plugins.
+Keep the same versions in the generator template. Test both root and non-root
+deployments and check that the browser loads a single Angular runtime and UI kit.
+
+#### Dependency review
+
+Run `pnpm audit` and `pnpm audit --prod` in the shell, each plugin workspace
+and the template after lockfile changes. Production dependency graphs include
+build tools. Check bundle contents and development server exposure separately.
+Avoid exposing development servers to untrusted networks. Review Swagger UI 5.35.0, Karma 6.4
+and the legacy `md5` package at each upgrade. Changing the password digest
+requires a coordinated server and client protocol migration.
+
+Keep the scoped Rollup and ws overrides aligned in all eight workspaces.
+Remove them once the dependency graph resolves patched versions without them.
+Regenerate lockfiles with the pinned pnpm and verify a frozen install.
+Build the shared kit first and test a generated plugin alongside the six remotes.
+
+For rendering performance, profile the devices table and charts with a
+representative fleet in Chrome DevTools. Compare scripting, layout and paint
+time before changing detection strategy or adding compositor layers.
+Preserve the default browser acceleration settings unless measurements
+identify a specific rendering bottleneck.
 
 ---
 
@@ -64,7 +93,7 @@ The HMDM Frontend project follows a **Microfrontend (MFE) architecture** using A
 **Key Concepts:**
 
 - Each plugin is a standalone Angular workspace with its own dependencies
-- Plugins expose components via Module Federation's `remoteEntry.json`
+- Plugins expose route modules via Native Federation's `remoteEntry.json`
 - The core application dynamically loads plugin routes and components at runtime
 - Shared dependencies (Angular, Material, UI Kit) are loaded once from the host to reduce bundle size
 
@@ -81,10 +110,13 @@ When working on the frontend:
 ```bash
 # Terminal 1: Start the core application
 cd server/src/main/web
+pnpm install --frozen-lockfile
+pnpm exec ng build hmdm-ui-kit
 pnpm run start
 
 # Terminal 2: Start the plugin you're working on
 cd plugins/{plugin-name}/src/main/web
+pnpm install --frozen-lockfile
 pnpm run start
 ```
 
@@ -205,20 +237,20 @@ curl http://localhost:4201/remoteEntry.json
 
 - **Angular and Native Federation versions MUST match exactly (major and minor)** across core and all plugins. Mismatched versions will cause runtime errors and module loading failures.
 - Check resolved versions: `pnpm list @angular/core` and `pnpm list @angular-architects/native-federation`
-- After changing versions in `package.json`, always delete `pnpm-lock.yaml` and run `pnpm install` to ensure clean dependency resolution
+- After changing versions in `package.json`, run `pnpm install` and review the resulting lockfile diff
 
-**Module Federation Errors:**
+**Native Federation Errors:**
 
-- "Shared module is not available for eager consumption" → Check that shared dependencies in `federation.config.js` have matching configurations between core and plugin
+- "Shared module is not available for eager consumption" → Check that shared dependencies in `federation.config.mjs` have matching configurations between core and plugin
 - "Cannot find remote entry" → Verify the MFE is running and the URL in environment files is correct
 - Clear browser cache (Ctrl+Shift+Delete) if you see stale MFE content
 
 **Common Gotchas:**
 
-- Always restart dev servers after changing `federation.config.js` or environment files
-- If styles aren't loading, check that `hmdm-ui-kit` is properly shared with `eager: false`
+- Always restart dev servers after changing `federation.config.mjs` or environment files
+- If a plugin cannot resolve `hmdm-ui-kit`, rebuild the library in the shell workspace
 - Use `pnpm run start:clean` to clear Angular build cache if you encounter unexplainable errors
-- Delete `node_modules`, `dist`, and `pnpm-lock.yaml` and run `pnpm install` for a fresh setup if issues persist
+- For a clean rebuild, preserve the lockfile and run `pnpm install --frozen-lockfile` in a fresh checkout
 
 ## 2. Project Structure
 
@@ -306,7 +338,8 @@ Run the following commands from the project root directory:
 
 ```bash
    cd server/src/main/web
-   pnpm install
+   pnpm install --frozen-lockfile
+   pnpm exec ng build hmdm-ui-kit
 ```
 
 2. **Start the application:**
@@ -340,7 +373,7 @@ Run the following commands from the project root directory:
 2. **Install dependencies:**
 
 ```bash
-   pnpm install
+   pnpm install --frozen-lockfile
 ```
 
 3. **Start the plugin:**
@@ -430,13 +463,13 @@ Navigate to build.properties and set up your database connection details.
    mvn clean install
 ```
 
-This will build a war file for backend. You can deploy it to your favorite servlet container (e.g., Tomcat) or run it using the embedded Jetty server:
+This will build a WAR file for the backend (`server/target/launcher.war`) and shared libraries (`target/shared-libs/`). Deploy them to Apache Tomcat 10.1+ / Tomcat 11:
 
 > **Note:** This also includes the frontend, that can be accessed at `http://localhost:8080/launcher`, but for development purposes, use the Angular dev server at `http://localhost:4200`.
 
 #### 4.5.1 Running in IntelliJ IDEA
 
-1. Download and save [Apache Tomcat](https://tomcat.apache.org/download-90.cgi) 11 if you don't have it already.
+1. Download and save [Apache Tomcat 11](https://tomcat.apache.org/download-11.cgi) if you don't have it already.
 2. Open the project in IntelliJ IDEA.
 3. Click on the "More Actions(3 dots) -> Configurations/Edit" button in the top-right corner.
 4. Click on the "+" button to add a new configuration and select "Tomcat -> Local".
@@ -454,10 +487,10 @@ Troubleshooting:
 - If you encounter issues with ports already in use, ensure that no other instances of Tomcat or other applications are running on the same ports.
   Use `netstat -tlnp` to check for active ports and identify any conflicts.
 
-- If you face issues with database connectivity, double-check your `application.properties` file for correct database URL, username, and password.
+- If you face issues with database connectivity, double-check your `server/build.properties` file for correct database URL, username, and password.
 - Try to connect to the database using a database client to ensure it's accessible.
-- If the issue persists check the tomcat folder conf/Catalina/localhost/launcher.xml for any misconfigurations.
-- If file is missing, create it with the content of application.properties
+- If the issue persists check the Tomcat folder `conf/Catalina/localhost/launcher.xml` for any misconfigurations.
+- If the file is missing, copy the generated `server/target/context.xml` there and adjust paths as needed.
 
 #### 4.5.2 Other Methods
 
@@ -473,119 +506,34 @@ From the project root directory, run the following command to build the core app
   mvn clean install
 ```
 
-This command will generate optimized production builds and package them into the final WAR file located at `android-kiosk-web/target/launcher.war`.
+This command will generate optimized production builds and package them into the final WAR file located at `server/target/launcher.war`.
 
 > 💡 **Note:** You need servlet container to run access this file
 
 ## 5. Creating a Plugin (MFE)
 
-### 5.1 Bootstrap the Project
+### 5.1 Bootstrap the project
 
-From the root of the project, execute the following commands:
+From the repository root, run `bash plugin-dev/create-plugin-simple.sh`.
+The generator creates the plugin workspace and registers its Maven module.
+Use the generated workspace as the reference when updating an external plugin.
 
-1. **Navigate to the new plugin's source directory:**
+### 5.2 Link the UI kit
 
-```bash
-   cd plugins/{plugin_name}/src/main
-```
+Plugin workspaces use a pnpm link to `../../../../../server/src/main/web/dist/hmdm-ui-kit`.
+Build the library before starting the plugin. For library development run
+`pnpm exec ng build hmdm-ui-kit --watch` in `server/src/main/web` in another terminal.
+Keep the link in the plugin package manifest so federation can discover the package
+without scanning source files outside the plugin workspace.
 
-2. **Create a new workspace without a root application:**
+### 5.3 Configure Native Federation
 
-```bash
-   ng new web --create-application=false
-```
-
-3. **Generate the Angular application for the plugin:**
-
-```bash
-   ng generate application {plugin_name}
-```
-
-4. **Add Angular Architects Module Federation:**
-
-```bash
-   ng add @angular-architects/module-federation --project {plugin_name} --port {plugin_port}
-```
-
-5. **Select stack type**
-
-Select "Native Federation with esbuild (bundler-agnostic)" when prompted for the stack type.
-
-- **Replace** `{plugin_name}` with the actual plugin folder name
-- **Replace** `{plugin_port}` with any available port (see [Port Allocations](#3-port-allocations))
-- **Remember** to update the Port Allocations table with your new port
-
-### 5.2 Configure TypeScript
-
-Include the path to the UI library `hmdm-ui-kit` in the `paths` section of the `tsconfig.json` file in the plugin's web directory root:
-
-```json
-{
-  "compilerOptions": {
-    "paths": {
-      "hmdm-ui-kit": ["../../../../../server/src/main/web/projects/hmdm-ui-kit/src/public-api"]
-    }
-  }
-}
-```
-
-### 5.3 Configure Microfrontend (MFE)
-
-Configure the `federation.config.js` file located in `projects/{plugin_name}` to define the MFE as an Angular Native Federation Remote.
-
-#### Example Configuration
-
-```javascript
-const { withNativeFederation, shareAll } = require("@angular-architects/native-federation/config");
-
-module.exports = withNativeFederation({
-  name: "plugin_name", // Replace with your plugin name
-
-  exposes: {
-    "./plugin_name": "./projects/plugin_name/src/app/app.ts", // Entry point for your plugin
-  },
-
-  shared: {
-    ...shareAll({ singleton: true, strictVersion: true, requiredVersion: "auto" }),
-
-    "@angular/material": {
-      singleton: true,
-      strictVersion: false,
-      requiredVersion: "auto",
-      eager: false,
-    },
-
-    "hmdm-ui-kit": {
-      singleton: true,
-      strictVersion: false,
-      requiredVersion: "auto",
-      eager: false, // Import from host (core application)
-    },
-  },
-
-  skip: ["rxjs/ajax", "rxjs/fetch", "rxjs/testing", "rxjs/webSocket"],
-});
-```
-
-#### Configuration Breakdown
-
-| Property              | Description                                                                                                                                                   |
-| :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **name**              | The unique identifier for your plugin (must match the plugin folder name).                                                                                    |
-| **exposes**           | Defines the module(s) that this MFE exposes to the core application. The key (e.g., `'./plugin_name'`) is used in the routing configuration.                  |
-| **shared**            | Specifies which dependencies are shared between the core application and the plugin to avoid duplication.                                                     |
-| **shareAll()**        | Automatically shares all dependencies with singleton pattern and strict versioning.                                                                           |
-| **@angular/material** | Angular Material components are shared as singletons to ensure consistent styling and behavior.                                                               |
-| **hmdm-ui-kit**       | The shared UI library is imported from the host (core application) to maintain consistency across all plugins. Set `eager: false` to lazy-load from the host. |
-| **skip**              | Lists dependencies that should NOT be shared (typically testing utilities and specialized RxJS modules).                                                      |
-
-#### Important Notes
-
-- Even so we use shareAll the angular material and ui library must be shared explicitly to avoid errors
-- **Replace** `plugin_name` in both the `name` field and `exposes` key with your actual plugin folder name
-- **Replace** the path in `exposes` to point to your plugin's main entry file (typically `app.ts` or `app.component.ts`)
-- The `exposes` key (e.g., `'./plugin_name'`) must match what you use in `loadRemoteModule()` in the routing configuration
-- Always set `hmdm-ui-kit` with `eager: false` to ensure it's loaded from the host application, maintaining a single source of truth for UI components
+Use the [template configuration](plugin-dev/templates/simple/src/main/web/projects/__PLUGIN_ID__/federation.config.mjs)
+and keep `tsconfig.federation.json` alongside it. The remote name matches the
+plugin identifier. Expose `./routes` from `src/app/app.routes.ts`. The shell
+loads the exported `MFE_ROUTES` after discovery. Keep the shared UI kit version
+in sync with its package manifest. Share runtime Angular entry points only,
+since CDK schematics depend on Node APIs.
 
 ### 5.4 Register the Route in plugin's web application
 
@@ -633,32 +581,24 @@ The project uses Maven (`pom.xml`) and the `frontend-maven-plugin` to integrate 
 
 The plugin's `pom.xml` is responsible for building a self-contained JAR that includes the compiled frontend MFE.
 
-| Build Step       | Maven Plugin             | Action                                                                                                                                                |
-| :--------------- | :----------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Setup/Clean**  | `maven-clean-plugin`     | Cleans the temporary build directory (`src/main/webtarget`) before and after the build.                                                               |
-| **Copy Source**  | `maven-resources-plugin` | Copies the Angular source code (`src/main/web`) to `src/main/webtarget` for the build process.                                                        |
-| **Dependencies** | `frontend-maven-plugin`  | Installs Node, PNPM, and runs `pnpm install` in `src/main/webtarget`.                                                                                 |
-| **Build MFE**    | `frontend-maven-plugin`  | Runs the Angular build command (`pnpm run build --configuration production`) to generate production MFE files.                                        |
-| **Packaging**    | `maven-resources-plugin` | Copies the built frontend files (`dist/{plugin_name}/browser`) into the final JAR location: `target/classes/META-INF/resources/plugins/{plugin_name}` |
+The reactor builds the UI kit first with `@angular/build:library`. For each
+plugin, Maven installs the pinned Node and pnpm versions and runs `pnpm install`
+and `pnpm run build` in `src/main/web`. It packages the files from
+`dist/{plugin_name}/browser` under `META-INF/resources/plugins/{plugin_name}`.
 
 ### 6.2 Core Application Build Process
 
-The core application's `pom.xml` builds the main WAR file, which includes the core application frontend and consolidates all plugin MFEs.
-
-| Build Step            | Maven Plugin                                   | Action                                                                                                                                                                                                                                 |
-| :-------------------- | :--------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Copy/Build Core**   | `frontend-maven-plugin`, `maven-antrun-plugin` | Builds the core Angular application and copies the compiled files (`dist/core/browser`) into the final WAR structure at `target/launcher`.                                                                                             |
-| **MFE Extraction**    | `maven-dependency-plugin`                      | Extracts the MFE assets from all plugin JAR dependencies (included with `scope: runtime`). Pulls files from `META-INF/resources/**` into a staging directory (`target/plugin-resources`).                                              |
-| **MFE Consolidation** | `maven-antrun-plugin`                          | Copies the extracted MFE assets from the staging directory into the final WAR structure at `target/launcher`. This makes all plugins' `remoteEntry.json` files available at runtime (e.g., `launcher/plugins/audit/remoteEntry.json`). |
-
----
+Maven packages the shell from `dist/core/browser` in `server/target/launcher.war`.
+The embedded plugin JARs under `WEB-INF/lib` provide the remote entry points.
+After switching Angular versions, run `mvn clean package -Pfrontend` at the
+repository root to clear stale bundles from previous builds.
 
 ## 📚 Additional Resources
 
 - [Angular Documentation](https://angular.dev/)
-- [Module Federation Documentation](https://www.angulararchitects.io/en/blog/the-microfrontend-revolution-module-federation-in-webpack-5/)
+- [Native Federation documentation](https://native-federation.com/docs/v4/angular-adapter/configuration/)
 - [PNPM Documentation](https://pnpm.io/)
 
 ---
 
-**Last Updated:** August 2026
+**Last Updated:** December 2026

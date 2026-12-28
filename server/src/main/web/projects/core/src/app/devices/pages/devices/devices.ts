@@ -10,6 +10,7 @@ import {
   TemplateRef,
   ViewChild,
   WritableSignal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatBadgeModule } from '@angular/material/badge';
@@ -39,13 +40,14 @@ import { DevicesForm } from '../../components/search-devices-form/devices-form';
 import { DeviceTableConfig } from '../../configuration/devices-table.config';
 import { DevicesFacadeService } from '../../services/devices-facade.service';
 import { TDevice } from '../../types/device.type';
-import {LicenseService} from '../../../auth/services/license.service';
-import {DeviceLicenseAlertDialog} from '../../components/device-license-alert-dialog/device-license-alert-dialog';
+import { LicenseService } from '../../../auth/services/license.service';
+import { DeviceLicenseAlertDialog } from '../../components/device-license-alert-dialog/device-license-alert-dialog';
 
 @Component({
   selector: 'core-devices',
   templateUrl: './devices.html',
   styleUrl: './devices.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     MatCardModule,
@@ -99,7 +101,7 @@ export class Devices extends BaseComponent implements OnInit, OnDestroy, AfterVi
     const deviceCount = s.deviceCount ?? 0;
     const licenseDevices = l.devices ?? 0;
 
-    return (licenseDevices > 0 && deviceCount >= licenseDevices);
+    return licenseDevices > 0 && deviceCount >= licenseDevices;
   });
 
   constructor() {
@@ -121,7 +123,7 @@ export class Devices extends BaseComponent implements OnInit, OnDestroy, AfterVi
         },
         error: (err) => {
           this.licenseService.pluginLicenseKeyData.set(null);
-        }
+        },
       });
     }
 
@@ -174,17 +176,13 @@ export class Devices extends BaseComponent implements OnInit, OnDestroy, AfterVi
     if (this.isDeviceLimitByLicenseReached()) {
       this.dialog
         .open(DeviceLicenseAlertDialog, {
-          minWidth: '400px'
+          minWidth: '400px',
         })
         .afterClosed()
-        .pipe(
-          take(1),
-          filter(Boolean)
-        )
+        .pipe(take(1), filter(Boolean))
         .subscribe(() => {
           this.openDeviceFormDialog();
         });
-
     } else {
       this.openDeviceFormDialog();
     }

@@ -1,4 +1,4 @@
-import { Component, input, InputSignal } from '@angular/core';
+import { Component, input, InputSignal, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormsModule, NgControl, ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
@@ -8,6 +8,7 @@ import { TranslatePipe } from '@ngx-translate/core';
   selector: 'hmdm-error-message',
   templateUrl: './error-message.html',
   styleUrl: './error-message.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatFormFieldModule, MatSelectModule, FormsModule, ReactiveFormsModule, TranslatePipe],
 })
 export class ErrorMessage {
@@ -27,7 +28,7 @@ export class ErrorMessage {
       const firstKey = Object.keys(errors)[0];
       this.params = { ...(errors[firstKey] || {}) };
       const key = this.optionalValidationKey();
-      return `${key ? (key + '.') : ''}validation.${firstKey}`;
+      return `${key ? key + '.' : ''}validation.${firstKey}`;
     }
 
     return '';

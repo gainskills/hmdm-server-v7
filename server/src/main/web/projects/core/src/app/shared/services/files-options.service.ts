@@ -1,6 +1,6 @@
 import { computed, effect, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
 import { TOption } from 'hmdm-ui-kit';
-import { take } from 'rxjs';
+import { catchError, of, take } from 'rxjs';
 import { FileService } from '../../entity/file/services/file.service';
 import { TFileDTO } from '../../entity/file/types/file-dto.type';
 import { UserStateService } from './user-state.service';
@@ -14,7 +14,7 @@ export class FilesOptionsService {
   private _files: WritableSignal<TFileDTO[]> = signal<TFileDTO[]>([]);
   private loaded = false;
   private generation = 0;
-  private lastUserKey: string | null = null;
+  private lastSession: symbol | null = null;
 
   private readonly _filesOptions: Signal<TOption<number>[]> = computed(() =>
     this._files().map((file: TFileDTO) => ({
@@ -24,7 +24,7 @@ export class FilesOptionsService {
   );
 
   get filesOptions(): Signal<TOption<number>[]> {
-    if (!this.loaded && this.userStateService.currentUser()) {
+    if (this.syncSession() && !this.loaded) {
       this.searchFiles();
     }
     return this._filesOptions;
@@ -32,20 +32,23 @@ export class FilesOptionsService {
 
   constructor() {
     effect(() => {
-      const user = this.userStateService.currentUser();
-      const userKey = user ? `${user.customerId}:${user.id}` : null;
-      if (userKey === this.lastUserKey) {
-        return;
-      }
+      const previous = this.lastSession;
       const wasLoaded = this.loaded;
-      this.lastUserKey = userKey;
-      this.generation++;
-      this.loaded = false;
-      this._files.set([]);
-      if (userKey && wasLoaded) {
+      const session = this.syncSession();
+      if (session && session !== previous && wasLoaded) {
         this.searchFiles();
       }
     });
+  }
+
+  private syncSession(): symbol | null {
+    const session = this.userStateService.session();
+    if (session !== this.lastSession) {
+      this.lastSession = session;
+      this._files.set([]);
+      this.loaded = false;
+    }
+    return session;
   }
 
   getFileById(id: number): TFileDTO | undefined {
@@ -53,17 +56,22 @@ export class FilesOptionsService {
   }
 
   searchFiles(): void {
+    const session = this.syncSession();
+    if (!session) return;
     this.loaded = true;
-    const gen = this.generation;
+    const gen = ++this.generation;
     this.fileService
       .searchFiles()
-      .pipe(take(1))
-      .subscribe({
-        next: (files: TFileDTO[]) => {
-          if (gen === this.generation) {
-            this._files.set(files);
-          }
-        },
+      .pipe(
+        take(1),
+        catchError(() => of(null)),
+      )
+      .subscribe((files) => {
+        if (gen === this.generation && session === this.userStateService.session()) {
+          const valid = Array.isArray(files);
+          this.loaded = valid;
+          this._files.set(valid ? files : []);
+        }
       });
   }
 }

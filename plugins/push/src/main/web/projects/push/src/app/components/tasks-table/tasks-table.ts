@@ -1,4 +1,4 @@
-import { Component, inject, ViewChild } from '@angular/core';
+import { Component, inject, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { PageEvent, Table } from 'hmdm-ui-kit';
 import { TasksTableConfig } from '../../config/tasks-table.config';
 import { TasksFacadeService } from '../../services/tasks-facade.service';
@@ -7,6 +7,7 @@ import { TasksFacadeService } from '../../services/tasks-facade.service';
   selector: 'push-tasks-table',
   templateUrl: './tasks-table.html',
   styleUrl: './tasks-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class TasksTable {

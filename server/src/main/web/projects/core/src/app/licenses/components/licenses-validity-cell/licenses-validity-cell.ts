@@ -1,15 +1,14 @@
-import {Component, computed, Signal} from '@angular/core';
-import {BaseCellRenderer} from 'hmdm-ui-kit';
-import {TLicensesRestDTO} from '../../types/licenses-rest-dto.type';
-import {MatIcon} from '@angular/material/icon';
-import {isLicenseValid, LICENSE_STATUS} from '../../const/license-status.const';
+import { Component, computed, Signal, ChangeDetectionStrategy } from '@angular/core';
+import { BaseCellRenderer } from 'hmdm-ui-kit';
+import { TLicensesRestDTO } from '../../types/licenses-rest-dto.type';
+import { MatIcon } from '@angular/material/icon';
+import { isLicenseValid, LICENSE_STATUS } from '../../const/license-status.const';
 
 @Component({
   selector: 'core-licenses-validity-cell',
-  imports: [
-    MatIcon
-  ],
+  imports: [MatIcon],
   templateUrl: './licenses-validity-cell.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './licenses-validity-cell.scss',
 })
 export class LicensesValidityCell extends BaseCellRenderer<TLicensesRestDTO> {

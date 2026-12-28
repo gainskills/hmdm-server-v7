@@ -1,4 +1,11 @@
-import { Component, computed, input, signal, ViewEncapsulation } from '@angular/core';
+import {
+  Component,
+  computed,
+  input,
+  signal,
+  ViewEncapsulation,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatOptionSelectionChange, MatPseudoCheckbox } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -15,6 +22,7 @@ import { MatIconModule } from '@angular/material/icon';
   templateUrl: './selector.html',
   styleUrls: ['../controls-style.scss', './selector.scss'],
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatFormFieldModule,
     MatSelectModule,

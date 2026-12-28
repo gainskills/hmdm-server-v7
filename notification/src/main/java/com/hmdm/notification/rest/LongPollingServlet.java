@@ -130,7 +130,12 @@ public class LongPollingServlet extends HttpServlet {
 
         Device device = unsecureDAO.getDeviceByNumber(deviceNumber);
         if (device == null) {
-            device = unsecureDAO.getDeviceByOldNumber(deviceNumber);
+            try {
+                device = unsecureDAO.getDeviceByOldNumber(deviceNumber);
+            } catch (org.apache.ibatis.exceptions.TooManyResultsException ambiguous) {
+                resp.sendError(404);
+                return;
+            }
         }
         if (device == null) {
             log.warn("No device with number: " + deviceNumber);

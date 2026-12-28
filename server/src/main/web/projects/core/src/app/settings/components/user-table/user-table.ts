@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Table } from 'hmdm-ui-kit';
 import { UsersTableConfig } from '../../configuration/users-table.config';
 import { UsersFacadeService } from '../../services/users-facade.service';
@@ -7,6 +7,7 @@ import { UsersFacadeService } from '../../services/users-facade.service';
   selector: 'core-user-table',
   templateUrl: './user-table.html',
   styleUrl: './user-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class UserTable {

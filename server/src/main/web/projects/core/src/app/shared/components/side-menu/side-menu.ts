@@ -1,9 +1,9 @@
-import { Component, computed, effect, inject, OnInit } from '@angular/core';
+import { Component, computed, effect, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTreeModule } from '@angular/material/tree';
-import {Router, RouterLink, RouterLinkActive} from '@angular/router';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { RebrandingService } from 'hmdm-ui-kit';
 import { take } from 'rxjs';
@@ -12,7 +12,7 @@ import { AuthService } from '../../services/auth.service';
 import { PluginsStateService } from '../../services/plugins-state.service';
 import { TSideMenuNode } from '../../types/side-menu-node.type';
 import { environment } from '../../../../environments/environment';
-import {LicenseService} from '../../../auth/services/license.service';
+import { LicenseService } from '../../../auth/services/license.service';
 
 type TSideMenuNodeExtended = TSideMenuNode & {
   isLocked?: boolean;
@@ -31,9 +31,10 @@ type TSideMenuNodeExtended = TSideMenuNode & {
     TranslatePipe,
   ],
   templateUrl: './side-menu.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './side-menu.scss',
 })
-export class SideMenu implements OnInit {
+export class SideMenu {
   private readonly authService = inject(AuthService);
   private readonly rebrandingService = inject(RebrandingService);
   private readonly licenseService = inject(LicenseService);
@@ -80,12 +81,6 @@ export class SideMenu implements OnInit {
         this.pluginsStateService.reset();
       }
     });
-  }
-
-  ngOnInit() {
-    if (this.authService.currentUser()) {
-      this.licenseService.getValidPluginLicenses().pipe(take(1)).subscribe();
-    }
   }
 
   childrenAccessor = (node: TSideMenuNode) => node.children ?? [];

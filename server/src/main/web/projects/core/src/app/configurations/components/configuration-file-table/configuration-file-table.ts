@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Table } from 'hmdm-ui-kit';
 import { ConfigurationFilesTableConfig } from '../../configs/configuration-files-table.config';
 import { ConfigurationDetailsFacadeService } from '../../services/configuration-details-facade.service';
@@ -7,6 +7,7 @@ import { ConfigurationDetailsFacadeService } from '../../services/configuration-
   selector: 'core-configuration-file-table',
   templateUrl: './configuration-file-table.html',
   styleUrl: './configuration-file-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class ConfigurationFileTable {

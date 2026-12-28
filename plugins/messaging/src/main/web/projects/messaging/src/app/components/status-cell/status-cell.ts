@@ -1,4 +1,4 @@
-import { Component, effect, signal, WritableSignal } from '@angular/core';
+import { Component, effect, signal, WritableSignal, ChangeDetectionStrategy } from '@angular/core';
 import { BaseCellRenderer, TranslatePipe } from 'hmdm-ui-kit';
 import { STATUS_MAPPER } from '../../const/status-mapper.const';
 
@@ -6,6 +6,7 @@ import { STATUS_MAPPER } from '../../const/status-mapper.const';
   selector: 'messaging-status-cell',
   templateUrl: './status-cell.html',
   styleUrl: './status-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [TranslatePipe],
 })
 export class StatusCell extends BaseCellRenderer {

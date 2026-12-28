@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import {
   DialogBase,
   DialogTemplate,
@@ -15,6 +15,7 @@ import { IconForm } from '../icon-form/icon-form';
   selector: 'core-icon-dialog',
   templateUrl: './icon-dialog.html',
   styleUrl: './icon-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     DialogTemplate,
     TranslatePipe,

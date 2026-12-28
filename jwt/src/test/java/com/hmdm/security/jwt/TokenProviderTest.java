@@ -43,18 +43,14 @@ class TokenProviderTest {
         user.setLogin("test");
         user.setAuthToken("test-session");
         var tokens = new TokenProvider("unit-test-secret", "60", "120");
-        assertFalse(tokens.validateToken(new TokenProvider("unit-test-secret", "-60", "120").createToken(user, null)));
+        assertNull(tokens.parseValidToken(new TokenProvider("unit-test-secret", "-60", "120").createToken(user, null)));
         String token = tokens.createToken(user, true);
-        assertTrue(tokens.validateToken(token));
-        assertEquals(user.getLogin(), tokens.getAuthentication(token).getLogin());
-        assertEquals(user.getAuthToken(), tokens.getAuthentication(token).getAuthToken());
         User parsed = tokens.parseValidToken(token);
         assertNotNull(parsed);
         assertEquals(user.getLogin(), parsed.getLogin());
         assertEquals(user.getAuthToken(), parsed.getAuthToken());
         assertNull(new TokenProvider("different-key", "", "").parseValidToken(token));
-        assertFalse(new TokenProvider("different-key", "", "").validateToken(token));
-        assertFalse(tokens.validateToken(new TokenProvider("unit-test-secret", "-60", "120").createToken(user, false)));
+        assertNull(tokens.parseValidToken(new TokenProvider("unit-test-secret", "-60", "120").createToken(user, false)));
     }
 
     @Test void unresolvedPlaceholdersDoNotDerivePredictableKeyOrCrash() {

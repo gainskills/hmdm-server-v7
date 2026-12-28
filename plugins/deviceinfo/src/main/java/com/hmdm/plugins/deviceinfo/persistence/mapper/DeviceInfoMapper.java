@@ -240,7 +240,8 @@ public interface DeviceInfoMapper {
             "    groups.id AS id," +
             "    groups.name AS name " +
             "FROM deviceGroups " +
-            "INNER JOIN groups ON groups.id = deviceGroups.groupId " +
+            "INNER JOIN devices d ON d.id = deviceGroups.deviceId " +
+            "INNER JOIN groups ON groups.id = deviceGroups.groupId AND groups.customerId = d.customerId " +
             "WHERE deviceGroups.deviceId = #{id} " +
             "ORDER BY groups.name ")
     List<LookupItem> getDeviceGroups(@Param("id") int deviceId);

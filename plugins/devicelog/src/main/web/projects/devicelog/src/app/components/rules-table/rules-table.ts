@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Table } from 'hmdm-ui-kit';
 import { RulesTableConfig } from '../../config/rules-table.config';
 import { RulesFacadeService } from '../../services/rules-facade.service';
@@ -7,6 +7,7 @@ import { RulesFacadeService } from '../../services/rules-facade.service';
   selector: 'log-rules-table',
   templateUrl: './rules-table.html',
   styleUrl: './rules-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class RulesTable {

@@ -1,4 +1,4 @@
-import { Component, input, InputSignal } from '@angular/core';
+import { Component, input, InputSignal, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import {
   AsyncSelectSearch,
@@ -12,6 +12,7 @@ import { TSearchMessagesForm } from '../../types/search-messages-form.type';
   selector: 'push-search-form',
   templateUrl: './search-form.html',
   styleUrl: './search-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ReactiveFormsModule, AsyncSelectSearch, DateRange, TranslatePipe],
 })
 export class SearchForm {

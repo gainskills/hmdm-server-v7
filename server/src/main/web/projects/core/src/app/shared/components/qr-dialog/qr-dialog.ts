@@ -1,4 +1,11 @@
-import { Component, inject, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import {
   Checkbox,
@@ -21,6 +28,7 @@ import { QrFacadeService } from '../../services/qr-facade.service';
   selector: 'core-qr-dialog',
   templateUrl: './qr-dialog.html',
   styleUrl: './qr-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     DialogTemplate,
     MatButtonModule,

@@ -1,23 +1,21 @@
-import { Component, OnInit, inject, signal} from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { environment } from '../../../../environments/environment';
-import { CommonModule } from '@angular/common';
-import {ReactiveFormsModule, NonNullableFormBuilder} from '@angular/forms';
+
+import { ReactiveFormsModule, NonNullableFormBuilder } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import {TAppUpdate, TUpdateForm} from '../../types/updates.types';
-import {UpdatesService} from '../../services/updates.service';
-import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
-import {MatCardModule} from '@angular/material/card';
-import {MatDivider} from '@angular/material/divider';
-import {LoaderDirective} from 'hmdm-ui-kit';
-import {MatCheckbox} from '@angular/material/checkbox';
-import {MatIcon} from '@angular/material/icon';
-import {MatButton} from '@angular/material/button';
+import { TAppUpdate, TUpdateForm } from '../../types/updates.types';
+import { UpdatesService } from '../../services/updates.service';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatCardModule } from '@angular/material/card';
+import { MatDivider } from '@angular/material/divider';
+import { LoaderDirective } from 'hmdm-ui-kit';
+import { MatCheckbox } from '@angular/material/checkbox';
+import { MatIcon } from '@angular/material/icon';
+import { MatButton } from '@angular/material/button';
 
 @Component({
   selector: 'core-updates',
-  standalone: true,
   imports: [
-    CommonModule,
     ReactiveFormsModule,
     TranslateModule,
     MatProgressSpinnerModule,
@@ -26,10 +24,11 @@ import {MatButton} from '@angular/material/button';
     LoaderDirective,
     MatCheckbox,
     MatIcon,
-    MatButton
+    MatButton,
   ],
   templateUrl: './updates.html',
-  styleUrls: ['./updates.scss']
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrls: ['./updates.scss'],
 })
 export class Updates implements OnInit {
   private fb = inject(NonNullableFormBuilder);
@@ -46,7 +45,7 @@ export class Updates implements OnInit {
   updateForm = this.fb.group({
     update: false,
     sendStats: true,
-    updates: []
+    updates: [],
   } as TUpdateForm);
 
   ngOnInit(): void {
@@ -77,7 +76,7 @@ export class Updates implements OnInit {
         this.isChecking.set(false);
         this.isError.set(true);
         this.errorMessage.set(this.translate.instant('errors.connection_failed'));
-      }
+      },
     });
   }
 
@@ -87,27 +86,29 @@ export class Updates implements OnInit {
 
     this.updateForm.patchValue({ updates: this.updates() });
 
-    this.updatesService.getUpdates({
-      update: this.updateForm.value.update!,
-      sendStats: this.updateForm.value.sendStats ?? false,
-      updates: this.updateForm.value.updates!
-    }).subscribe({
-      next: (response) => {
-        this.isUpdating.set(false);
+    this.updatesService
+      .getUpdates({
+        update: this.updateForm.value.update!,
+        sendStats: this.updateForm.value.sendStats ?? false,
+        updates: this.updateForm.value.updates!,
+      })
+      .subscribe({
+        next: (response) => {
+          this.isUpdating.set(false);
 
-        if (response.status === 'OK') {
-          this.completeMessage.set(this.translate.instant('updates.success'));
-          this.updates.set(this.processAppsData(response.data ?? []));
-        } else if (response.status === 'ERROR') {
-          this.completeMessage.set('');
-          this.errorMessage.set(this.translate.instant('errors.server_error'));
-        }
-      },
-      error: () => {
-        this.isUpdating.set(false);
-        this.errorMessage.set(this.translate.instant('errors.action_failed'));
-      }
-    });
+          if (response.status === 'OK') {
+            this.completeMessage.set(this.translate.instant('updates.success'));
+            this.updates.set(this.processAppsData(response.data ?? []));
+          } else if (response.status === 'ERROR') {
+            this.completeMessage.set('');
+            this.errorMessage.set(this.translate.instant('errors.server_error'));
+          }
+        },
+        error: () => {
+          this.isUpdating.set(false);
+          this.errorMessage.set(this.translate.instant('errors.action_failed'));
+        },
+      });
   }
 
   private processAppsData(apps: TAppUpdate[]): TAppUpdate[] {
@@ -124,7 +125,9 @@ export class Updates implements OnInit {
       copy.outdated = this.compareVersions(current, available) < 0;
 
       if (copy.updateDisabled && copy.updateDisableReason) {
-        copy.updateDisableReasonLocalized = this.translate.instant(`updates.disabled.${copy.updateDisableReason}`);
+        copy.updateDisableReasonLocalized = this.translate.instant(
+          `updates.disabled.${copy.updateDisableReason}`,
+        );
       }
 
       return copy;

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { AppsTableConfig } from '../../config/apps-table.config';
 import { DetailsFacadeService } from '../../services/details-facade.service';
 import { Table } from 'hmdm-ui-kit';
@@ -7,6 +7,7 @@ import { Table } from 'hmdm-ui-kit';
   selector: 'di-apps-table',
   templateUrl: './apps-table.html',
   styleUrl: './apps-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class AppsTable {

@@ -82,10 +82,7 @@
     </select>
 
 
-    <select id="findAllLogRecordsByCustomerId"
-            parameterType="com.hmdm.plugins.devicelog.rest.json.DeviceLogFilter"
-            resultType="PostgresDeviceLogRecord">
-        SELECT data.*, devices.number AS deviceNumber, applications.pkg AS applicationPkg
+    <sql id="filteredLogs">
         FROM plugin_devicelog_log data
         INNER JOIN devices ON devices.id = data.deviceid
         INNER JOIN users ON users.id = #{userId}
@@ -96,6 +93,7 @@
         OR
         EXISTS(SELECT 1
         FROM deviceGroups
+        INNER JOIN groups g ON g.id = deviceGroups.groupId AND g.customerId = devices.customerId
         INNER JOIN userDeviceGroupsAccess access ON deviceGroups.groupId = access.groupId AND access.userId = users.id
         WHERE devices.id = deviceGroups.deviceId
         )
@@ -128,23 +126,39 @@
         <if test="dateTo != null">
             AND ( data.createTime &lt;= #{dateToMillis} )
         </if>
+    </sql>
 
-        <if test="'createTime'.equals(sortValue)">
-            <if test="export == true">
-                ORDER BY data.createTime ASC
-            </if>
-            <if test="export == false">
-                ORDER BY data.createTime DESC
-            </if>
-        </if>
-        <if test="'deviceNumber'.equals(sortValue)">
-            <if test="export == true">
-                ORDER BY devices.number ASC, data.createTime ASC
-            </if>
-            <if test="export == false">
-                ORDER BY devices.number ASC, data.createTime DESC
-            </if>
-        </if>
+    <sql id="logRecords">
+        SELECT data.*, devices.number AS deviceNumber, applications.pkg AS applicationPkg
+        <include refid="filteredLogs"/>
+        <choose>
+            <when test="'deviceNumber'.equals(sortValue)">
+                <if test="export == true">
+                    ORDER BY devices.number ASC, data.createTime ASC, data.id ASC
+                </if>
+                <if test="export == false">
+                    ORDER BY devices.number ASC, data.createTime DESC, data.id DESC
+                </if>
+            </when>
+            <otherwise>
+                <if test="export == true">
+                    ORDER BY data.createTime ASC, data.id ASC
+                </if>
+                <if test="export == false">
+                    ORDER BY data.createTime DESC, data.id DESC
+                </if>
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="exportLogRecords" resultType="PostgresDeviceLogRecord" fetchSize="500">
+        <include refid="logRecords"/>
+    </select>
+
+    <select id="findAllLogRecordsByCustomerId"
+            parameterType="com.hmdm.plugins.devicelog.rest.json.DeviceLogFilter"
+            resultType="PostgresDeviceLogRecord">
+        <include refid="logRecords"/>
         OFFSET (#{pageNum} - 1) * #{pageSize}
         LIMIT #{pageSize}
     </select>
@@ -153,48 +167,7 @@
             parameterType="com.hmdm.plugins.devicelog.rest.json.DeviceLogFilter"
             resultType="long">
         SELECT COUNT(data.*) AS counter
-        FROM plugin_devicelog_log data
-        INNER JOIN devices ON devices.id = data.deviceid
-        INNER JOIN users ON users.id = #{userId}
-        LEFT JOIN applications ON applications.id = data.applicationId
-        WHERE devices.customerId = #{customerId}
-        AND data.customerId = #{customerId}
-        AND (users.allDevicesAvailable = TRUE
-        OR
-        EXISTS(SELECT 1
-        FROM deviceGroups
-        INNER JOIN userDeviceGroupsAccess access ON deviceGroups.groupId = access.groupId AND access.userId = users.id
-        WHERE devices.id = deviceGroups.deviceId
-        )
-        )
-        <if test="deviceFilter != null">
-            AND (
-            devices.number ILIKE #{deviceFilter}
-            )
-        </if>
-        <if test="applicationFilter != null">
-            AND (
-            applications.pkg ILIKE #{applicationFilter}
-            )
-        </if>
-        <if test="severity != null">
-            <if test="severity != -1">
-                AND (
-                data.severityOrder &lt;= #{severity}
-                )
-            </if>
-        </if>
-        <if test="messageFilter != null">
-            AND (
-            data.message ILIKE #{messageFilter}
-            )
-        </if>
-        <if test="dateFrom != null">
-            AND ( data.createTime &gt;= #{dateFromMillis} )
-        </if>
-        <if test="dateTo != null">
-            AND ( data.createTime &lt;= #{dateToMillis} )
-        </if>
+        <include refid="filteredLogs"/>
     </select>
 
     <insert id="insertDeviceLogRecords">

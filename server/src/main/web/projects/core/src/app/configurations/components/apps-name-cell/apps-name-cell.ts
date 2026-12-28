@@ -1,10 +1,11 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { BaseCellRenderer } from 'hmdm-ui-kit';
 import { TApplicationDTO } from '../../../entity/application/types/application-dto.type';
 
 @Component({
   selector: 'core-apps-name-cell',
   templateUrl: './apps-name-cell.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './apps-name-cell.scss',
 })
 export class AppsNameCell extends BaseCellRenderer<TApplicationDTO> {

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { BaseCellRenderer, MatButtonModule, MatIconModule, TranslatePipe } from 'hmdm-ui-kit';
@@ -11,6 +11,7 @@ import { ConfigurationsDialogService } from '../../services/configurations-dialo
   selector: 'core-configuration-action-cell',
   templateUrl: './configuration-action-cell.html',
   styleUrl: './configuration-action-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatIconModule,
     MatButtonModule,
@@ -26,8 +27,6 @@ export class ConfigurationActionCell extends BaseCellRenderer<TConfigurationDTO>
 
   onQrCodeClick(): void {
     const data = this.params().data;
-    console.log(data);
-
     this.qrService.openQrCodeDialog({
       qrCodeKey: data.qrCodeKey!,
       params: this.convertStringToJson(data.qrParameters || '') || undefined,

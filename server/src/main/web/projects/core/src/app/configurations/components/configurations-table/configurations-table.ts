@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Table } from 'hmdm-ui-kit';
 import { ConfigurationsTableConfig } from '../../configs/configurations-table.config';
 import { ConfigurationsFacadeService } from '../../services/configurations-facade.service';
@@ -7,6 +7,7 @@ import { ConfigurationsFacadeService } from '../../services/configurations-facad
   selector: 'core-configurations-table',
   templateUrl: './configurations-table.html',
   styleUrl: './configurations-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class ConfigurationsTable implements OnInit {

@@ -31,7 +31,6 @@ import com.hmdm.plugins.audit.persistence.domain.AuditLogRecord;
 import com.hmdm.session.IHmdmSession;
 import com.hmdm.session.IHmdmSessionProvider;
 import com.hmdm.util.BackgroundTaskRunnerService;
-import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -95,6 +94,8 @@ public class AuditFilter implements Filter {
      */
     private final String ipHeader;
 
+    private final com.hmdm.rest.filter.BaseIPFilter remoteAddrResolver;
+
     /**
      * <p>Constructs new <code>AuditFilter</code> instance. This implementation does nothing.</p>
      */
@@ -117,6 +118,7 @@ public class AuditFilter implements Filter {
             // Defaults to Nginx IP header
             this.ipHeader = "X-Real-IP";
         }
+        this.remoteAddrResolver = new com.hmdm.rest.filter.BaseIPFilter("", this.proxyIps, this.ipHeader);
     }
 
     /**
@@ -153,7 +155,7 @@ public class AuditFilter implements Filter {
                     logger.trace("Will audit request {}", requestURI.substring(context.length()));
                 }
 
-                resourceAuditor = auditInfo.get().getResourceAuditor(request, response, chain, proxyIps, ipHeader);
+                resourceAuditor = auditInfo.get().getResourceAuditor(request, response, chain, remoteAddrResolver);
                 resourceAuditor.doProcess();
             } else {
                 chain.doFilter(request, response);
@@ -161,18 +163,7 @@ public class AuditFilter implements Filter {
         } finally {
             if (needAudit && resourceAuditor != null) {
                 try {
-                    IHmdmSession session = sessionProvider.getSession((HttpServletRequest) request);
-                    com.hmdm.persistence.domain.User sessionUser = session != null ? session.getUser() : null;
-                    if (sessionUser == null) {
-                        sessionUser = com.hmdm.security.SecurityContext.get().getCurrentUser().orElse(null);
-                    }
-                    if (sessionUser == null) {
-                        Object jwtAttr = ((HttpServletRequest) request).getAttribute("hmdm.jwt.user");
-                        if (jwtAttr instanceof com.hmdm.persistence.domain.User) {
-                            sessionUser = (com.hmdm.persistence.domain.User) jwtAttr;
-                        }
-                    }
-                    AuditLogRecord logRecord = resourceAuditor.getAuditLogRecord(sessionUser);
+                    AuditLogRecord logRecord = resourceAuditor.getAuditLogRecord(auditUser(httpRequest));
                     if (logRecord != null) {
                         if (logRecord.getCustomerId() == 0 && unsecureDAO != null) {
                             com.hmdm.persistence.domain.User targetUser = logRecord.getLogin() != null
@@ -187,13 +178,22 @@ public class AuditFilter implements Filter {
                             }
                         }
                         auditLogger.info(logRecord.toLogString());
-                        this.backgroundTaskRunnerService.submitTask(new Task(logRecord));
+                        backgroundTaskRunnerService.submitWrite(new Task(logRecord));
                     }
                 } catch (Exception auditErr) {
                     logger.error("Failed to record audit log entry for {}", requestURI, auditErr);
                 }
             }
         }
+    }
+
+    User auditUser(HttpServletRequest request) {
+        // JWTFilter may already have released the thread-local context on return.
+        if (request.getAttribute("hmdm.jwt.user") instanceof User actor) return actor;
+        var context = com.hmdm.security.SecurityContext.get();
+        if (context != null && context.getCurrentUser().isPresent()) return context.getCurrentUser().get();
+        IHmdmSession session = sessionProvider.getSession(request);
+        return session == null ? null : session.getUser();
     }
 
     /**

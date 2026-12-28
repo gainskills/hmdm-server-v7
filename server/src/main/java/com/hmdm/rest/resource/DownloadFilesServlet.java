@@ -41,7 +41,6 @@ import com.hmdm.persistence.ApplicationDAO;
 import com.hmdm.rest.filter.PublicIPFilter;
 import com.hmdm.util.CryptoUtil;
 import com.hmdm.util.FileUtil;
-import org.apache.poi.util.IOUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -165,7 +164,7 @@ public class DownloadFilesServlet extends HttpServlet {
                     resp.setContentType(CONTENT_TYPE_APK);
                 }
 
-                IOUtils.copy(input, outputStream);
+                input.transferTo(outputStream);
                 outputStream.flush();
             }
         } else {

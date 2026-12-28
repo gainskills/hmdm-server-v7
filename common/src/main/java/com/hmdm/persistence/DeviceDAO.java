@@ -24,6 +24,7 @@ package com.hmdm.persistence;
 import com.google.inject.Inject;
 
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import com.google.inject.Injector;
@@ -36,7 +37,6 @@ import com.hmdm.persistence.domain.*;
 import com.hmdm.rest.json.*;
 import com.hmdm.service.DeviceApplicationsStatus;
 import com.hmdm.service.DeviceConfigFilesStatus;
-import org.apache.commons.math3.stat.descriptive.summary.Sum;
 import org.mybatis.guice.transactional.Transactional;
 import com.hmdm.persistence.mapper.ConfigurationMapper;
 import com.hmdm.persistence.mapper.DeviceMapper;
@@ -78,17 +78,6 @@ public class DeviceDAO extends AbstractDAO<Device> {
     // UNSECURE, for sending stats (by superadmin in multi-tenant setup) only
     public long getTotalDevicesCount() {
         return this.mapper.countTotalDevices();
-
-/*        User user = SecurityContext.get()
-                .getCurrentUser().get();
-        if (user == null) {
-            return 0;
-        }
-        Long count = this.mapper.countAllDevicesForCustomer(user.getCustomerId());
-        if (count == null) {
-            return 0;
-        }
-        return count.intValue(); */
     }
 
     // UNSECURE, for sending stats (by superadmin in multi-tenant setup) only
@@ -122,6 +111,39 @@ public class DeviceDAO extends AbstractDAO<Device> {
             return 0;
         }
         return count.intValue();
+    }
+
+    private static User requirePushUser() {
+        return Optional.ofNullable(SecurityContext.get())
+                .flatMap(SecurityContext::getCurrentUser)
+                .orElseThrow(SecurityException::onAnonymousAccess);
+    }
+
+    public void forEachPushTarget(Integer groupId, Integer configurationId, Consumer<Device> send) {
+        var user = requirePushUser();
+        forEachPushTarget(mapper, user.getCustomerId(), Objects.requireNonNull(user.getId()),
+                groupId, configurationId, send);
+    }
+
+    // A configuration change affects every device using it, including devices outside the editor's groups.
+    public void forEachConfigurationPushTarget(int configurationId, Consumer<Device> send) {
+        var user = requirePushUser();
+        forEachPushTarget(mapper, user.getCustomerId(), null, null, configurationId, send);
+    }
+
+    // Release each page's database session before sending.
+    static void forEachPushTarget(DeviceMapper mapper, int customerId, Integer userId,
+                                  Integer groupId, Integer configurationId, Consumer<Device> send) {
+        int afterId = 0;
+        int batchSize = 500;
+        while (true) {
+            List<Device> targets = mapper.getPushTargets(customerId, userId, groupId, configurationId, afterId, batchSize);
+            targets.forEach(send);
+            if (targets.size() < batchSize) {
+                return;
+            }
+            afterId = targets.getLast().getId();
+        }
     }
 
     public List<Device> getAllDevices() {
@@ -197,8 +219,15 @@ public class DeviceDAO extends AbstractDAO<Device> {
         return checkDeviceGroupAccess(getSingleRecord(() -> this.mapper.getDeviceByNumberIgnoreCase(number), SecurityException::onDeviceAccessViolation));
     }
 
-    @Transactional
     public void insertDevice(Device device) {
+        if (SecurityContext.get().getCurrentUser().isEmpty()) return;
+        insertDeviceWithGroups(device);
+        eventService.fireEvent(new DeviceInfoUpdatedEvent(device.getId()));
+    }
+
+    // Guice commits the intercepted write before returning to the event publisher.
+    @Transactional
+    protected void insertDeviceWithGroups(Device device) {
         insertRecord(device, d -> {
             // The configuration and groups come from the client and must belong to the current customer/user
             checkConfigurationOwner(d.getConfigurationId(), d.getCustomerId());
@@ -208,7 +237,6 @@ public class DeviceDAO extends AbstractDAO<Device> {
             if (!groupIds.isEmpty()) {
                 this.mapper.insertDeviceGroups(d.getId(), groupIds);
             }
-            this.eventService.fireEvent(new DeviceInfoUpdatedEvent(d.getId()));
         });
     }
 
@@ -219,9 +247,17 @@ public class DeviceDAO extends AbstractDAO<Device> {
      * @param device a device to be updated.
      * @throws SecurityException if current user is not authorized to update this device.
      */
-    @Transactional
     public void updateDevice(Device device) {
-        updateById(device.getId(), this::getDeviceByIdWithGroupCheck, dbDevice -> {
+        if (updateDeviceWithGroups(device)) {
+            eventService.fireEvent(new DeviceInfoUpdatedEvent(device.getId()));
+        }
+    }
+
+    @Transactional
+    protected boolean updateDeviceWithGroups(Device device) {
+        Device stored = getDeviceByIdWithGroupCheck(device.getId());
+        if (stored == null) return false;
+        updateRecord(stored, id -> stored, dbDevice -> {
             device.setCustomerId(dbDevice.getCustomerId());
             // The configuration and groups come from the client and must belong to the device's customer/user;
             // otherwise the device would sync the configuration or attach to groups of another customer
@@ -236,8 +272,8 @@ public class DeviceDAO extends AbstractDAO<Device> {
             if (!groupIdsToInsert.isEmpty()) {
                 this.mapper.insertDeviceGroups(device.getId(), groupIdsToInsert);
             }
-            this.eventService.fireEvent(new DeviceInfoUpdatedEvent(device.getId()));
         }, SecurityException::onDeviceAccessViolation);
+        return true;
     }
 
     /**

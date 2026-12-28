@@ -4,9 +4,8 @@
   "compileOnSave": false,
   "compilerOptions": {
     "strict": true,
-    "baseUrl": ".",
     "paths": {
-      "hmdm-ui-kit": ["projects/hmdm-ui-kit/src/public-api"]
+      "hmdm-ui-kit": ["./projects/hmdm-ui-kit/src/public-api"]
     },
     "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": true,

@@ -44,31 +44,34 @@
         <result property="description" column="user_role_description"/>
     </resultMap>
 
-    <resultMap id="userLite" type="User">
+    <resultMap id="userList" type="User">
         <id property="id" column="id" />
-        <id property="name" column="name" />
-        <id property="login" column="login" />
-        <id property="email" column="email" />
-        <id property="customerId" column="customerId" />
-        <id property="masterCustomer" column="masterCustomer" />
-        <id property="allDevicesAvailable" column="allDevicesAvailable" />
-        <id property="allConfigAvailable" column="allConfigAvailable" />
-        <id property="passwordReset" column="passwordReset" />
-        <id property="authToken" column="authToken" />
-        <id property="passwordResetToken" column="passwordResetToken" />
-        <id property="passwordResetTime" column="passwordResetTime" />
-        <id property="authData" column="authData" />
-        <id property="twoFactorSecret" column="twoFactorSecret" />
-        <id property="twoFactorAccepted" column="twoFactorAccepted" />
-        <id property="lastLoginFail" column="lastLoginFail" />
-        <id property="alertLevel" column="alertLevel" />
+        <result property="name" column="name" />
+        <result property="login" column="login" />
+        <result property="email" column="email" />
+        <result property="customerId" column="customerId" />
+        <result property="masterCustomer" column="masterCustomer" />
+        <result property="allDevicesAvailable" column="allDevicesAvailable" />
+        <result property="allConfigAvailable" column="allConfigAvailable" />
+        <result property="passwordReset" column="passwordReset" />
+        <result property="authToken" column="authToken" />
+        <result property="passwordResetToken" column="passwordResetToken" />
+        <result property="passwordResetTime" column="passwordResetTime" />
+        <result property="authData" column="authData" />
+        <result property="twoFactorSecret" column="twoFactorSecret" />
+        <result property="twoFactorAccepted" column="twoFactorAccepted" />
+        <result property="lastLoginFail" column="lastLoginFail" />
+        <result property="alertLevel" column="alertLevel" />
         <association property="userRole" resultMap="userRoleLite"/>
+    </resultMap>
+
+    <resultMap id="userLite" type="User" extends="userList">
         <collection property="groups" column="id" ofType="com.hmdm.rest.json.LookupItem" select="findUserGroups"/>
         <collection property="configurations" column="id" ofType="com.hmdm.rest.json.LookupItem" select="findUserConfigurations"/>
     </resultMap>
 
     <resultMap id="userFull" type="User" extends="userLite">
-        <id property="password" column="password" />
+        <result property="password" column="password" />
     </resultMap>
 
     <select id="getPermissionsList" resultMap="permissionFull">
@@ -147,21 +150,35 @@
         WHERE users.id=#{userId}
     </select>
 
-    <select id="findAll" resultMap="userLite">
-        <include refid="userDataSelect"/>
-        WHERE users.customerId = #{customerId}
+    <select id="findMemberships" resultType="com.hmdm.persistence.mapper.UserMapper$Membership">
+        SELECT u.id AS userId, g.id, g.name, FALSE AS configuration
+        FROM users u
+        JOIN userDeviceGroupsAccess a ON a.userId = u.id
+        JOIN groups g ON g.id = a.groupId AND g.customerId = u.customerId
+        WHERE u.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
+        UNION ALL
+        SELECT u.id, c.id, c.name, TRUE
+        FROM users u
+        JOIN userConfigurationAccess a ON a.userId = u.id
+        JOIN configurations c ON c.id = a.configurationId AND c.customerId = u.customerId
+        WHERE u.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
     </select>
 
-    <!-- Select users with MD5 unsalted pass -->
-    <select id="findAllWithOldPassword" resultMap="userFull">
+    <select id="listUsers" resultMap="userList">
+        <include refid="userDataSelect"/>
+        WHERE users.customerId = #{customerId}
+        <if test="value != null">
+            AND (LOWER(users.name) LIKE #{value} OR LOWER(users.login) LIKE #{value} OR LOWER(users.email) LIKE #{value})
+        </if>
+    </select>
+
+    <resultMap id="userListWithPassword" type="User" extends="userList">
+        <id property="password" column="password" />
+    </resultMap>
+
+    <select id="listUsersWithOldPassword" resultMap="userListWithPassword">
         <include refid="userDataSelect"/>
         WHERE LENGTH(users.password) = 32
-    </select>
-
-    <select id="findAllByFilter" resultMap="userLite">
-        <include refid="userDataSelect"/>
-        WHERE users.customerId = #{customerId}
-        AND (LOWER(users.name) LIKE #{value} OR LOWER(users.login) LIKE #{value} OR LOWER(users.email) LIKE #{value})
     </select>
 
     <insert id="insertUserDeviceGroupsAccess">

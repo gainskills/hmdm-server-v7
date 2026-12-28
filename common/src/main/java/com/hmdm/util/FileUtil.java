@@ -269,10 +269,7 @@ public final class FileUtil {
     }
 
     public static String downloadTextFile(URL url) throws IOException {
-        URLConnection conn = url.openConnection();
-        conn.setConnectTimeout(10_000);
-        conn.setReadTimeout(30_000);
-        try (InputStream input = conn.getInputStream()) {
+        try (InputStream input = openHttpUrl(url, true, 1024 * 1024, null)) {
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
@@ -323,14 +320,26 @@ public final class FileUtil {
      * @throws IOException if the URL is invalid, uses another protocol or can't be read.
      */
     public static InputStream openHttpUrl(String externalUrl) throws IOException {
-        URL currentUrl = new URL(externalUrl);
+        return openHttpUrl(new URL(externalUrl), false, MAX_HTTP_DOWNLOAD_BYTES, null);
+    }
+
+    public static InputStream openUpdateUrl(URL url, String authorization) throws IOException {
+        return openHttpUrl(url, true, MAX_HTTP_DOWNLOAD_BYTES, authorization);
+    }
+
+    private static InputStream openHttpUrl(URL initial, boolean blockSiteLocal, long limit, String authorization)
+            throws IOException {
+        URL currentUrl = initial;
         final int maxRedirects = 5;
         for (int redirects = 0; redirects <= maxRedirects; redirects++) {
-            validateHttpTarget(currentUrl, false);
+            validateHttpTarget(currentUrl, blockSiteLocal);
             java.net.HttpURLConnection conn = (java.net.HttpURLConnection) currentUrl.openConnection();
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(30000);
+            if (authorization != null && sameOrigin(initial, currentUrl)) {
+                conn.setRequestProperty("Authorization", authorization);
+            }
             int status = conn.getResponseCode();
             if (status == java.net.HttpURLConnection.HTTP_MOVED_PERM
                     || status == java.net.HttpURLConnection.HTTP_MOVED_TEMP
@@ -348,41 +357,65 @@ public final class FileUtil {
                 conn.disconnect();
                 throw new IOException("HTTP request failed with status " + status);
             }
-            return new BoundedHttpInputStream(conn.getInputStream(), conn, MAX_HTTP_DOWNLOAD_BYTES);
+            if (conn.getContentLengthLong() > limit) {
+                conn.disconnect();
+                throw new IOException("HTTP response exceeds maximum allowed size");
+            }
+            try {
+                return new BoundedHttpInputStream(conn.getInputStream(), conn, limit);
+            } catch (IOException | RuntimeException e) {
+                conn.disconnect();
+                throw e;
+            }
         }
         throw new IOException("Too many HTTP redirects");
     }
 
-    private static final class BoundedHttpInputStream extends FilterInputStream {
+    private static int effectivePort(URL url) {
+        return url.getPort() != -1 ? url.getPort() : url.getDefaultPort();
+    }
+
+    private static boolean sameOrigin(URL a, URL b) {
+        return a.getProtocol().equalsIgnoreCase(b.getProtocol())
+                && a.getHost().equalsIgnoreCase(b.getHost())
+                && effectivePort(a) == effectivePort(b);
+    }
+
+    static final class BoundedHttpInputStream extends FilterInputStream {
         private final java.net.HttpURLConnection conn;
         private final long maxBytes;
+        private final long expectedBytes;
         private long readBytes;
 
         BoundedHttpInputStream(InputStream in, java.net.HttpURLConnection conn, long maxBytes) {
             super(in);
             this.conn = conn;
             this.maxBytes = maxBytes;
+            this.expectedBytes = conn.getContentLengthLong();
         }
 
         @Override
         public int read() throws IOException {
             int b = super.read();
-            if (b != -1 && ++readBytes > maxBytes) {
-                throw new IOException("HTTP response exceeds maximum allowed size");
-            }
+            checkLength(b == -1 ? -1 : 1);
             return b;
         }
 
         @Override
         public int read(byte[] b, int off, int len) throws IOException {
             int n = super.read(b, off, len);
-            if (n > 0) {
-                readBytes += n;
-                if (readBytes > maxBytes) {
-                    throw new IOException("HTTP response exceeds maximum allowed size");
-                }
-            }
+            checkLength(n);
             return n;
+        }
+
+        private void checkLength(int count) throws IOException {
+            if (count < 0) {
+                if (expectedBytes >= 0 && readBytes != expectedBytes) {
+                    throw new IOException("Incomplete HTTP response");
+                }
+            } else if ((readBytes += count) > maxBytes) {
+                throw new IOException("HTTP response exceeds maximum allowed size");
+            }
         }
 
         @Override

@@ -47,6 +47,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
 import com.hmdm.notification.PushService;
+import com.hmdm.notification.persistence.domain.PushMessage;
 import com.hmdm.persistence.*;
 import com.hmdm.persistence.domain.*;
 import com.hmdm.rest.json.*;
@@ -106,6 +107,9 @@ public class DeviceResource {
     @Path("/search")
     @Produces(MediaType.APPLICATION_JSON)
     public Response getAllDevices(DeviceSearchRequest request) {
+        if (request == null || !PaginatedData.isValidPage(request.getPageNum(), request.getPageSize())) {
+            return Response.ERROR("Invalid device search pagination");
+        }
         PaginatedData<Device> devices = this.deviceDAO.getAllDevices(request);
         Map<Integer, List<Application>> configIdToApplicationsMap = new HashMap<>();
         Map<Integer, List<ConfigurationFile>> configIdToFilesMap = new HashMap<>();
@@ -462,7 +466,7 @@ public class DeviceResource {
             if (device == null) {
                 return Response.DEVICE_NOT_FOUND_ERROR();
             }
-            this.pushService.notifyDeviceOnApplicationSettingUpdate(device.getId());
+            this.pushService.sendSimpleMessage(device, PushMessage.TYPE_APP_CONFIG_UPDATED);
             return Response.OK();
         } catch (SecurityException e) {
             log.warn("Unauthorized attempt to notify device #{} on application settings update by user {}",

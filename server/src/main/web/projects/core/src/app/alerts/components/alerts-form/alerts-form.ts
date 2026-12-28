@@ -1,12 +1,7 @@
-import {Component, input, InputSignal} from '@angular/core';
-import {FormGroup, FormsModule, ReactiveFormsModule} from "@angular/forms";
-import {
-  AsyncSelectSearch,
-  DateRange,
-  DevicesAutocompleteService,
-  Selector
-} from "hmdm-ui-kit";
-import {TranslatePipe} from "@ngx-translate/core";
+import { Component, input, InputSignal, ChangeDetectionStrategy } from '@angular/core';
+import { FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { AsyncSelectSearch, DateRange, DevicesAutocompleteService, Selector } from 'hmdm-ui-kit';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
   selector: 'core-alerts-form',
@@ -16,9 +11,10 @@ import {TranslatePipe} from "@ngx-translate/core";
     Selector,
     TranslatePipe,
     DateRange,
-    AsyncSelectSearch
+    AsyncSelectSearch,
   ],
   templateUrl: './alerts-form.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './alerts-form.scss',
 })
 export class AlertsForm {
@@ -26,7 +22,7 @@ export class AlertsForm {
   severityOptions = [
     { value: 10, viewValue: 'table.lable.alerts.info' },
     { value: 20, viewValue: 'table.lable.alerts.warning' },
-    { value: 30, viewValue: 'table.lable.alerts.severe' }
+    { value: 30, viewValue: 'table.lable.alerts.severe' },
   ];
   deviceAutocompleteService = new DevicesAutocompleteService('id');
 }

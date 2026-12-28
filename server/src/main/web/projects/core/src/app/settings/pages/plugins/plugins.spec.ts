@@ -1,8 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRouteSnapshot,
+  PartialMatchRouteSnapshot,
   Navigation,
   Router,
   RouterStateSnapshot,
@@ -40,7 +41,7 @@ describe('Plugin availability', () => {
     const segments = ['plugins', identifier, view].map((path) => new UrlSegment(path, {}));
     return TestBed.runInInjectionContext(
       () =>
-        isPluginValidGuard({ ...plugin, identifier })({}, segments) as Observable<
+        isPluginValidGuard({ ...plugin, identifier })({}, segments, {} as PartialMatchRouteSnapshot) as Observable<
           boolean | UrlTree
         >,
     );
@@ -49,7 +50,7 @@ describe('Plugin availability', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: TranslateService, useValue: {} },
         { provide: SnackBarService, useValue: { success: jasmine.createSpy('success') } },
@@ -245,7 +246,7 @@ describe('Plugin availability', () => {
 
     const segments = ['plugins', 'audit', 'main'].map((path) => new UrlSegment(path, {}));
     const pluginResult = TestBed.runInInjectionContext(() =>
-      isPluginValidGuard(plugin)({}, segments),
+      isPluginValidGuard(plugin)({}, segments, {} as PartialMatchRouteSnapshot),
     );
     expect(String(pluginResult)).toBe('/auth/reset-password?token=reset-123');
 
@@ -274,7 +275,10 @@ describe('Plugin availability', () => {
 
     const misleadingUrl = TestBed.runInInjectionContext(() =>
       isAnonymousGuard(
-        { queryParamMap: routeWithToken.queryParamMap, routeConfig: { path: 'sign-in' } } as ActivatedRouteSnapshot,
+        {
+          queryParamMap: routeWithToken.queryParamMap,
+          routeConfig: { path: 'sign-in' },
+        } as ActivatedRouteSnapshot,
         { url: '/auth/sign-in?token=reset-password' } as RouterStateSnapshot,
       ),
     );
@@ -288,7 +292,9 @@ describe('Plugin availability', () => {
     expect(anonResetWithToken).toBeTrue();
 
     const permResult = TestBed.runInInjectionContext(() =>
-      hasPermissionGuard('view')(routeNoToken, { url: '/home/settings/plugins' } as RouterStateSnapshot),
+      hasPermissionGuard('view')(routeNoToken, {
+        url: '/home/settings/plugins',
+      } as RouterStateSnapshot),
     );
     expect(String(permResult)).toBe('/auth/reset-password?token=reset-123');
     http.expectNone(base + 'available');

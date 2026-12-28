@@ -11,6 +11,7 @@ import {
   signal,
   Signal,
   WritableSignal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -29,6 +30,7 @@ import { TApplicationIconFormValue } from '../../types/application-icon-form.typ
   selector: 'core-application-icon-form',
   templateUrl: './application-icon-form.html',
   styleUrl: './application-icon-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     Selector,

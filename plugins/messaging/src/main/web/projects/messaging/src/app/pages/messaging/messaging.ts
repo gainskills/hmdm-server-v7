@@ -1,4 +1,12 @@
-import { Component, inject, OnInit, signal, ViewChild, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  signal,
+  ViewChild,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormControl } from '@angular/forms';
 import {
   BaseComponent,
@@ -23,6 +31,7 @@ import { ActivatedRoute } from '@angular/router';
   selector: 'app-messaging',
   templateUrl: './messaging.html',
   styleUrl: './messaging.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatCardModule,
     LoaderDirective,

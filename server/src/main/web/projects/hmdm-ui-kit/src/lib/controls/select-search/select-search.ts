@@ -8,6 +8,7 @@ import {
   signal,
   ViewEncapsulation,
   WritableSignal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -23,6 +24,7 @@ import { HelpTooltip } from '../help-tooltip/help-tooltip.component';
   templateUrl: './select-search.html',
   styleUrl: './select-search.scss',
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatFormFieldModule,
     MatAutocompleteModule,
@@ -30,7 +32,7 @@ import { HelpTooltip } from '../help-tooltip/help-tooltip.component';
     ErrorMessage,
     MatInputModule,
     HelpTooltip,
-    TranslatePipe
+    TranslatePipe,
   ],
 })
 export class SelectSearch extends BaseControlValueAccessor<unknown> implements OnInit {
@@ -58,7 +60,9 @@ export class SelectSearch extends BaseControlValueAccessor<unknown> implements O
         if (currentValue !== null && currentValue !== undefined) {
           const selectedOption = options.find((option) => option.value === currentValue);
           if (selectedOption) {
-            this.searchControl.setValue(this.getDisplayValue(selectedOption.viewValue), { emitEvent: false });
+            this.searchControl.setValue(this.getDisplayValue(selectedOption.viewValue), {
+              emitEvent: false,
+            });
           }
         }
       }
@@ -73,7 +77,9 @@ export class SelectSearch extends BaseControlValueAccessor<unknown> implements O
       // otherwise be taken for typed search text and never reach the form control
       const selectedOption = this.options().find((opt) => opt.value === option);
       if (selectedOption) {
-        this.searchControl.setValue(this.getDisplayValue(selectedOption.viewValue), { emitEvent: false });
+        this.searchControl.setValue(this.getDisplayValue(selectedOption.viewValue), {
+          emitEvent: false,
+        });
         this.formControl.setValue(selectedOption.value);
         return;
       }
@@ -103,7 +109,9 @@ export class SelectSearch extends BaseControlValueAccessor<unknown> implements O
     }
 
     return this.options()
-      .filter((option) => this.getDisplayValue(option.viewValue).toLowerCase().includes(this.searchTerm))
+      .filter((option) =>
+        this.getDisplayValue(option.viewValue).toLowerCase().includes(this.searchTerm),
+      )
       .map((option) => ({ value: option.value, viewValue: option.viewValue }));
   }
 

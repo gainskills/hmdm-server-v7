@@ -20,6 +20,26 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class AuditRedactionAndWrapperTest {
+    @Test
+    void pluginChangesAreAuditedUnderTheAuthenticatedIdentity() {
+        assertEquals(ResourceAuditInfo.UPDATE_PLUGINS,
+                ResourceAuditInfo.findAuditInfo("POST", "/rest/private/plugin/main/disabled").orElseThrow());
+        var provider = mock(com.hmdm.session.IHmdmSessionProvider.class);
+        var session = mock(com.hmdm.session.IHmdmSession.class);
+        var request = mock(HttpServletRequest.class);
+        var cookie = new User();
+        cookie.setCustomerId(10);
+        var bearer = new User();
+        bearer.setCustomerId(20);
+        when(provider.getSession(request)).thenReturn(session);
+        when(session.getUser()).thenReturn(cookie);
+        var filter = new AuditFilter(null, null, null, null, provider, "", "");
+        assertSame(cookie, filter.auditUser(request));
+        when(request.getAttribute("hmdm.jwt.user")).thenReturn(bearer);
+        assertSame(bearer, filter.auditUser(request));
+        verify(provider, times(1)).getSession(request);
+    }
+
 
     @Test
     void redactsWifiPasswordAndUserSecretsRecursively() throws Exception {

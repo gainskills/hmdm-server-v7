@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -20,6 +20,7 @@ import { SnackBarService } from '../../../shared/services/snack-bar.service';
   selector: 'core-password-change-dialog',
   templateUrl: './password-change-dialog.html',
   styleUrl: './password-change-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     DialogTemplate,
     DialogCommonButtons,

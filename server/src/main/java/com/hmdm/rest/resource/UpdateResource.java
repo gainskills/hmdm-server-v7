@@ -21,7 +21,6 @@
 
 package com.hmdm.rest.resource;
 
-import com.google.common.io.Files;
 import com.hmdm.notification.PushService;
 import com.hmdm.persistence.ApplicationDAO;
 import com.hmdm.persistence.UnsecureDAO;
@@ -44,10 +43,11 @@ import jakarta.ws.rs.core.MediaType;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 
 @Singleton
@@ -172,23 +172,13 @@ public class UpdateResource {
         return allowed;
     }
 
-    private static int effectivePort(URL url) {
-        return url.getPort() != -1 ? url.getPort() : url.getDefaultPort();
-    }
-
-    private static boolean sameOrigin(URL a, URL b) {
-        return a.getProtocol().equalsIgnoreCase(b.getProtocol())
-                && a.getHost().equalsIgnoreCase(b.getHost())
-                && effectivePort(a) == effectivePort(b);
-    }
-
     private File resolveTargetInFilesDir(String rawName) throws IOException {
         if (rawName == null || rawName.isBlank() || rawName.contains("/") || rawName.contains("\\") || rawName.contains("..")) {
             throw new IOException("Unsafe update file name: " + rawName);
         }
         java.nio.file.Path root = java.nio.file.Path.of(filesDirectory).toRealPath();
         java.nio.file.Path target = root.resolve(rawName).normalize();
-        if (!target.startsWith(root) || target.equals(root) || java.nio.file.Files.isSymbolicLink(target)) {
+        if (!target.startsWith(root) || target.equals(root) || Files.isSymbolicLink(target)) {
             throw new IOException("Update target escapes files directory: " + rawName);
         }
         return target.toFile();
@@ -268,84 +258,42 @@ public class UpdateResource {
         return Response.OK(request.getUpdates());
     }
 
-    // Download the web app (using the authentification!) and create the manifest file
     private boolean downloadWebApp(UpdateEntry app) {
-        InputStream inputStream = null;
-        HttpURLConnection conn = null;
         try {
-            URL initialUrl = new URL(app.getUrl());
-            URL currentUrl = initialUrl;
             String fileName = getFileNameFromUrl(app.getUrl());
             if (!fileName.endsWith(".war")) {
                 logger.warn("Refusing non-WAR web update filename: {}", fileName);
                 return false;
             }
             File file = resolveTargetInFilesDir(fileName);
-
-            final int maxRedirects = 5;
-            for (int redirects = 0; redirects <= maxRedirects; redirects++) {
-                FileUtil.validateHttpTarget(currentUrl, true);
-                conn = (HttpURLConnection) currentUrl.openConnection();
-                conn.setInstanceFollowRedirects(false);
-                conn.setReadTimeout(30000);
-                conn.setConnectTimeout(30000);
-                conn.setUseCaches(false);
-                conn.setAllowUserInteraction(false);
-                conn.setRequestMethod("GET");
-
-                if (sameOrigin(initialUrl, currentUrl)
-                        && UpdateSettings.WEB_UPDATE_USERNAME != null && UpdateSettings.WEB_UPDATE_PASSWORD != null) {
-                    String userCredentials = UpdateSettings.WEB_UPDATE_USERNAME + ":" + UpdateSettings.WEB_UPDATE_PASSWORD;
-                    String basicAuth = "Basic " + Base64.getEncoder().encodeToString(userCredentials.getBytes(StandardCharsets.UTF_8));
-                    conn.setRequestProperty("Authorization", basicAuth);
-                }
-
-                int status = conn.getResponseCode();
-                if (status == HttpURLConnection.HTTP_MOVED_PERM || status == HttpURLConnection.HTTP_MOVED_TEMP
-                        || status == HttpURLConnection.HTTP_SEE_OTHER || status == 307 || status == 308) {
-                    String location = conn.getHeaderField("Location");
-                    conn.disconnect();
-                    conn = null;
-                    if (location == null || location.isBlank() || redirects == maxRedirects) {
-                        logger.warn("Web update download redirect failed (status={}, location={})", status, location);
-                        return false;
-                    }
-                    currentUrl = new URL(currentUrl, location);
-                    continue;
-                }
-                if (status != HttpURLConnection.HTTP_OK) {
-                    logger.warn("Web update download returned HTTP {} for {}", status, currentUrl);
-                    return false;
-                }
-                break;
+            String authorization = null;
+            if (UpdateSettings.WEB_UPDATE_USERNAME != null && UpdateSettings.WEB_UPDATE_PASSWORD != null) {
+                String credentials = UpdateSettings.WEB_UPDATE_USERNAME + ":" + UpdateSettings.WEB_UPDATE_PASSWORD;
+                authorization = "Basic " + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
             }
-
-            inputStream = conn.getInputStream();
-            FileUtil.writeToFile(inputStream, file.getAbsolutePath());
-
-            createWebManifest(file);
-
+            try (InputStream input = FileUtil.openUpdateUrl(new URL(app.getUrl()), authorization)) {
+                writeUpdateFile(input, file);
+            }
+            try (InputStream manifest = new java.io.ByteArrayInputStream(file.getAbsolutePath().getBytes(StandardCharsets.UTF_8))) {
+                writeUpdateFile(manifest, resolveTargetInFilesDir(WEB_MANIFEST_FILE_NAME));
+            }
+            return true;
         } catch (Exception e) {
             logger.error("Failed to download web app update from {}", app.getUrl(), e);
             return false;
-        } finally {
-            if (conn != null) {
-                try {
-                    conn.disconnect();
-                } catch (Exception e) {
-                    // Ignore
-                }
-            }
-            if (inputStream != null) {
-                try {
-                    inputStream.close();
-                } catch (Exception e) {
-                    // Ignore
-                }
-            }
         }
+    }
 
-        return true;
+    static void writeUpdateFile(InputStream input, File target) throws IOException {
+        var staged = Files.createTempFile(target.toPath().getParent(), ".update-", ".tmp");
+        try {
+            try (var output = Files.newOutputStream(staged)) {
+                input.transferTo(output);
+            }
+            Files.move(staged, target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(staged);
+        }
     }
 
     // Download APK file and create a new version
@@ -391,15 +339,6 @@ public class UpdateResource {
         }
 
         return true;
-    }
-
-    private void createWebManifest(File appFile) throws IOException {
-        File manifestFile = new File(filesDirectory, WEB_MANIFEST_FILE_NAME);
-        if (manifestFile.exists()) {
-            manifestFile.delete();
-        }
-
-        Files.write(appFile.getAbsolutePath().getBytes(StandardCharsets.UTF_8), manifestFile);
     }
 
     // Update installedVersion to version in all configs

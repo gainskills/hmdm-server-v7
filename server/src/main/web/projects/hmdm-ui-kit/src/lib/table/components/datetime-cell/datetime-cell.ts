@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, signal, WritableSignal } from '@angular/core';
+import { Component, OnInit, signal, WritableSignal, ChangeDetectionStrategy } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { BaseCellRenderer } from '../../base/base-cell-renderer';
 
@@ -7,6 +7,7 @@ import { BaseCellRenderer } from '../../base/base-cell-renderer';
   selector: 'hmdm-datetime-cell',
   templateUrl: './datetime-cell.html',
   styleUrl: './datetime-cell.css',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DatePipe, TranslatePipe],
 })
 export class DatetimeCell extends BaseCellRenderer implements OnInit {

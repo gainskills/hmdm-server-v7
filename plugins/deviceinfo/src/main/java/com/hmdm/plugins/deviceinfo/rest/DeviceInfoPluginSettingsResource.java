@@ -22,9 +22,9 @@
 package com.hmdm.plugins.deviceinfo.rest;
 
 import com.hmdm.notification.PushService;
+import com.hmdm.notification.persistence.domain.PushMessage;
 import com.hmdm.persistence.DeviceDAO;
 import com.hmdm.persistence.UnsecureDAO;
-import com.hmdm.persistence.domain.Device;
 import com.hmdm.persistence.domain.Settings;
 import com.hmdm.plugin.service.PluginStatusCache;
 import com.hmdm.plugins.deviceinfo.persistence.DeviceInfoSettingsDAO;
@@ -32,6 +32,7 @@ import com.hmdm.plugins.deviceinfo.persistence.domain.DeviceInfoPluginSettings;
 import com.hmdm.plugins.deviceinfo.rest.json.DeviceSettings;
 import com.hmdm.rest.json.Response;
 import com.hmdm.security.SecurityContext;
+import com.hmdm.security.SecurityException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -50,7 +51,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import java.util.List;
 import java.util.Optional;
 
 import static com.hmdm.plugins.deviceinfo.DeviceInfoPluginConfigurationImpl.PLUGIN_ID;
@@ -172,11 +172,11 @@ public class DeviceInfoPluginSettingsResource {
         }
         try {
             this.settingsDAO.savePluginSettings(settings);
-            List<Device> devices = deviceDAO.getAllDevices();
-            for (Device device : devices) {
-                pushService.notifyDeviceOnSettingUpdate(device.getId());
-            }
+            deviceDAO.forEachPushTarget(null, null,
+                    device -> pushService.sendSimpleMessage(device, PushMessage.TYPE_CONFIG_UPDATED));
             return Response.OK();
+        } catch (SecurityException e) {
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
             logger.error("Unexpected error when saving Device Info plugin settings", e);
             return Response.INTERNAL_ERROR();

@@ -52,11 +52,7 @@ export class AuthService {
   init(): Observable<void> {
     this.authStateService.isAuthenticated.next(true);
 
-    return this.getOptions().pipe(
-      map((options) => {
-        this._authOptions.set(options);
-      }),
-    );
+    return this.loadAuthOptions();
   }
 
   loadAuthOptions(): Observable<void> {
@@ -205,9 +201,6 @@ export class AuthService {
       tap(() => {
         this.authStateService.pendingPasswordReset.next(null);
         this.authStateService.isAuthenticated.next(false);
-        this._currentUser.set(null);
-        this.userStateService.setCurrentUser(null);
-        this.plugins.reset();
         this.snackbarService.success('success.operation.completed');
         this.router.navigate(['/auth/sign-in']);
       }),
@@ -222,10 +215,6 @@ export class AuthService {
       take(1),
       tap(() => {
         this.authStateService.isAuthenticated.next(false);
-        this._currentUser.set(null);
-        this.userStateService.setCurrentUser(null);
-        this.configurationsOptionsService?.clear();
-        this.groupsOptionsService?.clear();
         this.router.navigate(['/auth/sign-in']);
       }),
     );

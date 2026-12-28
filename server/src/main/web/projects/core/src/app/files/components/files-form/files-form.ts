@@ -9,6 +9,7 @@ import {
   OutputEmitterRef,
   signal,
   WritableSignal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import {
@@ -27,6 +28,7 @@ import { SettingsFacadeService } from '../../../shared/services/settings-facade.
   selector: 'core-files-form',
   templateUrl: './files-form.html',
   styleUrl: './files-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ReactiveFormsModule, TextInputComponent, Checkbox, FileInputComponent, TranslatePipe],
 })
 export class FilesForm extends BaseComponent implements OnInit {

@@ -1,4 +1,4 @@
-import { Component, inject, viewChild } from '@angular/core';
+import { Component, inject, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { DialogBase, DialogCommonButtons, DialogTemplate } from 'hmdm-ui-kit';
 import { Subject } from 'rxjs';
@@ -10,6 +10,7 @@ import { CustomerForm } from '../customer-form/customer-form';
   selector: 'core-customer-form-dialog',
   templateUrl: './customer-form-dialog.html',
   styleUrl: './customer-form-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, CustomerForm, DialogCommonButtons],
 })
 export class CustomerFormDialog extends DialogBase {

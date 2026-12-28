@@ -1,16 +1,17 @@
-import {Component, inject, OnInit} from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { RebrandingService } from 'hmdm-ui-kit';
 import { environment } from '../../../../environments/environment';
 import { CookieNotice } from '../../../shared/components/cookie-notice/cookie-notice';
-import {LicenseService} from '../../services/license.service';
-import {Router, RouterLink} from '@angular/router';
-import {MatButton} from '@angular/material/button';
+import { LicenseService } from '../../services/license.service';
+import { Router, RouterLink } from '@angular/router';
+import { MatButton } from '@angular/material/button';
 
 @Component({
   selector: 'core-auth-container',
   templateUrl: './auth-container.html',
   styleUrl: './auth-container.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [TranslatePipe, RouterLink, CookieNotice, MatButton],
 })
 export class AuthContainer implements OnInit {
@@ -33,7 +34,7 @@ export class AuthContainer implements OnInit {
       },
       error: (err) => {
         this.pluginLicenseKey.set(null);
-      }
+      },
     });
   }
 }

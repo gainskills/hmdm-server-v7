@@ -1,4 +1,11 @@
-import { Component, inject, input, InputSignal, OnInit } from '@angular/core';
+import {
+  Component,
+  inject,
+  input,
+  InputSignal,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import {
   AsyncSelectSearch,
@@ -20,6 +27,7 @@ import { MESSAGE_TYPE_PAYLOADS } from '../../const/message-type-payloads.const';
   selector: 'push-message-form',
   templateUrl: './message-form.html',
   styleUrl: './message-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     Selector,

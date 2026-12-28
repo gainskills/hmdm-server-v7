@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { BaseCellRenderer, MatButtonModule, MatIconModule } from 'hmdm-ui-kit';
 import { ConfigurationFileDialogService } from '../../services/configuration-files-dialog.service';
 import { TConfigurationFileDTO } from '../../../entity/configuration/types/configuration-file-dto.type';
@@ -7,6 +7,7 @@ import { TConfigurationFileDTO } from '../../../entity/configuration/types/confi
   selector: 'core-configuration-file-action-cell',
   templateUrl: './configuration-file-action-cell.html',
   styleUrl: './configuration-file-action-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatButtonModule, MatIconModule],
 })
 export class ConfigurationFileActionCell extends BaseCellRenderer<TConfigurationFileDTO> {

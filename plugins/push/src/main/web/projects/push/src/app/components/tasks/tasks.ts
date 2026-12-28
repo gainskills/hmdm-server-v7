@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, ViewChild } from '@angular/core';
+import { Component, inject, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   BaseComponent,
@@ -20,6 +20,7 @@ import { TasksTable } from '../tasks-table/tasks-table';
   selector: 'push-tasks',
   templateUrl: './tasks.html',
   styleUrl: './tasks.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     LoaderDirective,
     MatCardModule,

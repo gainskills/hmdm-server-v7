@@ -43,6 +43,7 @@ import org.slf4j.LoggerFactory;
 import jakarta.inject.Named;
 import java.io.File;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -382,6 +383,10 @@ public class UnsecureDAO {
      */
     public List<Device> getAllGroupDevices(int groupId, int customerId) {
         return this.deviceMapper.getAllGroupDevices(groupId, customerId);
+    }
+
+    public void forEachScheduledPushTarget(int customerId, Integer groupId, Integer configurationId, Consumer<Device> send) {
+        DeviceDAO.forEachPushTarget(deviceMapper, customerId, null, groupId, configurationId, send);
     }
 
     public List<Device> getAllConfigurationDevices(int configurationId, int customerId) {

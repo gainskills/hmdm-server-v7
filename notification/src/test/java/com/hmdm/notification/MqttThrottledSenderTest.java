@@ -28,9 +28,10 @@ class MqttThrottledSenderTest {
         sender.setClient(client);
         sender.send(command);
         sender.send(new MqttEnvelope("next", new byte[]{2}, MqttQos.EXACTLY_ONCE));
+        var builder = client.publishWith();
         Thread worker = Thread.startVirtualThread(sender);
         try {
-            verify(client.publishWith(), timeout(6000)).topic("next");
+            verify(builder, timeout(6000)).topic("next");
             verify(publish, times(1)).send();
         } finally {
             sender.shutdown();
@@ -65,14 +66,57 @@ class MqttThrottledSenderTest {
         sender.setClient(client);
         sender.send(command);
         sender.send(new MqttEnvelope("next", new byte[]{2}, MqttQos.EXACTLY_ONCE));
+        var builder = client.publishWith();
         Thread worker = Thread.startVirtualThread(sender);
         try {
-            verify(client.publishWith(), timeout(3000)).topic("device");
-            verify(client.publishWith(), timeout(3000)).topic("next");
+            verify(builder, timeout(3000)).topic("device");
+            verify(builder, timeout(3000)).topic("next");
         } finally {
             sender.shutdown();
             worker.join(2000);
         }
+    }
+
+    @Test void disconnectAfterTakeKeepsTheHeadOfTheQueue() throws Exception {
+        when(client.getState()).thenReturn(MqttClientState.CONNECTED, MqttClientState.CONNECTED,
+                MqttClientState.CONNECTED, MqttClientState.DISCONNECTED, MqttClientState.CONNECTED);
+        sender.setClient(client);
+        sender.send(command);
+        sender.send(new MqttEnvelope("next", new byte[]{2}, MqttQos.EXACTLY_ONCE));
+        var builder = client.publishWith();
+        Thread worker = Thread.startVirtualThread(sender);
+        try {
+            verify(builder, timeout(3000)).topic("next");
+            var order = inOrder(builder);
+            order.verify(builder).topic("device");
+            order.verify(builder).topic("next");
+        } finally {
+            sender.shutdown();
+            worker.join(2000);
+        }
+    }
+
+    @Test void batchUsesPreviousNumberAndStillDeliversToPollingWithoutAnotherLookup() throws Exception {
+        var dao = mock(UnsecureDAO.class);
+        var direct = new PushSenderMqtt("tcp://localhost", "", "false", "", false, "", 0, sender, null, dao);
+        var field = PushSenderMqtt.class.getDeclaredField("client");
+        field.setAccessible(true);
+        field.set(direct, client);
+        when(client.getState()).thenReturn(MqttClientState.CONNECTED);
+        var polling = mock(PushSender.class);
+        var service = new PushService(direct, polling, null, null);
+        var device = new Device();
+        device.setId(1);
+        device.setNumber("new");
+        device.setOldNumber("old");
+        var message = new PushMessage("test", null, 1);
+        service.send(message, device);
+        verify(client.publishWith()).topic("old");
+        verify(polling).send(message);
+        verifyNoInteractions(dao);
+        device.setId(2);
+        assertThrows(IllegalArgumentException.class, () -> service.send(message, device));
+        verifyNoMoreInteractions(polling);
     }
 
     @Test void directSenderSkipsOfflineLookupAndDoesNotRetryLostAck() throws Exception {
@@ -105,10 +149,11 @@ class MqttThrottledSenderTest {
         sender.send(command);
         when(client.getState()).thenReturn(MqttClientState.CONNECTED);
         sender.send(new MqttEnvelope("next", new byte[]{2}, MqttQos.EXACTLY_ONCE));
+        var builder = client.publishWith();
         Thread worker = Thread.startVirtualThread(sender);
         try {
-            verify(client.publishWith(), timeout(3000)).topic("next");
-            verify(client.publishWith(), never()).topic("device");
+            verify(builder, timeout(3000)).topic("next");
+            verify(builder, never()).topic("device");
         } finally {
             sender.shutdown();
             worker.join(2000);

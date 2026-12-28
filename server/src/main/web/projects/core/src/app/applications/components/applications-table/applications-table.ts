@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule, MatIconModule, Table } from 'hmdm-ui-kit';
 import { ApplicationsTableConfig } from '../../configuration/applications-table.config';
 import { ApplicationDialogService } from '../../services/application-dialog.service';
@@ -9,6 +9,7 @@ import { SettingsFacadeService } from '../../../shared/services/settings-facade.
   selector: 'core-applications-table',
   imports: [Table, MatIconModule, MatButtonModule],
   templateUrl: './applications-table.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './applications-table.scss',
 })
 export class ApplicationsTable {

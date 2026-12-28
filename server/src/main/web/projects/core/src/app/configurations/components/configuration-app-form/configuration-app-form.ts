@@ -8,6 +8,7 @@ import {
   OutputEmitterRef,
   signal,
   WritableSignal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { BaseComponent, Selector, SelectSearch, TOption, TranslatePipe } from 'hmdm-ui-kit';
@@ -21,6 +22,7 @@ import { TConfigurationAppDetailsForm } from '../../types/configuration-app-deta
   selector: 'core-configuration-app-form',
   templateUrl: './configuration-app-form.html',
   styleUrl: './configuration-app-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ReactiveFormsModule, Selector, TranslatePipe, SelectSearch],
 })
 export class ConfigurationAppForm extends BaseComponent implements OnInit {
@@ -50,8 +52,6 @@ export class ConfigurationAppForm extends BaseComponent implements OnInit {
       if (this.selectedApp) {
         this.actionFormControl.enable();
         this.iconFormControl.enable();
-
-        console.log(this.selectedApp);
 
         this.actionFormControl.setValue(1);
         this.iconFormControl.setValue(this.selectedApp.showIcon);

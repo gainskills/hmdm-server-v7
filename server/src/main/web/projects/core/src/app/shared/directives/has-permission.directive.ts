@@ -3,7 +3,6 @@ import { AuthService } from '../services/auth.service';
 
 @Directive({
   selector: '[hmdmHasPermission]',
-  standalone: true,
 })
 export class HasPermissionDirective {
   hmdmHasPermission = input.required<string>();

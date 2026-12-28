@@ -43,7 +43,8 @@ public class InsertDeviceLogRecordsTask implements Runnable {
     /**
      * <p>An identifier of a device which have uploaded the log records.</p>
      */
-    private final String deviceNumber;
+    private final int deviceId;
+    private final int customerId;
 
     /**
      * <p>An IPO-address of a device which have uploaded the log records.</p>
@@ -63,11 +64,12 @@ public class InsertDeviceLogRecordsTask implements Runnable {
     /**
      * <p>Constructs new <code>InsertDeviceLogRecordsTask</code> instance. This implementation does nothing.</p>
      */
-    public InsertDeviceLogRecordsTask(String deviceNumber,
+    public InsertDeviceLogRecordsTask(int deviceId, int customerId,
                                       String ipAddress,
                                       List<UploadedDeviceLogRecord> logs,
                                       DeviceLogDAO deviceLogDAO) {
-        this.deviceNumber = deviceNumber;
+        this.deviceId = deviceId;
+        this.customerId = customerId;
         this.ipAddress = ipAddress;
         this.logs = logs;
         this.deviceLogDAO = deviceLogDAO;
@@ -79,10 +81,10 @@ public class InsertDeviceLogRecordsTask implements Runnable {
     @Override
     public void run() {
         try {
-            int insertedCount = this.deviceLogDAO.insertDeviceLogRecords(this.deviceNumber, this.ipAddress, this.logs);
-            log.debug("Inserted {} log records for device '{}' into persistent data store", insertedCount, deviceNumber);
+            int insertedCount = this.deviceLogDAO.insertDeviceLogRecords(deviceId, customerId, this.ipAddress, this.logs);
+            log.debug("Inserted {} log records for device '{}' into persistent data store", insertedCount, deviceId);
         } catch (Exception e) {
-            log.error("Unexpected error while inserting log records for device '{}'", this.deviceNumber, e);
+            log.error("Unexpected error while inserting log records for device '{}'", this.deviceId, e);
         }
     }
 }

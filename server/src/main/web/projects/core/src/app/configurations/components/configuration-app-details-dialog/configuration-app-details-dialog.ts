@@ -1,4 +1,11 @@
-import { Component, inject, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormGroup } from '@angular/forms';
 import {
   DialogBase,
@@ -19,6 +26,7 @@ import { ConfigurationAppDetailsForm } from '../configuration-app-details-form/c
   selector: 'core-configuration-app-details-dialog',
   templateUrl: './configuration-app-details-dialog.html',
   styleUrl: './configuration-app-details-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, ConfigurationAppDetailsForm, TranslatePipe, MatButtonModule],
 })
 export class ConfigurationAppDetailsDialog extends DialogBase implements OnInit {

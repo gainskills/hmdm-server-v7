@@ -3,18 +3,25 @@
 # Web application update script
 set -euo pipefail
 
-shopt -s nullglob
-tomcat_dirs=(/var/lib/tomcat*)
-if (( ${#tomcat_dirs[@]} == 0 )); then
-    echo "No Tomcat installation found under /var/lib/tomcat*" >&2
-    exit 1
+TOMCAT_HOME=${default_home:-}
+if [[ -z "$TOMCAT_HOME" ]]; then
+    shopt -s nullglob
+    tomcat_dirs=(/var/lib/tomcat*)
+    if (( ${#tomcat_dirs[@]} == 0 )); then
+        echo "No Tomcat installation found under /var/lib/tomcat*" >&2
+        exit 1
+    fi
+    TOMCAT_HOME=$(printf '%s\n' "${tomcat_dirs[@]}" | sort -V | tail -n1)
 fi
-TOMCAT_HOME=$(printf '%s\n' "${tomcat_dirs[@]}" | sort -V | tail -n1)
-TOMCAT_SERVICE=$(basename "$TOMCAT_HOME")
+TOMCAT_SERVICE=${default_service:-$(basename "$TOMCAT_HOME")}
 TOMCAT_USER=$(stat -c '%U' "$TOMCAT_HOME/webapps" 2>/dev/null || ls -ld "$TOMCAT_HOME/webapps" | awk '{print $3}')
-FILES_DIRECTORY=$(realpath -e -- "${FILES_DIRECTORY:-$TOMCAT_HOME/work/files}")
-WAR_NAME="${WAR_NAME:-ROOT.war}"
+FILES_DIRECTORY=$(realpath -e -- "${FILES_DIRECTORY:-${default_files:-$TOMCAT_HOME/work/files}}")
+WAR_NAME="${WAR_NAME:-${default_war:-ROOT.war}}"
+case "$WAR_NAME" in
+    */*|.|..) echo "Invalid Tomcat WAR name" >&2; exit 1 ;;
+esac
 WAR_FILE="$TOMCAT_HOME/webapps/$WAR_NAME"
+INSTALL_FLAG_FILE=${INSTALL_FLAG_FILE:-${default_flag:-$TOMCAT_HOME/work/hmdm_install_flag}}
 MANIFEST_FILE="$FILES_DIRECTORY/hmdm_web_update_manifest.txt"
 
 if [[ ! -f "$MANIFEST_FILE" || -L "$MANIFEST_FILE" ]]; then
@@ -53,9 +60,32 @@ if [[ ! "$REPLY" =~ ^[Yy]$ ]]; then
 fi
 
 # Note: major upgrades that update shared-libs require running install/check-shared-libs.sh and syncing $TOMCAT_HOME/lib.
-service "$TOMCAT_SERVICE" stop
-install -m 0644 -o root -g "$TOMCAT_USER" -- "$NEW_WAR_FILE" "$WAR_FILE"
-rm -f -- "$NEW_WAR_FILE" "$MANIFEST_FILE"
-service "$TOMCAT_SERVICE" start
+stage=$(mktemp "$TOMCAT_HOME/webapps/.update.XXXXXXXX")
+trap 'rm -f -- "$stage"' EXIT
+install -m 0644 -o root -g "$TOMCAT_USER" -- "$NEW_WAR_FILE" "$stage"
+# The installed standalone updater embeds the validator.
+if ! declare -F check_war >/dev/null; then
+    check_war() { python3 -I "$(dirname "$0")/install/check-war.py" "$1"; }
+fi
+check_war "$stage"
 
-echo "Update successful. Please check the web panel version in 'admin - About'."
+backup=$(mktemp "$TOMCAT_HOME/$WAR_NAME.bak.XXXXXXXX")
+cp -- "$WAR_FILE" "$backup"
+echo "Previous WAR saved to $backup"
+service "$TOMCAT_SERVICE" stop
+rm -f -- "$INSTALL_FLAG_FILE"
+mv -fT "$stage" "$WAR_FILE"
+if service "$TOMCAT_SERVICE" start; then
+    for i in {1..120}; do
+        [[ ! -f "$INSTALL_FLAG_FILE" ]] || break
+        sleep 1
+    done
+    if [[ -f "$INSTALL_FLAG_FILE" && $(< "$INSTALL_FLAG_FILE") == OK ]]; then
+        rm -f -- "$INSTALL_FLAG_FILE" "$NEW_WAR_FILE" "$MANIFEST_FILE"
+        echo "Update successful. Please check the web panel version in 'admin - About'."
+        exit 0
+    fi
+fi
+service "$TOMCAT_SERVICE" stop || true
+echo "Headwind MDM startup failed. Check logs and database migrations before restoring $backup." >&2
+exit 1

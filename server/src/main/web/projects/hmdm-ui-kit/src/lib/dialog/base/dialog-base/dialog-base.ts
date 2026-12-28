@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { take } from 'rxjs';
 import { BaseComponent } from '../../../../public-api';
@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
 
 @Component({
   selector: 'hmdm-dialog-base',
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: '', // Abstract base class does not have a template
 })
 export abstract class DialogBase extends BaseComponent {

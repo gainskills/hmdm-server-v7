@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -24,6 +24,7 @@ import { TDevice } from '../../types/device.type';
     MatTooltip,
   ],
   templateUrl: './actions-cell.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './actions-cell.scss',
 })
 export class ActionsCell extends BaseCellRenderer<TDevice, null> {
@@ -34,13 +35,15 @@ export class ActionsCell extends BaseCellRenderer<TDevice, null> {
   private readonly pluginsState = inject(PluginsStateService);
 
   readonly plugins = computed(() =>
-    this.pluginsState.availableDevicePlugins().filter(
-      (plugin) =>
-        (!plugin.functionsPermission ||
-          this.authService.hasPermission(plugin.functionsPermission)) &&
-        (!plugin.deviceFunctionsPermission ||
-          this.authService.hasPermission(plugin.deviceFunctionsPermission)),
-    ),
+    this.pluginsState
+      .availableDevicePlugins()
+      .filter(
+        (plugin) =>
+          (!plugin.functionsPermission ||
+            this.authService.hasPermission(plugin.functionsPermission)) &&
+          (!plugin.deviceFunctionsPermission ||
+            this.authService.hasPermission(plugin.deviceFunctionsPermission)),
+      ),
   );
 
   onDeleteClick(): void {
@@ -48,7 +51,6 @@ export class ActionsCell extends BaseCellRenderer<TDevice, null> {
   }
 
   onQrCodeClick(): void {
-    console.log(this.params().data);
     this.qrFacadeService.openQrCodeDialog({
       qrCodeKey: this.params().data.configuration.qrCodeKey!,
       deviceId: this.params().data.number,

@@ -25,6 +25,7 @@ import com.google.inject.Singleton;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -45,7 +46,8 @@ public class BackgroundTaskRunnerService {
     /**
      * <p>An executor for the tasks to be executed in background.</p>
      */
-    private final ThreadPoolExecutor executor = (ThreadPoolExecutor) Executors.newFixedThreadPool(10);
+    private final ThreadPoolExecutor executor = new ThreadPoolExecutor(
+            10, 10, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(256));
 
     /**
      * <p>An executor for the repeatable tasks to be executed in background.</p>
@@ -80,6 +82,16 @@ public class BackgroundTaskRunnerService {
         }
     }
 
+    /** Only for finite writes whose actor and tenant have already been captured. */
+    public void submitWrite(Runnable write) {
+        try {
+            submitTask(write);
+        } catch (java.util.concurrent.RejectedExecutionException busy) {
+            if (executor.isShutdown()) throw busy;
+            wrapTask(write).run();
+        }
+    }
+
     private Runnable wrapTask(Runnable task) {
         return () -> {
             try {
@@ -96,10 +108,12 @@ public class BackgroundTaskRunnerService {
      * @param task a task to be executed in background.
      */
     public void submitTask(Runnable task) {
-        logger.debug("Submitting task for execution: {}. The current state of executor: active tasks: {}, " +
+        if (logger.isDebugEnabled()) logger.debug("Submitting task for execution: {}. The current state of executor: active tasks: {}, " +
                         "tasks count: {}, queue size: {}",
                 task, executor.getActiveCount(), executor.getTaskCount(), executor.getQueue().size());
-        this.executor.submit(wrapTask(task));
+        // Fail explicitly on overload. Running arbitrary tasks inline could inherit the
+        // request's security context or block forever in the MQTT worker.
+        executor.execute(wrapTask(task));
     }
 
     /**
@@ -112,7 +126,7 @@ public class BackgroundTaskRunnerService {
      * @return a ScheduledFuture representing pending completion of the series of repeated tasks.
      */
     public Future<?> submitRepeatableTask(Runnable task, long initialDelay, long period, TimeUnit unit) {
-        logger.debug("Submitting task for repeatable execution: {}. The current state of scheduledExecutor: active tasks: {}, " +
+        if (logger.isDebugEnabled()) logger.debug("Submitting task for repeatable execution: {}. The current state of scheduledExecutor: active tasks: {}, " +
                         "tasks count: {}, queue size: {}",
                 task, scheduledExecutor.getActiveCount(), scheduledExecutor.getTaskCount(), scheduledExecutor.getQueue().size());
         return this.scheduledExecutor.scheduleAtFixedRate(wrapTask(task), initialDelay, period, unit);

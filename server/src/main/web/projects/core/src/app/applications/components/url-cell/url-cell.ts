@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, WritableSignal } from '@angular/core';
+import { Component, OnInit, signal, WritableSignal, ChangeDetectionStrategy } from '@angular/core';
 import { BaseCellRenderer } from 'hmdm-ui-kit';
 import { TVersionDTO } from '../../../entity/application/types/version-dto.type';
 import { TApplicationDTO } from '../../../entity/application/types/application-dto.type';
@@ -7,6 +7,7 @@ import { TApplicationDTO } from '../../../entity/application/types/application-d
   selector: 'core-url-cell',
   templateUrl: './url-cell.html',
   styleUrl: './url-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [],
 })
 export class UrlCell extends BaseCellRenderer<TVersionDTO | TApplicationDTO> implements OnInit {

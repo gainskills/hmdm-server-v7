@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { DialogTemplate } from '../dialog-template/dialog-template';
@@ -8,6 +8,7 @@ import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
   selector: 'hmdm-inform-dialog',
   templateUrl: './inform-dialog.html',
   styleUrl: './inform-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, MatButtonModule, TranslateDirective, TranslatePipe],
 })
 export class InformDialog {

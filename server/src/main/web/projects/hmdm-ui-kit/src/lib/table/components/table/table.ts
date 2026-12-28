@@ -3,6 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  inject,
   input,
   OnInit,
   output,
@@ -13,6 +15,7 @@ import {
   InputSignal,
   effect,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -73,7 +76,13 @@ export class Table<T = any> implements OnInit {
     return !this.config().paginator;
   }
 
-  get displayedColumns(): string[] {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly cellInputsCache = new WeakMap<
+    object,
+    Map<TColumnConfig<T>, { rowIndex: number; inputs: { params: any } }>
+  >();
+
+  readonly displayedColumns = computed(() => {
     const columns = this.config().columns.map((col: TColumnConfig) => this.getColumnDef(col));
 
     if (this.config().selector) {
@@ -81,7 +90,7 @@ export class Table<T = any> implements OnInit {
     }
 
     return columns;
-  }
+  });
 
   constructor() {
     effect(() => {
@@ -102,7 +111,7 @@ export class Table<T = any> implements OnInit {
       this.sortChange.emit(null);
     }
 
-    this.selection.changed.subscribe(() => {
+    this.selection.changed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.selectionChange.emit(this.selection.selected);
     });
   }
@@ -165,6 +174,30 @@ export class Table<T = any> implements OnInit {
   }
 
   getCellRendererInputs(data: T, column: TColumnConfig<T>, rowIndex: number) {
+    if (data && typeof data === 'object') {
+      let rowCache = this.cellInputsCache.get(data as object);
+      if (!rowCache) {
+        rowCache = new Map();
+        this.cellInputsCache.set(data as object, rowCache);
+      }
+      const cached = rowCache.get(column);
+      if (cached && cached.rowIndex === rowIndex) {
+        return cached.inputs;
+      }
+      const inputs = {
+        params: {
+          data,
+          value: column.field ? data[column.field] : null,
+          rowIndex,
+          column,
+          provided: {
+            ...column.cellRendererParams,
+          },
+        },
+      };
+      rowCache.set(column, { rowIndex, inputs });
+      return inputs;
+    }
     return {
       params: {
         data,

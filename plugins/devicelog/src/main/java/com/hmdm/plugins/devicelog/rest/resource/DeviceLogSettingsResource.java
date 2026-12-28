@@ -34,11 +34,11 @@ import jakarta.inject.Singleton;
 import com.hmdm.notification.PushService;
 import com.hmdm.persistence.DeviceDAO;
 import com.hmdm.persistence.domain.Device;
-import com.hmdm.persistence.domain.DeviceSearchRequest;
+import com.hmdm.notification.persistence.domain.PushMessage;
 import com.hmdm.plugins.devicelog.model.DeviceLogPluginSettings;
 import com.hmdm.plugins.devicelog.model.DeviceLogRule;
 import com.hmdm.plugins.devicelog.persistence.DeviceLogPluginSettingsDAO;
-import com.hmdm.rest.json.LookupItem;
+import com.hmdm.plugins.devicelog.persistence.DeviceLogPluginSettingsDAO.RuleTargets;
 import com.hmdm.rest.json.Response;
 import com.hmdm.security.SecurityContext;
 import com.hmdm.security.SecurityException;
@@ -55,7 +55,7 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
-import java.util.List;
+import java.util.HashSet;
 
 /**
  * <p>A resource to be used for accessing the settings for <code>Photo Plugin</code>.</p>
@@ -207,8 +207,7 @@ public class DeviceLogSettingsResource {
         try {
             DeviceLogRule rule = OBJECT_MAPPER.readValue(ruleJSON, this.settingsDAO.getSettingsRuleClass());
 
-            this.settingsDAO.savePluginSettingsRule(rule);
-            notifyRuleDevices(rule);
+            notifyRuleDevices(settingsDAO.saveRuleAndGetTargets(rule));
 
             return Response.OK();
         } catch (SecurityException e) {
@@ -236,10 +235,9 @@ public class DeviceLogSettingsResource {
             return Response.PERMISSION_DENIED();
         }
         try {
-            DeviceLogRule rule = this.settingsDAO.getPluginSettingsRuleById(id);
-            if (rule != null) {
-                this.settingsDAO.deletePluginSettingRule(id);
-                notifyRuleDevices(rule);
+            RuleTargets targets = settingsDAO.deleteRuleAndGetTargets(id);
+            if (targets != null) {
+                notifyRuleDevices(targets);
             }
             return Response.OK();
         } catch (SecurityException e) {
@@ -251,32 +249,18 @@ public class DeviceLogSettingsResource {
         }
     }
 
-    private void notifyRuleDevices(DeviceLogRule rule) {
-        if (rule.getDevices() != null && rule.getDevices().size() > 0) {
-            for (LookupItem item : rule.getDevices()) {
-                pushService.notifyDeviceOnSettingUpdate(item.getId());
-            }
-        } else {
-            List<Device> devices = getDevicesByRule(rule);
-            for (Device device : devices) {
-                pushService.notifyDeviceOnSettingUpdate(device.getId());
-            }
+    private void notifyRuleDevices(RuleTargets targets) {
+        var explicit = new HashSet<Integer>();
+        for (Device device : targets.devices()) {
+            explicit.add(device.getId());
+            pushService.sendSimpleMessage(device, PushMessage.TYPE_CONFIG_UPDATED);
         }
-    }
-
-
-    // Applicable only to rules which do not contain explicit list of devices!
-    private List<Device> getDevicesByRule(DeviceLogRule rule) {
-        DeviceSearchRequest dsr = new DeviceSearchRequest();
-        dsr.setPageSize(1000000); // No page limitations
-        dsr.setCustomerId(SecurityContext.get().getCurrentCustomerId().get());
-        dsr.setUserId(SecurityContext.get().getCurrentUser().get().getId());
-        if (rule.getConfigurationId() != null) {
-            dsr.setConfigurationId(rule.getConfigurationId());
+        if (explicit.isEmpty() || targets.groupId() != null || targets.configurationId() != null) {
+            deviceDAO.forEachPushTarget(targets.groupId(), targets.configurationId(), device -> {
+                if (!explicit.contains(device.getId())) {
+                    pushService.sendSimpleMessage(device, PushMessage.TYPE_CONFIG_UPDATED);
+                }
+            });
         }
-        if (rule.getGroupId() != null) {
-            dsr.setGroupId(rule.getGroupId());
-        }
-        return deviceDAO.getAllDevices(dsr).getItems();
     }
 }

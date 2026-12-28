@@ -1,9 +1,10 @@
-import { Component, input } from '@angular/core';
+import { Component, input, ChangeDetectionStrategy } from '@angular/core';
 import { TCellRendererParams } from '../types/cell-renderer-params.type';
 import { BaseComponent } from '../../../public-api';
 
 @Component({
   selector: 'hmdm-base-cell-renderer',
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: '',
 })
 export abstract class BaseCellRenderer<T = any, P = any> extends BaseComponent {

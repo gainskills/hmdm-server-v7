@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { BaseCellRenderer, MatButtonModule, MatIconModule } from 'hmdm-ui-kit';
 import { TAppSettingsDTO } from '../../../entity/configuration/types/app-settings-dto.type';
 import { ConfigurationAppSettingsDialogService } from '../../services/configuration-app-settings-dialog.service';
@@ -8,6 +8,7 @@ import { ConfigurationDetailsFacadeService } from '../../services/configuration-
   selector: 'core-configuration-app-settings-action-cell',
   templateUrl: './configuration-app-settings-action-cell.html',
   styleUrl: './configuration-app-settings-action-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatButtonModule, MatIconModule],
 })
 export class ConfigurationAppSettingsActionCell extends BaseCellRenderer<TAppSettingsDTO> {

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { DialogBase, DialogTemplate, Selector, DialogCommonButtons } from 'hmdm-ui-kit';
@@ -11,6 +11,7 @@ import { TranslatePipe } from '@ngx-translate/core';
   selector: 'core-group-bulk-dialog',
   templateUrl: './group-bulk-dialog.html',
   styleUrl: './group-bulk-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     DialogTemplate,

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Chart } from 'hmdm-ui-kit';
 import { ArraySumPipe } from '../../../shared/pipes/array-sum.pipe';
@@ -10,6 +10,7 @@ import { DashboardFacadeService } from '../../services/dashboard-facade.service'
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
   imports: [TranslatePipe, Chart, ArraySumPipe],
+  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [DashboardFacadeService],
 })
 export class Dashboard {

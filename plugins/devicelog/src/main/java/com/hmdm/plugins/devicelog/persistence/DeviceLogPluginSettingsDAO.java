@@ -24,7 +24,7 @@ package com.hmdm.plugins.devicelog.persistence;
 import com.hmdm.persistence.domain.Customer;
 import com.hmdm.plugins.devicelog.model.DeviceLogPluginSettings;
 import com.hmdm.plugins.devicelog.model.DeviceLogRule;
-import org.apache.ibatis.annotations.Param;
+import com.hmdm.persistence.domain.Device;
 
 import java.util.List;
 
@@ -60,5 +60,11 @@ public interface DeviceLogPluginSettingsDAO {
     DeviceLogRule getPluginSettingsRuleById(int id);
 
     void deletePluginSettingRule(int id);
+
+    record RuleTargets(Integer groupId, Integer configurationId, List<Device> devices) {}
+
+    RuleTargets saveRuleAndGetTargets(DeviceLogRule rule);
+
+    RuleTargets deleteRuleAndGetTargets(int id);
 
 }

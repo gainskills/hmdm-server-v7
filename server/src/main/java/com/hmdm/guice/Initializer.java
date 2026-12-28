@@ -27,8 +27,12 @@ import com.google.inject.Module;
 import com.google.inject.Stage;
 import com.google.inject.servlet.GuiceServletContextListener;
 
-import java.io.File;
-import java.io.FileWriter;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -43,6 +47,7 @@ import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletContextEvent;
 
 import com.hmdm.guice.module.*;
+import com.hmdm.notification.PushSenderMqtt;
 import com.hmdm.notification.guice.module.*;
 import com.hmdm.plugin.PluginJarList;
 import com.hmdm.plugin.PluginTaskModule;
@@ -52,6 +57,7 @@ import com.hmdm.plugin.guice.module.PluginPlatformTaskModule;
 import com.hmdm.plugin.guice.module.PluginPlatformRestModule;
 
 public final class Initializer extends GuiceServletContextListener {
+    private static final Logger log = LoggerFactory.getLogger(Initializer.class);
     private ServletContext context;
     private Injector injector;
     private final List<Runnable> taskShutdowns = new ArrayList<>();
@@ -96,60 +102,41 @@ public final class Initializer extends GuiceServletContextListener {
     }
 
     protected Injector getInjector() {
-        boolean success = false;
-
-        final StringWriter errorOut = new StringWriter();
-        PrintWriter errorWriter = new PrintWriter(errorOut);
         try {
             this.injector = Guice.createInjector(Stage.PRODUCTION, this.getModules());
             AlertWebsocketEndpoint.AppInjectorProvider.setInjector(this.injector);
-            success = true;
-        } catch (Exception e){
-            System.err.println("[HMDM-INITIALIZER]: Unexpected error during injector initialization: " + e);
-            e.printStackTrace();
-            e.printStackTrace(errorWriter);
-        }
-        if (success) {
-            System.out.println("[HMDM-INITIALIZER]: Guice injector initialization was successful");
-        } else {
-            System.out.println("[HMDM-INITIALIZER]: Application initialization has failed");
-            onInitializationCompletion(errorOut);
+        } catch (Exception e) {
+            log.error("Guice injector initialization failed", e);
+            onInitializationCompletion(e);
         }
         return injector;
     }
 
-    /**
-     * <p>Signals on application initialization completion.</p>
-     */
-    private void onInitializationCompletion(StringWriter errorOut) {
+    private void onInitializationCompletion(Throwable failure) {
+        String path = StringUtil.resolveParameter(context.getInitParameter("initialization.completion.signal.file"), "");
+        if (path.isEmpty()) return;
+        try {
+            writeSignal(Path.of(path).toAbsolutePath(), failure);
+        } catch (IOException | java.nio.file.InvalidPathException e) {
+            log.error("Cannot publish initialization signal at {}", path, e);
+        }
+    }
 
-        final String signalFilePath = this.context.getInitParameter("initialization.completion.signal.file");
-        if (signalFilePath != null && !signalFilePath.trim().isEmpty()) {
-            File signalFile  = new File(signalFilePath);
-            if (!signalFile.exists()) {
-                try {
-                    FileWriter fw = new FileWriter(signalFile);
-                    PrintWriter pw = new PrintWriter(fw);
-                    if (errorOut == null) {
-                        pw.print("OK");
-                    } else {
-                        pw.print(errorOut.toString());
-                    }
-                    pw.close();
-                    fw.close();
-                    System.out.println("[HMDM-INITIALIZER]: Created a signal file for application " +
-                            "initialization completion: " + signalFile.getAbsolutePath());
-                } catch (IOException e) {
-                    System.err.println("[HMDM-INITIALIZER]: Failed to create and write to signal file '" + signalFile.getAbsolutePath()
-                            + "' for application initialization completion" + e);
-                }
+    static void writeSignal(Path signal, Throwable failure) throws IOException {
+        if (Files.exists(signal, LinkOption.NOFOLLOW_LINKS)) return;
+        // Installers read the file as soon as it appears.
+        Path staged = Files.createTempFile(signal.getParent(), ".hmdm-init-", ".tmp");
+        try {
+            if (failure == null) {
+                Files.writeString(staged, "OK");
             } else {
-                System.out.println("[HMDM-INITIALIZER]: The signal file for application initialization completion " +
-                        "already exists: " + signalFile.getAbsolutePath());
+                var error = new StringWriter();
+                failure.printStackTrace(new PrintWriter(error));
+                Files.writeString(staged, error.toString());
             }
-        } else {
-            System.out.println("Could not find 'initialization.completion.signal.file' parameter in context. " +
-                    "Signaling on application initialization completion will be skipped.");
+            Files.move(staged, signal, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(staged);
         }
     }
 
@@ -166,13 +153,11 @@ public final class Initializer extends GuiceServletContextListener {
         try {
             AlertWebsocketEndpoint.start();
             initTasks();
-            System.out.println("[HMDM-INITIALIZER]: Application initialization was successful");
+            log.info("Application initialization was successful");
             onInitializationCompletion(null);
         } catch (RuntimeException | Error failure) {
-            final StringWriter errorOut = new StringWriter();
-            failure.printStackTrace(new PrintWriter(errorOut));
-            System.out.println("[HMDM-INITIALIZER]: Application initialization has failed");
-            onInitializationCompletion(errorOut);
+            log.error("Application initialization failed", failure);
+            onInitializationCompletion(failure);
             try {
                 contextDestroyed(servletContextEvent);
             } catch (RuntimeException | Error cleanupFailure) {
@@ -190,7 +175,7 @@ public final class Initializer extends GuiceServletContextListener {
             try {
                 shutdown.run();
             } catch (Exception e) {
-                System.err.println("[HMDM-INITIALIZER]: Error shutting down application task: " + e);
+                log.error("Error shutting down application task", e);
             }
         }
         taskShutdowns.clear();
@@ -200,6 +185,19 @@ public final class Initializer extends GuiceServletContextListener {
 
     private List<Module> getModules() {
         Injector baseInjector = Guice.createInjector(new PluginPlatformPersistenceModule(this.context));
+        PluginPlatformRestModule pluginPlatformRestModule;
+        try {
+            pluginPlatformRestModule = baseInjector.getInstance(PluginPlatformRestModule.class);
+        } finally {
+            try {
+                javax.sql.DataSource ds = baseInjector.getInstance(javax.sql.DataSource.class);
+                if (ds instanceof org.apache.ibatis.datasource.pooled.PooledDataSource pooled) {
+                    pooled.forceCloseAll();
+                }
+            } catch (Exception ignored) {
+                // No pooled datasource bound in temporary injector
+            }
+        }
 
         List<Module> modules = new LinkedList<>();
         modules.add(new PersistenceModule(this.context));
@@ -217,7 +215,7 @@ public final class Initializer extends GuiceServletContextListener {
         modules.add(new NotificationMqttConfigModule(this.context));
         modules.add(new PluginPlatformPersistenceModule(this.context));
         modules.add(new PluginPlatformLiquibaseModule(this.context));
-        modules.add(baseInjector.getInstance(PluginPlatformRestModule.class));
+        modules.add(pluginPlatformRestModule);
 
         PluginJarList.init(this.context);
 
@@ -237,6 +235,8 @@ public final class Initializer extends GuiceServletContextListener {
         final NotificationMqttTaskModule notificationMqttTaskModule = this.injector.getInstance(NotificationMqttTaskModule.class);
         taskShutdowns.add(notificationMqttTaskModule::shutdown);
         notificationMqttTaskModule.init();
+        injector.getInstance(PushSenderMqtt.class).registerPublisher(context);
+        taskShutdowns.add(() -> context.removeAttribute(PushSenderMqtt.PUBLISHER_ATTRIBUTE));
 
         final PluginPlatformTaskModule pluginPlatformTaskModule = this.injector.getInstance(PluginPlatformTaskModule.class);
         pluginPlatformTaskModule.init();
@@ -248,8 +248,7 @@ public final class Initializer extends GuiceServletContextListener {
                     final PluginTaskModule pluginTaskModule = this.injector.getInstance(clazz);
                     pluginTaskModule.init();
                 } catch (Exception e) {
-                    System.err.println("Failed to instantiate and initialize plugin task module '"
-                            + clazz.getName() + "': " + e);
+                    log.error("Failed to initialize plugin task module {}", clazz.getName(), e);
                 }
             });
         }

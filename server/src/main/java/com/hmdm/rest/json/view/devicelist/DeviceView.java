@@ -53,6 +53,8 @@ public class DeviceView {
      */
     private final Device device;
 
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
     /**
      * <p>An info submitted by device to server.</p>
      */
@@ -69,8 +71,7 @@ public class DeviceView {
             if (device.getInfo() != null) {
                 if (!device.getInfo().trim().isEmpty()) {
                     final String deviceInfoString = device.getInfo();
-                    ObjectMapper jsonMapper = new ObjectMapper();
-                    info = jsonMapper.readValue(deviceInfoString, DeviceInfo.class);
+                    info = OBJECT_MAPPER.readValue(deviceInfoString, DeviceInfo.class);
                 }
             }
         } catch (IOException e) {

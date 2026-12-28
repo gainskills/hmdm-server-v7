@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   AsyncSelectSearch,
@@ -20,6 +20,7 @@ import { ActivatedRoute, Router } from '@angular/router';
   selector: 'di-info',
   templateUrl: './info.html',
   styleUrl: './info.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatCardModule,
     LoaderDirective,

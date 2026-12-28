@@ -20,7 +20,6 @@ import { HelpTooltip } from '../help-tooltip/help-tooltip.component';
   selector: 'hmdm-file-input',
   templateUrl: './file-input.component.html',
   styleUrls: ['../controls-style.scss', './file-input.component.scss'],
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,

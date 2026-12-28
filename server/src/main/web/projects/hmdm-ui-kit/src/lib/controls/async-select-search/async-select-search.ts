@@ -6,6 +6,7 @@ import {
   Signal,
   signal,
   ViewEncapsulation,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -22,6 +23,7 @@ import { HelpTooltip } from '../help-tooltip/help-tooltip.component';
   templateUrl: './async-select-search.html',
   styleUrls: ['../controls-style.scss', './async-select-search.scss'],
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatFormFieldModule,
     MatAutocompleteModule,

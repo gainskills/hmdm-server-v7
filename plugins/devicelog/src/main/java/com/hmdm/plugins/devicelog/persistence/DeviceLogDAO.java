@@ -51,6 +51,15 @@ public interface DeviceLogDAO {
      */
     long countAll(DeviceLogFilter filter);
 
+    void export(DeviceLogFilter filter, RecordWriter writer) throws java.io.IOException;
+
+    @FunctionalInterface
+    interface RecordWriter {
+        void write(DeviceLogRecord record) throws java.io.IOException;
+    }
+
+    int insertDeviceLogRecords(int deviceId, int customerId, String ipAddress, List<UploadedDeviceLogRecord> logs);
+
     /**
      * <p>Inserts the specified log records uploaded by the specified device into underlying persistent data store.</p>
      *

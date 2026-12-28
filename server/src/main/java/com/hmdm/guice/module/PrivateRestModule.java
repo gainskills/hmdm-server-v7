@@ -33,9 +33,9 @@ public class PrivateRestModule extends ServletModule {
     }
 
     protected void configureServlets() {
+        this.filter("/rest/private/*").through(PrivateIPFilter.class);
         this.filter("/rest/private/*").through(JWTFilter.class);
         this.filter("/rest/private/*").through(AuthFilter.class);
-        this.filter("/rest/private/*").through(PrivateIPFilter.class);
         this.bind(DeviceResource.class);
         this.bind(GroupResource.class);
         this.bind(ConfigurationResource.class);

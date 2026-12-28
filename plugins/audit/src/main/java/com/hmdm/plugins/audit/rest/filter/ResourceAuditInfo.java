@@ -24,7 +24,6 @@ package com.hmdm.plugins.audit.rest.filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
-import java.awt.image.ImagingOpException;
 import java.io.IOException;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -54,7 +53,7 @@ public enum ResourceAuditInfo {
     UPDATE_DESIGN("POST", "/rest/private/settings/design", true, "plugin.audit.action.update.design", true, true),
     UPDATE_USERROLES("POST", "/rest/private/settings/userRoles", false, "plugin.audit.action.update.user.roles", true, true),
     UPDATE_LANGUAGE("POST", "/rest/private/settings/lang", true, "plugin.audit.action.update.language", true, true),
-    UPDATE_PLUGINS("POST", "/rest/plugin/main/private/disabled", true, "plugin.audit.action.update.plugins", true, true),
+    UPDATE_PLUGINS("POST", "/rest/private/plugin/main/disabled", true, "plugin.audit.action.update.plugins", true, true),
     UPDATE_USER("PUT", "/rest/private/users", true, "plugin.audit.action.update.user", true, true),
     REMOVE_USER("DELETE", "/rest/private/users", false, "plugin.audit.action.remove.user", true, true),
     UPDATE_GROUP("PUT", "/rest/private/groups", true, "plugin.audit.action.update.group", true, true),
@@ -118,6 +117,11 @@ public enum ResourceAuditInfo {
     public ResourceAuditor getResourceAuditor(ServletRequest request, ServletResponse response, FilterChain chain,
                                               String proxyIps, String ipHeader) throws IOException {
         return new ResourceAuditor(auditLogAction, request, response, chain, payload, checkResponse, proxyIps, ipHeader);
+    }
+
+    public ResourceAuditor getResourceAuditor(ServletRequest request, ServletResponse response, FilterChain chain,
+                                              com.hmdm.rest.filter.BaseIPFilter remoteAddrResolver) throws IOException {
+        return new ResourceAuditor(auditLogAction, request, response, chain, payload, checkResponse, remoteAddrResolver);
     }
 
     /**

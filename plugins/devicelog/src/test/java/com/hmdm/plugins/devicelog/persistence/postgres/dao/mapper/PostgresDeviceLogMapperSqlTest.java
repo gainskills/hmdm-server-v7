@@ -77,6 +77,65 @@ class PostgresDeviceLogMapperSqlTest {
     }
 
     @Test
+    void explicitTargetsRequireTenantAndDeviceGroupAccess() {
+        String sql = selectSql("getAccessibleRuleDevices");
+        assertTrue(sql.contains("u.customerid = d.customerid"));
+        assertTrue(sql.contains("d.customerid = ?"));
+        assertTrue(sql.contains("d.id = any(?)"));
+        assertTrue(sql.contains("u.alldevicesavailable or exists"));
+        assertTrue(sql.contains("g.customerid = d.customerid"));
+        assertTrue(sql.contains("a.groupid = g.id and a.userid = u.id"));
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "HMDM_TEST_PG_URL", matches = "jdbc:postgresql:.*")
+    void explicitTargetsRespectTenantAndDeviceGroupAccessOnPostgres() throws Exception {
+        try (var connection = java.sql.DriverManager.getConnection(System.getenv("HMDM_TEST_PG_URL"));
+             var statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            statement.execute("""
+                    CREATE TEMP TABLE users(id int, customerid int, alldevicesavailable boolean);
+                    CREATE TEMP TABLE devices(id int, customerid int, number text, oldnumber text);
+                    CREATE TEMP TABLE groups(id int, customerid int);
+                    CREATE TEMP TABLE devicegroups(deviceid int, groupid int);
+                    CREATE TEMP TABLE applications(id int, pkg text);
+                    CREATE TEMP TABLE plugin_devicelog_log(id int, deviceid int, customerid int,
+                        applicationid int, createtime bigint, message text);
+                    INSERT INTO plugin_devicelog_log VALUES (1,1,10,null,100,'visible'),(2,2,10,null,101,'hidden'),
+                        (3,1,11,null,102,'foreign');
+                    CREATE TEMP TABLE userdevicegroupsaccess(userid int, groupid int);
+                    INSERT INTO users VALUES (42,10,false),(43,10,true),(44,11,true);
+                    INSERT INTO devices VALUES (1,10,'one','old'),(2,10,'two',null),(3,11,'foreign',null);
+                    INSERT INTO groups VALUES (8,10),(9,11);
+                    INSERT INTO devicegroups VALUES (1,8),(2,9),(3,8);
+                    INSERT INTO userdevicegroupsaccess VALUES (42,8),(42,9);
+                    """);
+            try (var session = new org.apache.ibatis.session.SqlSessionFactoryBuilder()
+                    .build(configuration).openSession(connection)) {
+                var mapper = session.getMapper(PostgresDeviceLogMapper.class);
+                assertEquals(1, mapper.lockLogDevice(1, 10));
+                org.junit.jupiter.api.Assertions.assertNull(mapper.lockLogDevice(1, 11));
+                org.junit.jupiter.api.Assertions.assertNull(mapper.lockLogDevice(99, 10));
+                var filter = new DeviceLogFilter();
+                filter.setCustomerId(10);
+                filter.setUserId(42);
+                filter.setExport(true);
+                try (var cursor = mapper.exportLogRecords(filter)) {
+                    var rows = cursor.iterator();
+                    assertEquals("visible", rows.next().getMessage());
+                    org.junit.jupiter.api.Assertions.assertFalse(rows.hasNext());
+                }
+                Integer[] ids = {1, 2, 3};
+                var restricted = mapper.getAccessibleRuleDevices(10, 42, ids);
+                assertEquals(1, restricted.size());
+                assertEquals("old", restricted.getFirst().getOldNumber());
+                assertEquals(2, mapper.getAccessibleRuleDevices(10, 43, ids).size());
+                assertTrue(mapper.getAccessibleRuleDevices(10, 44, ids).isEmpty());
+            }
+        }
+    }
+
+    @Test
     @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "HMDM_TEST_PG_URL", matches = "jdbc:postgresql:.*")
     void settingsRespectApplicationOwnershipOnPostgres() throws Exception {
         try (var connection = java.sql.DriverManager.getConnection(System.getenv("HMDM_TEST_PG_URL"));
@@ -127,6 +186,15 @@ class PostgresDeviceLogMapperSqlTest {
     @Test
     void purgeBindsCustomerIdTwice() {
         assertEquals(2, purgeParameterCount, "Expected customerId to be bound in both the outer DELETE and the subquery");
+    }
+
+    @Test
+    void exportUsesScopedCursorWithoutOffset() {
+        var sql = selectSql("exportLogRecords");
+        assertTrue(sql.contains("data.customerid =") && sql.contains("userdevicegroupsaccess"));
+        assertTrue(!sql.contains("offset") && !sql.contains("limit"));
+        assertEquals(500, configuration.getMappedStatement(PostgresDeviceLogMapper.class.getName()
+                + ".exportLogRecords").getFetchSize());
     }
 
     @Test

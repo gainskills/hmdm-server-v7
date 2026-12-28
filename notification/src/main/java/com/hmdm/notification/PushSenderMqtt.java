@@ -18,6 +18,8 @@ import com.hmdm.util.StringUtil;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
+import jakarta.servlet.ServletContext;
+import java.util.function.BiConsumer;
 import java.net.URI;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -37,6 +39,12 @@ public class PushSenderMqtt implements PushSender {
     private static final int MAX_CONNECT_RETRIES = 3;
     private static final long RECOVERY_INTERVAL_SECONDS = 30;
     private static final long RETRY_DELAY_MS = 1000;
+
+    public static final String PUBLISHER_ATTRIBUTE = "com.hmdm.notification.mqtt.publisher";
+
+    @com.google.inject.Inject(optional = true)
+    @Named("notification.plugin")
+    private ServletContext plugin;
 
     private final String caPath;
     private String serverUri;
@@ -314,18 +322,15 @@ public class PushSenderMqtt implements PushSender {
 
     @Override
     public int send(PushMessage message) {
-        // Volatile read — no lock needed to check initialisation state
-        Mqtt3BlockingClient localClient = this.client;
-        if (localClient == null || !localClient.getState().isConnected()) {
-            if (localClient != null && disconnectWarnings.tryAcquire()) {
-                log.warn("MQTT client disconnected (state={}), dropping command {} for device {} (warnings limited to once per 30 seconds)",
-                        localClient.getState(), message.getMessageType(), message.getDeviceId());
-            }
-            return 0;
-        }
+        return send(message, null);
+    }
+
+    int send(PushMessage message, Device target) {
+        BiConsumer<String, byte[]> publisher = plugin == null ? connectedPublisher() : corePublisher();
+        if (publisher == null) return 0;
 
         // DB call runs outside any lock — UnsecureDAO is thread-safe
-        Device device = unsecureDAO.getDeviceById(message.getDeviceId());
+        Device device = target != null ? target : unsecureDAO.getDeviceById(message.getDeviceId());
         if (device == null) {
             return 0;
         }
@@ -340,6 +345,45 @@ public class PushSenderMqtt implements PushSender {
         String number = device.getOldNumber() == null ? device.getNumber() : device.getOldNumber();
 
         try {
+            publisher.accept(number, payload);
+        } catch (Exception e) {
+            // A second publish after a lost acknowledgement could repeat a command.
+            log.error("Failed to send MQTT message", e);
+        }
+        return 0;
+    }
+
+    // Only JDK types cross the WAR classloader boundary. Resolve again after a core redeploy.
+    @SuppressWarnings("unchecked")
+    private BiConsumer<String, byte[]> corePublisher() {
+        String path = StringUtil.resolveParameter(plugin.getInitParameter("core.context.path"), "/");
+        ServletContext core = plugin.getContext(path);
+        if (core != null && core.getAttribute(PUBLISHER_ATTRIBUTE) instanceof BiConsumer<?, ?> publisher) {
+            return (BiConsumer<String, byte[]>) publisher;
+        }
+        if (!serverUri.isEmpty() && disconnectWarnings.tryAcquire()) {
+            log.warn("Core MQTT publisher unavailable at {}. Check core.context.path and crossContext", path);
+        }
+        return null;
+    }
+
+    public void registerPublisher(ServletContext core) {
+        core.setAttribute(PUBLISHER_ATTRIBUTE, (BiConsumer<String, byte[]>) (number, payload) -> {
+            var publisher = connectedPublisher();
+            if (publisher != null) publisher.accept(number, payload);
+        });
+    }
+
+    private BiConsumer<String, byte[]> connectedPublisher() {
+        Mqtt3BlockingClient localClient = client;
+        if (localClient == null || !localClient.getState().isConnected()) {
+            if (localClient != null && disconnectWarnings.tryAcquire()) {
+                log.warn("MQTT client disconnected (state={}), dropping commands (warnings limited to once per 30 seconds)",
+                        localClient.getState());
+            }
+            return null;
+        }
+        return (number, payload) -> {
             if (mqttDelay == 0) {
                 // HiveMQ Mqtt3BlockingClient is thread-safe; avoid holding monitor across blocking QoS 2 I/O.
                 localClient
@@ -351,10 +395,6 @@ public class PushSenderMqtt implements PushSender {
             } else {
                 throttledSender.send(new MqttEnvelope(number, payload, MqttQos.EXACTLY_ONCE));
             }
-        } catch (Exception e) {
-            log.error("Failed to send MQTT message: {}", e.getMessage(), e);
-            // HiveMQ owns reconnects. A second client with the same ID would evict the first.
-        }
-        return 0;
+        };
     }
 }

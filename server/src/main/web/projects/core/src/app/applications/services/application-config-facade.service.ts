@@ -20,12 +20,10 @@ export class ApplicationConfigFacadeService {
   saving = this._saving.asReadonly();
 
   initApplicationConfigurations(applicationId: number): void {
-    console.log('applicationId', applicationId);
     this.loadConfigurations(applicationId);
   }
 
   initVersionConfigurations(versionId: number, autoUpdateFromApplicationId?: number) {
-    console.log('versionId', versionId);
     this.loadVersionConfigurations(versionId, autoUpdateFromApplicationId);
   }
 
@@ -138,8 +136,6 @@ export class ApplicationConfigFacadeService {
       .pipe(take(1))
       .subscribe({
         next: ([configs, appConfigs]) => {
-          console.log('Loaded version configurations:', configs);
-
           const installedConfigIds = new Set(
             appConfigs.filter((c) => c.action === 1).map((c) => c.configurationId),
           );

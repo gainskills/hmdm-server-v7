@@ -1,4 +1,12 @@
-import { Component, computed, inject, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormControl, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import {
@@ -27,6 +35,7 @@ import { SnackBarService } from '../../../shared/services/snack-bar.service';
   selector: 'core-configuration-file-dialog',
   templateUrl: './configuration-file-dialog.html',
   styleUrl: './configuration-file-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     DialogTemplate,
     TranslatePipe,

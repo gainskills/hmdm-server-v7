@@ -57,3 +57,7 @@ Existing deployed Android launchers may omit `X-Request-Signature` on `/public/s
 ### `MessagingPublicResource`
 
 `GET /public/plugin-messaging/status/{id}/{status}` is called by deployed Android agents; preserve wire compatibility when hardening.
+
+## Background workload limits
+
+Keep the shared executor bounded. Check the rejection path before acknowledging an upload. Reserve inline fallback (submitWrite) for finite database writes with a captured actor and customer. Never run MQTT loops or arbitrary event listeners in the request thread. Test saturation and shutdown.

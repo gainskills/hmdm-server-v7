@@ -6,6 +6,7 @@ import {
   OnInit,
   output,
   OutputEmitterRef,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { BaseComponent, Selector, TextInputComponent, TranslatePipe } from 'hmdm-ui-kit';
@@ -19,6 +20,7 @@ import { TApplicationIntentValue } from '../../types/application-form.type';
   selector: 'core-system-action-form',
   templateUrl: './system-action-form.html',
   styleUrl: './system-action-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [TextInputComponent, Selector, TranslatePipe, ReactiveFormsModule],
 })
 export class SystemActionForm extends BaseComponent implements OnInit {

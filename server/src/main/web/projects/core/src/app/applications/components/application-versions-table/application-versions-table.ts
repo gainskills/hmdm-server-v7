@@ -1,4 +1,11 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { MatDividerModule } from '@angular/material/divider';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -17,6 +24,7 @@ import { SettingsFacadeService } from '../../../shared/services/settings-facade.
   selector: 'core-application-versions-table',
   templateUrl: './application-versions-table.html',
   styleUrl: './application-versions-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatCardModule,
     TranslatePipe,

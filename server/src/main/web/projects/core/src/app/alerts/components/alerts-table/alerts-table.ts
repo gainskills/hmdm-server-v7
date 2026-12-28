@@ -1,15 +1,20 @@
-import {Component, inject, output, OutputEmitterRef} from '@angular/core';
-import {AlertsTableConfig} from '../../configuration/alerts-table.config';
-import {AlertsConfigFacadeService} from '../../services/alerts-config-facade.service';
-import {Table} from 'hmdm-ui-kit';
-import {PageEvent} from '@angular/material/paginator';
+import {
+  Component,
+  inject,
+  output,
+  OutputEmitterRef,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+import { AlertsTableConfig } from '../../configuration/alerts-table.config';
+import { AlertsConfigFacadeService } from '../../services/alerts-config-facade.service';
+import { Table } from 'hmdm-ui-kit';
+import { PageEvent } from '@angular/material/paginator';
 
 @Component({
   selector: 'core-alerts-table',
-  imports: [
-    Table
-  ],
+  imports: [Table],
   templateUrl: './alerts-table.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './alerts-table.scss',
 })
 export class AlertsTable {

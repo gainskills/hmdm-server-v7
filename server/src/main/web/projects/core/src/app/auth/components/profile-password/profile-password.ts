@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -10,6 +10,7 @@ import { ProfileFacadeService } from '../../services/profile-facade.service';
   selector: 'core-profile-password',
   templateUrl: './profile-password.html',
   styleUrl: './profile-password.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatCardModule, TranslatePipe, TextInputComponent, ReactiveFormsModule, MatButtonModule],
 })
 export class ProfilePassword {

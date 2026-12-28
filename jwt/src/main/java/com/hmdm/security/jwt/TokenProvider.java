@@ -136,17 +136,6 @@ public class TokenProvider {
     }
 
     /**
-     * <p>Parses the specified JWT token into authenticated principal.</p>
-     *
-     * @param jwtToken a JWT token to be parsed.
-     *
-     * @return an authenticated principal presentation constructed from the data provided by specified token.
-     */
-    User getAuthentication(String jwtToken) {
-        return toUser(jwtParser.parseSignedClaims(jwtToken).getPayload());
-    }
-
-    /**
      * <p>Validates and parses the specified JWT token in a single verification pass.</p>
      *
      * @param jwtToken a JWT token to be verified and parsed.
@@ -184,16 +173,5 @@ public class TokenProvider {
         user.setLogin(login);
         user.setAuthToken(tokenClaim.toString());
         return user;
-    }
-
-    /**
-     * <p>Validates the specified authentication token provided by the client.</p>
-     *
-     * @param jwtToken a JWT authentication token to be validated.
-     *
-     * @return <code>true</code> if specified token is valid; <code>false</code> otherwise.
-     */
-    boolean validateToken(String jwtToken) {
-        return parseValidToken(jwtToken) != null;
     }
 }

@@ -1,4 +1,12 @@
-import { Component, effect, inject, signal, ViewChild, WritableSignal } from '@angular/core';
+import {
+  Component,
+  effect,
+  inject,
+  signal,
+  ViewChild,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { DatetimeCell, PageEvent, Table, TTableConfig } from 'hmdm-ui-kit';
 import { DynamicTableConfig } from '../../config/dynamic-table.config';
 import { DetailsFacadeService } from '../../services/details-facade.service';
@@ -8,6 +16,7 @@ import { FieldsSelectionService } from '../../services/fields-selection.service'
   selector: 'di-dynamic-table',
   templateUrl: './dynamic-table.html',
   styleUrl: './dynamic-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class DynamicTable {

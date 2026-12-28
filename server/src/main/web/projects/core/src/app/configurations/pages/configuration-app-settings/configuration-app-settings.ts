@@ -1,4 +1,11 @@
-import { Component, inject, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatDividerModule } from '@angular/material/divider';
 import {
@@ -19,6 +26,7 @@ import { ConfigurationAppSettingsDialogService } from '../../services/configurat
   selector: 'core-configuration-app-settings',
   templateUrl: './configuration-app-settings.html',
   styleUrl: './configuration-app-settings.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatCardModule,
     SearchContainer,

@@ -25,11 +25,8 @@ import com.hmdm.notification.PushService;
 import com.hmdm.notification.persistence.domain.PushMessage;
 import com.hmdm.persistence.DeviceDAO;
 import com.hmdm.persistence.GroupDAO;
-import com.hmdm.persistence.IconDAO;
 import com.hmdm.persistence.domain.Device;
-import com.hmdm.persistence.domain.DeviceSearchRequest;
 import com.hmdm.persistence.domain.Group;
-import com.hmdm.persistence.domain.Icon;
 import com.hmdm.rest.json.PushRequest;
 import com.hmdm.rest.json.Response;
 import com.hmdm.security.SecurityContext;
@@ -44,8 +41,8 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
-import java.util.LinkedList;
-import java.util.List;
+import java.util.ArrayList;
+import java.util.function.Consumer;
 
 /**
  * <p>A resource providing interface to send Push messages.</p>
@@ -81,22 +78,6 @@ public class PushApiResource {
         this.groupDAO = groupDAO;
     }
 
-    private DeviceSearchRequest initDsr() {
-        DeviceSearchRequest dsr = new DeviceSearchRequest();
-        dsr.setPageSize(1000000); // No page limitations
-        dsr.setCustomerId(SecurityContext.get().getCurrentCustomerId().get());
-        dsr.setUserId(SecurityContext.get().getCurrentUser().get().getId());
-        return dsr;
-    }
-
-    private void createPushMessages(DeviceSearchRequest dsr, String messageType, String payload, List<PushMessage> messages) {
-        List<Device> devices = deviceDAO.getAllDevices(dsr).getItems();
-        for (Device device : devices) {
-            PushMessage pushMessage = new PushMessage(messageType, payload, device.getId());
-            messages.add(pushMessage);
-        }
-    }
-
     /**
      * <p>Sends a Push message to devices.</p>
      *
@@ -121,53 +102,31 @@ public class PushApiResource {
             return Response.PERMISSION_DENIED();
         }
 
-        List<PushMessage> messages = new LinkedList<>();
-        if (pushRequest.getBroadcast() != null && pushRequest.getBroadcast()) {
-            // send to all devices, ignoring groups and devices
-            DeviceSearchRequest dsr = initDsr();
-            createPushMessages(dsr, pushRequest.getMessageType(), pushRequest.getPayload(), messages);
+        Consumer<Device> send = device -> pushService.send(
+                new PushMessage(pushRequest.getMessageType(), pushRequest.getPayload(), device.getId()), device);
+        if (Boolean.TRUE.equals(pushRequest.getBroadcast())) {
+            deviceDAO.forEachPushTarget(null, null, send);
         } else {
+            // Resolve explicit targets before delivery so an access failure cannot cause a partial send.
+            var groups = new ArrayList<Integer>();
+            var devices = new ArrayList<Device>();
             if (pushRequest.getGroups() != null) {
-                for (String groupName : pushRequest.getGroups()) {
-                    Group group = groupDAO.getGroupByName(groupName);
-                    if (group != null) {
-                        DeviceSearchRequest dsr = initDsr();
-                        dsr.setGroupId(group.getId());
-                        createPushMessages(dsr, pushRequest.getMessageType(), pushRequest.getPayload(), messages);
-                    } else {
-                        logger.warn("Failed to send Push message to group '" + groupName + "': group not found");
-                    }
+                for (String name : pushRequest.getGroups()) {
+                    Group group = groupDAO.getGroupByName(name);
+                    if (group != null) groups.add(group.getId());
+                    else logger.warn("Push group not found: {}", name);
                 }
             }
             if (pushRequest.getDeviceNumbers() != null) {
-                for (String deviceNumber : pushRequest.getDeviceNumbers()) {
-                    Device device = deviceDAO.getDeviceByNumber(deviceNumber);
-                    if (device != null) {
-                        PushMessage pushMessage = new PushMessage(pushRequest.getMessageType(),
-                                pushRequest.getPayload(), device.getId());
-                        messages.add(pushMessage);
-                    } else {
-                        logger.warn("Failed to send Push message to device '" + deviceNumber + "': device not found");
-                    }
+                for (String number : pushRequest.getDeviceNumbers()) {
+                    Device device = deviceDAO.getDeviceByNumber(number);
+                    if (device != null) devices.add(device);
+                    else logger.warn("Push device not found: {}", number);
                 }
             }
+            groups.forEach(id -> deviceDAO.forEachPushTarget(id, null, send));
+            devices.forEach(send);
         }
-        String logString = "Push message type '" + pushRequest.getMessageType() + "', payload '" + pushRequest.getPayload() +
-                "' is sent to device ids: ";
-        String logDevices = "";
-        if (messages.size() > 0) {
-            for (PushMessage pushMessage : messages) {
-                if (logDevices.length() > 0) {
-                    logDevices += ",";
-                }
-                logDevices += pushMessage.getDeviceId();
-                pushService.send(pushMessage);
-            }
-            logger.debug(logString + logDevices);
-        } else {
-            logger.warn("Empty set of target devices, Push message is not sent");
-        }
-
         return Response.OK();
 
     }

@@ -6,7 +6,7 @@
         [pageSizeOptions]="config().paginator?.pageSizeOptions || defaultPageSizeOptions"
         [pageSize]="currentPageSize()"
         [pageIndex]="currentPageIndex()"
-        [hidePageSize]="config().paginator?.hidePageSize"
+        [hidePageSize]="config().paginator?.hidePageSize ?? false"
         (page)="onPageChange($event)"
       >
       </mat-paginator>
@@ -75,8 +75,8 @@
           </ng-container>
         }
 
-        <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
-        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+        <tr mat-header-row *matHeaderRowDef="displayedColumns(); sticky: true"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns()"></tr>
       </table>
     </div>
   </div>

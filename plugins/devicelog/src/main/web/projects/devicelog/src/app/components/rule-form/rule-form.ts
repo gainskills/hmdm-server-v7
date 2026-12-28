@@ -1,4 +1,4 @@
-import { Component, input, InputSignal } from '@angular/core';
+import { Component, input, InputSignal, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { TRuleForm } from '../../types/rule-form.type';
 import {
@@ -18,6 +18,7 @@ import { SEVERITY_NAME_OPTIONS } from '../../const/severity-name-options.const';
   selector: 'log-rule-form',
   templateUrl: './rule-form.html',
   styleUrl: './rule-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     TextInputComponent,

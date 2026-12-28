@@ -5,7 +5,6 @@ import { isAuthenticatedGuard } from './shared/guards/is-authenticated.guard';
 import { isAnonymousGuard } from './shared/guards/is-anonymous.guard';
 import { passwordResetRequiredGuard } from './shared/guards/password-reset-required.guard';
 import { isSuperAdminGuard } from './shared/guards/is-super-admin.guard';
-import { loadRemoteModule } from '@angular-architects/native-federation';
 import { isLicensesAvailableGuard } from './shared/guards/is-licenses-available.guard';
 import { isPluginValidGuard } from './shared/guards/is-plugin-valid.guard';
 import { hasPermissionGuard } from './shared/guards/has-permission.guard';
@@ -178,8 +177,7 @@ export const routes: Routes = [
       ...((window as any).__DYNPLUGINS__ ?? []).map((route: any) => ({
         canMatch: [isPluginValidGuard(route)],
         path: route.path,
-        loadChildren: () =>
-          loadRemoteModule(route.identifier, `./routes`).then((m) => m.MFE_ROUTES),
+        loadChildren: route.loadRoutes,
       })),
     ],
   },

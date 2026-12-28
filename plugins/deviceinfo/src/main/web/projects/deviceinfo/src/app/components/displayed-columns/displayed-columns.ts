@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FieldsSelectionService } from '../../services/fields-selection.service';
 import { MatCheckboxModule, MatButtonModule, TranslatePipe } from 'hmdm-ui-kit';
 
@@ -6,6 +6,7 @@ import { MatCheckboxModule, MatButtonModule, TranslatePipe } from 'hmdm-ui-kit';
   selector: 'di-displayed-columns',
   imports: [TranslatePipe, MatCheckboxModule, MatButtonModule],
   templateUrl: './displayed-columns.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './displayed-columns.scss',
 })
 export class DisplayedColumns {

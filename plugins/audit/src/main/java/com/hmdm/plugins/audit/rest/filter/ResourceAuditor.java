@@ -47,6 +47,7 @@ import java.io.IOException;
 class ResourceAuditor {
 
     private static final Logger logger = LoggerFactory.getLogger(ResourceAuditor.class);
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     /**
      * <p>A key in message resource bundle referring to description of action mapped to audited request.</p>
@@ -85,6 +86,11 @@ class ResourceAuditor {
      */
     ResourceAuditor(String auditLogActionKey, ServletRequest request, ServletResponse response,
                     FilterChain chain, boolean payload, boolean checkResponse, String proxyIps, String ipHeader) throws IOException {
+        this(auditLogActionKey, request, response, chain, payload, checkResponse, new BaseIPFilter("", proxyIps, ipHeader));
+    }
+
+    ResourceAuditor(String auditLogActionKey, ServletRequest request, ServletResponse response,
+                    FilterChain chain, boolean payload, boolean checkResponse, BaseIPFilter remoteAddrResolver) throws IOException {
         this.auditLogActionKey = auditLogActionKey;
         if (payload) {
             // Wrap request only if we need to log it
@@ -96,7 +102,7 @@ class ResourceAuditor {
         this.chain = chain;
         this.payload = payload;
         this.checkResponse = checkResponse;
-        this.remoteAddrResolver = new BaseIPFilter("", proxyIps, ipHeader);
+        this.remoteAddrResolver = remoteAddrResolver;
     }
 
     /**
@@ -162,8 +168,7 @@ class ResourceAuditor {
                 final byte[] content = this.response.getContent();
                 if (content != null && content.length > 0) {
                     try {
-                        ObjectMapper objectMapper = new ObjectMapper();
-                        final Response response = objectMapper.readValue(content, Response.class);
+                        final Response response = OBJECT_MAPPER.readValue(content, Response.class);
                         if (response == null || response.getStatus() != Response.ResponseStatus.OK) {
                             logRecord.setErrorCode(1);
                         } else {

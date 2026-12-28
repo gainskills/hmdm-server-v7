@@ -44,8 +44,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.TreeSet;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -181,6 +180,8 @@ public class DeviceInfoDAO {
      */
     @Transactional
     public DeviceInfo getDeviceInfo(int deviceId) {
+        Device dbDevice = deviceDAO.getDeviceById(deviceId);
+        if (dbDevice == null) return null;
         DeviceInfo deviceInfo = this.deviceInfoMapper.getDetailedDeviceInfo(deviceId);
         if (deviceInfo != null) {
             final List<LookupItem> deviceGroups = this.deviceInfoMapper.getDeviceGroups(deviceId);
@@ -189,44 +190,33 @@ public class DeviceInfoDAO {
             DeviceDynamicInfoRecord dynamicInfo = this.deviceInfoMapper.getLatestDeviceDynamicInfo(deviceId);
             deviceInfo.setLatestDynamicData(dynamicInfo);
 
-            final Device dbDevice = this.deviceDAO.getDeviceById(deviceId);
             final Integer deviceConfigurationId = dbDevice.getConfigurationId();
 
             final Map<String, Application> configurationApps = this.configurationDAO
                     .getPlainConfigurationApplications(deviceConfigurationId)
                     .stream()
-                    .filter(app -> app.getAction() == 1)
-                    .collect(Collectors.toMap(Application::getPkg, app -> app, (app1, app2) -> app1));
+                    .filter(app -> app != null && app.getPkg() != null && app.getAction() == 1)
+                    .collect(Collectors.toMap(Application::getPkg, app -> app, (first, ignored) -> first, TreeMap::new));
 
             final Map<String, DeviceApplication> deviceApps = this.deviceDAO.getDeviceInstalledApplications(deviceId)
                     .stream()
+                    .filter(app -> app != null && app.getPkg() != null)
                     .collect(Collectors.toMap(DeviceApplication::getPkg, app -> app, (app1, app2) -> app1));
 
-            Set<String> allAppPackages = new TreeSet<>();
-            allAppPackages.addAll(configurationApps.keySet());
-            allAppPackages.addAll(deviceApps.keySet());
-
             List<DeviceInfoApplication> deviceInfoApps = new ArrayList<>();
-            allAppPackages.forEach(pkg -> {
-                Optional<Application> configApp = Optional.ofNullable(configurationApps.get(pkg));
-                Optional<DeviceApplication> deviceAppVersion = Optional.ofNullable(deviceApps.get(pkg));
+            configurationApps.forEach((pkg, configApp) -> {
+                if (configApp.getType() != ApplicationType.app) return;
+                var installed = Optional.ofNullable(deviceApps.get(pkg));
+                String version = installed.map(DeviceApplication::getVersion).orElse(null);
+                if (configApp.isSystem() && version == null) return;
 
                 DeviceInfoApplication app = new DeviceInfoApplication();
-                app.setApplicationName(
-                        configApp.map(Application::getName)
-                                .orElse(deviceAppVersion.map(DeviceApplication::getName)
-                                        .orElse(""))
-                );
+                app.setApplicationName(configApp.getName() != null ? configApp.getName()
+                        : installed.map(DeviceApplication::getName).orElse(""));
                 app.setApplicationPkg(pkg);
-                app.setVersionInstalled(deviceAppVersion.map(DeviceApplication::getVersion).orElse(null));
-                app.setVersionRequired(configApp.map(Application::getVersion).orElse(null));
-
-                // Not installed system apps as well as web apps are not displayed
-                if (ApplicationType.app.equals(configApp.map(Application::getType).orElse(null)) &&
-                        (true != configApp.map(Application::isSystem).orElse(false) ||
-                         app.getVersionInstalled() != null)) {
-                    deviceInfoApps.add(app);
-                }
+                app.setVersionInstalled(version);
+                app.setVersionRequired(configApp.getVersion());
+                deviceInfoApps.add(app);
             });
 
             deviceInfoApps.sort(Comparator.comparing(DeviceInfoApplication::getApplicationName));

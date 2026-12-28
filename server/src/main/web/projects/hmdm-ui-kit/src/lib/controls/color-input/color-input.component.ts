@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -12,6 +12,7 @@ import { HelpTooltip } from '../help-tooltip/help-tooltip.component';
   selector: 'hmdm-color-input',
   templateUrl: './color-input.component.html',
   styleUrls: ['../controls-style.scss', './color-input.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     MatFormField,

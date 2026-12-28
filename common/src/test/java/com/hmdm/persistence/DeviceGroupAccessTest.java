@@ -5,7 +5,10 @@ import com.hmdm.event.EventService;
 import com.hmdm.persistence.domain.Device;
 import com.hmdm.persistence.domain.User;
 import com.hmdm.persistence.domain.UserRole;
+import com.hmdm.persistence.mapper.ApplicationMapper;
+import com.hmdm.persistence.mapper.ConfigurationFileMapper;
 import com.hmdm.persistence.mapper.DeviceMapper;
+import org.apache.ibatis.exceptions.TooManyResultsException;
 import com.hmdm.rest.json.LookupItem;
 import com.hmdm.security.SecurityContext;
 import com.hmdm.security.SecurityException;
@@ -24,6 +27,66 @@ import static org.mockito.Mockito.*;
 class DeviceGroupAccessTest {
     private final DeviceMapper mapper = mock(DeviceMapper.class);
     private final DeviceDAO dao = new DeviceDAO(mapper, null, null, mock(Injector.class), mock(EventService.class), 4);
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "HMDM_TEST_PG_URL", matches = "jdbc:postgresql:.*")
+    void duplicateGrantsCannotAuthorizeAnAdditionalConfiguration() throws Exception {
+        var config = new Configuration();
+        config.getTypeAliasRegistry().registerAliases("com.hmdm.persistence.domain");
+        config.addMapper(ApplicationMapper.class);
+        config.addMapper(ConfigurationFileMapper.class);
+        try (var connection = DriverManager.getConnection(System.getenv("HMDM_TEST_PG_URL"));
+             var session = new SqlSessionFactoryBuilder().build(config).openSession(connection);
+             var statement = connection.createStatement()) {
+            statement.execute("""
+                    CREATE TEMP TABLE users(id int, allConfigAvailable boolean);
+                    CREATE TEMP TABLE configurations(id int, customerId int);
+                    CREATE TEMP TABLE userConfigurationAccess(id int, userId int, configurationId int);
+                    INSERT INTO users VALUES (42,false),(43,true);
+                    INSERT INTO configurations VALUES (1,10),(2,10),(3,20);
+                    INSERT INTO userConfigurationAccess VALUES (1,42,1),(2,42,1);
+                    """);
+            var apps = session.getMapper(ApplicationMapper.class);
+            var files = session.getMapper(ConfigurationFileMapper.class);
+            Integer[] ids = {1, 2};
+            assertAll(
+                    () -> assertEquals(1, apps.countAccessibleConfigurations(10, 42, ids)),
+                    () -> assertEquals(1, files.countAccessibleConfigurations(10, 42, ids)),
+                    () -> assertEquals(2, apps.countAccessibleConfigurations(10, 43, new Integer[]{1, 2, 3})));
+        }
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "HMDM_TEST_PG_URL", matches = "jdbc:postgresql:.*")
+    void ambiguousIdentifiersFailClosedButUniqueDevicesKeepAllGroups() throws Exception {
+        var config = new Configuration();
+        config.getTypeAliasRegistry().registerAliases("com.hmdm.persistence.domain");
+        config.addMapper(DeviceMapper.class);
+        try (var connection = DriverManager.getConnection(System.getenv("HMDM_TEST_PG_URL"));
+             var session = new SqlSessionFactoryBuilder().build(config).openSession(connection);
+             var statement = connection.createStatement()) {
+            statement.execute("""
+                    CREATE TEMP TABLE devices(id int, customerId int, number text, oldNumber text, imei text,
+                        infojson jsonb, description text, lastUpdate bigint, configurationId int, info text,
+                        phone text, custom1 text, custom2 text, custom3 text);
+                    CREATE TEMP TABLE configurations(id int, name text);
+                    CREATE TEMP TABLE groups(id int, customerId int, name text);
+                    CREATE TEMP TABLE deviceGroups(deviceId int, groupId int);
+                    INSERT INTO devices(id,customerId,number,oldNumber,imei,infojson) VALUES
+                        (1,10,'unit','old','unique','{"serial":"shared"}'),
+                        (2,20,'UNIT','old','other','{"serial":"shared"}');
+                    INSERT INTO groups VALUES (1,10,'one'),(2,10,'two');
+                    INSERT INTO deviceGroups VALUES (1,1),(1,2);
+                    """);
+            var devices = session.getMapper(DeviceMapper.class);
+            assertAll(
+                    () -> assertThrows(TooManyResultsException.class, () -> devices.getDeviceByOldNumber("old")),
+                    () -> assertThrows(TooManyResultsException.class, () -> devices.getDeviceByImeiOrSerial("shared")),
+                    () -> assertThrows(TooManyResultsException.class, () -> devices.getDeviceByNumberIgnoreCase("unit")),
+                    () -> assertNull(devices.getDeviceByImeiOrSerial("missing")),
+                    () -> assertEquals(2, devices.getDeviceByImeiOrSerial("unique").getGroups().size()));
+        }
+    }
 
     private Device edit(boolean restricted) {
         User user = new User();
@@ -46,6 +109,21 @@ class DeviceGroupAccessTest {
     @AfterEach
     void releaseContext() {
         SecurityContext.release();
+    }
+
+    @Test
+    void checksOnlyTheRequestedGroupForPluginTargets() {
+        edit(true);
+        var groups = new GroupDAO(mapper);
+        when(mapper.groupAccess(10, 42, new Integer[]{1})).thenReturn(List.of(new DeviceMapper.GroupAccess(1, true)));
+        when(mapper.groupAccess(10, 42, new Integer[]{2})).thenReturn(List.of(new DeviceMapper.GroupAccess(2, false)));
+        assertTrue(groups.canAccessGroup(1));
+        assertFalse(groups.canAccessGroup(2));
+        assertFalse(groups.canAccessGroup(3));
+        assertFalse(groups.canAccessGroup(-1));
+        edit(false);
+        when(mapper.groupAccess(10, null, new Integer[]{2})).thenReturn(List.of(new DeviceMapper.GroupAccess(2, true)));
+        assertTrue(groups.canAccessGroup(2));
     }
 
     @Test
@@ -103,6 +181,80 @@ class DeviceGroupAccessTest {
         assertThrows(SecurityException.class, () -> dao.updateDevice(device));
         verify(mapper).groupAccess(10, null, new Integer[]{99});
         verify(mapper, never()).updateDevice(any());
+    }
+
+    @Test
+    void pushTargetsRejectBothMissingAndCustomerOnlyContexts() {
+        SecurityContext.release();
+        assertAnonymousPushRejected();
+        SecurityContext.init(10);
+        assertAnonymousPushRejected();
+        verifyNoInteractions(mapper);
+    }
+
+    private void assertAnonymousPushRejected() {
+        assertAll(
+                () -> assertThrows(SecurityException.class, () -> dao.forEachPushTarget(null, null, d -> fail())),
+                () -> assertThrows(SecurityException.class, () -> dao.forEachConfigurationPushTarget(1, d -> fail())));
+    }
+
+    @Test
+    void pushTargetsResumeAfterTheLastIdInEachPage() {
+        edit(true);
+        var targets = java.util.stream.IntStream.rangeClosed(1, 501).mapToObj(i -> {
+            var target = new Device();
+            target.setId(i * 2);
+            return target;
+        }).toList();
+        when(mapper.getPushTargets(10, 42, 3, null, 0, 500)).thenReturn(targets.subList(0, 500));
+        when(mapper.getPushTargets(10, 42, 3, null, 1000, 500)).thenReturn(targets.subList(500, 501));
+        var sent = new java.util.ArrayList<Device>();
+        dao.forEachPushTarget(3, null, sent::add);
+        assertEquals(targets, sent);
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "HMDM_TEST_PG_URL", matches = "jdbc:postgresql:.*")
+    void pushTargetsRequireAccessToTheRequestedGroupAndCustomer() throws Exception {
+        var config = new Configuration();
+        config.getTypeAliasRegistry().registerAliases("com.hmdm.persistence.domain");
+        config.addMapper(DeviceMapper.class);
+        try (var connection = DriverManager.getConnection(System.getenv("HMDM_TEST_PG_URL"));
+             var session = new SqlSessionFactoryBuilder().build(config).openSession(connection);
+             var statement = connection.createStatement()) {
+            statement.execute("""
+                    CREATE TEMP TABLE users(id int, customerId int, allDevicesAvailable boolean);
+                    CREATE TEMP TABLE devices(id int, customerId int, number text, oldNumber text, configurationId int);
+                    CREATE TEMP TABLE configurations(id int, customerId int);
+                    CREATE TEMP TABLE groups(id int, customerId int);
+                    CREATE TEMP TABLE deviceGroups(deviceId int, groupId int);
+                    CREATE TEMP TABLE userDeviceGroupsAccess(groupId int, userId int);
+                    INSERT INTO users VALUES (42,10,false),(43,10,true),(44,20,true);
+                    INSERT INTO configurations VALUES (1,10),(2,20);
+                    INSERT INTO devices VALUES (1,10,'one','old',1),(2,10,'two',null,1),
+                        (3,20,'foreign',null,2),(4,10,'four',null,2);
+                    INSERT INTO groups VALUES (1,10),(2,10),(3,20);
+                    INSERT INTO deviceGroups VALUES (1,1),(1,2),(2,2),(3,1),(4,3);
+                    INSERT INTO userDeviceGroupsAccess VALUES (1,42),(3,42);
+                    """);
+            var mapper = session.getMapper(DeviceMapper.class);
+            assertTrue(mapper.isDeviceInUserGroups(42, 1));
+            assertFalse(mapper.isDeviceInUserGroups(42, 4));
+            var visible = mapper.getPushTargets(10, 42, null, null, 0, 500);
+            assertEquals(List.of(1), visible.stream().map(Device::getId).toList());
+            assertEquals("old", visible.getFirst().getOldNumber());
+            assertTrue(mapper.getPushTargets(10, 42, 2, null, 0, 500).isEmpty());
+            assertTrue(mapper.getPushTargets(10, 44, null, null, 0, 500).isEmpty());
+            assertEquals(1, mapper.getPushTargets(10, 42, null, 1, 0, 500).size());
+            assertEquals(List.of(1, 2), mapper.getPushTargets(10, 43, 1, 1, 0, 500).stream().map(Device::getId).toList());
+            assertEquals(List.of(1), mapper.getPushTargets(10, 42, 2, 1, 0, 500).stream().map(Device::getId).toList());
+            assertEquals(2, mapper.getPushTargets(10, 43, 2, null, 0, 500).size());
+            assertEquals(3, mapper.getPushTargets(10, 43, null, null, 0, 500).size());
+            assertEquals(2, mapper.getPushTargets(10, null, 2, null, 0, 500).size());
+            assertTrue(mapper.getPushTargets(10, null, 3, null, 0, 500).isEmpty());
+            assertTrue(mapper.getPushTargets(10, null, null, 2, 0, 500).isEmpty());
+            assertEquals(2, mapper.getPushTargets(10, null, null, null, 1, 1).getFirst().getId());
+        }
     }
 
     @Test

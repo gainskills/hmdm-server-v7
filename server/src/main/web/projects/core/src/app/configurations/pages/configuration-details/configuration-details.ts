@@ -1,4 +1,12 @@
-import { Component, computed, HostListener, inject, OnInit, Signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  HostListener,
+  inject,
+  OnInit,
+  Signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTabsModule } from '@angular/material/tabs';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -18,6 +26,7 @@ import { APP_ACTION } from '../../const/app-action.const';
   selector: 'core-configuration-details',
   templateUrl: './configuration-details.html',
   styleUrl: './configuration-details.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatTabsModule,
     TranslatePipe,

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Table } from 'hmdm-ui-kit';
 import { IconsTableConfig } from '../../configuration/icons-table.config';
 import { IconFacadeService } from '../../services/icon-facade.service';
@@ -7,6 +7,7 @@ import { IconFacadeService } from '../../services/icon-facade.service';
   selector: 'core-icon-table',
   templateUrl: './icon-table.html',
   styleUrl: './icon-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class IconTable {

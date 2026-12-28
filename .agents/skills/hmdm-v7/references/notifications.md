@@ -21,3 +21,7 @@ Build MQTT JSON envelopes with Jackson `JsonMapper` configured with `Deserializa
 - Keep `deviceIdMap` and `deviceContextMap` as `ConcurrentHashMap`s, guard `AsyncContext.complete()` with an `AtomicBoolean`, supersede stale contexts cleanly on reconnect, use `remove(deviceId, entry)`, and re-queue undelivered messages on `onError`.
 
 - A disconnect can happen while the database marks messages delivered. Claim the current entry after the read, drain it once on completion or error, and persist unclaimed messages. Test timeout, reconnect and disconnect during a read with `PushSenderPollingTest`.
+
+## Bulk dispatch
+
+Use PushService.dispatch for interactive messaging and push scopes. Invalid group or configuration IDs must never fall back to the fleet. Continue other targets after individual persistence failures, report the failed batch and avoid automatic replay. Server acceptance does not guarantee device acknowledgement.

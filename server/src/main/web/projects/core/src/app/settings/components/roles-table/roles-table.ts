@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Table } from 'hmdm-ui-kit';
 import { RolesTableConfig } from '../../configuration/roles-table.config';
 import { RoleFacadeService } from '../../services/role-facade.service';
@@ -7,6 +7,7 @@ import { RoleFacadeService } from '../../services/role-facade.service';
   selector: 'core-roles-table',
   templateUrl: './roles-table.html',
   styleUrl: './roles-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class RolesTable {

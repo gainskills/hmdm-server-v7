@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { PageEvent, Table } from 'hmdm-ui-kit';
 import { AuditTableConfig } from '../../configuration/audit-table.config';
 import { AuditFacadeService } from '../../services/audit-facade.service';
@@ -7,6 +7,7 @@ import { AuditFacadeService } from '../../services/audit-facade.service';
   selector: 'audit-table',
   templateUrl: './audit-table.html',
   styleUrl: './audit-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class AuditTable {

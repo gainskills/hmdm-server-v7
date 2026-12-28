@@ -1,4 +1,11 @@
-import { Component, inject, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -11,6 +18,7 @@ import { FilesDialogService } from '../../services/files-dialog.service';
   selector: 'core-files-action-cell',
   templateUrl: './files-action-cell.html',
   styleUrl: './files-action-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatIconModule, MatButtonModule, MatTooltip, HasPermissionDirective],
 })
 export class FilesActionCell extends BaseCellRenderer<TFileDTO> implements OnInit {

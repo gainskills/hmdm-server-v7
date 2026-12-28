@@ -1,22 +1,28 @@
-import {Component, input, output, inject, OnDestroy, HostListener, computed, signal} from '@angular/core';
-import {AuthService} from '../../../shared/services/auth.service';
-import {FormControl, ReactiveFormsModule, Validators} from '@angular/forms';
-import {TextInputComponent} from 'hmdm-ui-kit';
-import {TranslatePipe} from '@ngx-translate/core';
-import {MatButton} from '@angular/material/button';
-import {environment} from '../../../../environments/environment';
-import {addPluginPrefix} from '../../../shared/interceptors/base-url.interceptor';
+import {
+  Component,
+  input,
+  output,
+  inject,
+  OnDestroy,
+  HostListener,
+  computed,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+import { AuthService } from '../../../shared/services/auth.service';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { TextInputComponent } from 'hmdm-ui-kit';
+import { TranslatePipe } from '@ngx-translate/core';
+import { MatButton } from '@angular/material/button';
+import { environment } from '../../../../environments/environment';
+import { addPluginPrefix } from '../../../shared/interceptors/base-url.interceptor';
 
 @Component({
   selector: 'core-two-factor',
   templateUrl: './two-factor.html',
   styleUrls: ['./two-factor.scss'],
-  imports: [
-    TextInputComponent,
-    ReactiveFormsModule,
-    TranslatePipe,
-    MatButton
-  ]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [TextInputComponent, ReactiveFormsModule, TranslatePipe, MatButton],
 })
 export class TwoFactor implements OnDestroy {
   private readonly authService = inject(AuthService);
@@ -33,18 +39,16 @@ export class TwoFactor implements OnDestroy {
     if (!id) {
       return '';
     }
-    const path = addPluginPrefix(`rest/private/plugin-twofactor/qr/${id}?timestampMs=${this.qrTimestamp()}`);
+    const path = addPluginPrefix(
+      `rest/private/plugin-twofactor/qr/${id}?timestampMs=${this.qrTimestamp()}`,
+    );
     return `${this.baseApiUrl}${path}`;
   });
 
-  public codeControl = new FormControl('',
-    {
-      nonNullable: true, validators: [
-        Validators.required,
-        Validators.pattern(/^\d{6}$/)
-      ]
-    }
-  );
+  public codeControl = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.pattern(/^\d{6}$/)],
+  });
 
   @HostListener('window:beforeunload', ['$event'])
   clearSessionOnRefresh($event: any) {

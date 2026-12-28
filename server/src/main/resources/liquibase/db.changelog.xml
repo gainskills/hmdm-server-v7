@@ -2719,6 +2719,47 @@
         </rollback>
     </changeSet>
 
+    <changeSet id="2026.12.23-idx-definition-guard" author="hmdm"
+               context="common" runInTransaction="false" runAlways="true">
+        <preConditions onFail="WARN">
+            <sqlCheck expectedResult="OK">
+                SELECT coalesce('Unexpected index definitions left unchanged: ' ||
+                                string_agg(idx.relname, ', ' ORDER BY idx.relname), 'OK')
+                FROM (VALUES
+                    ('configurationapplications_configurationid_idx', 'configurationapplications', 'configurationid'),
+                    ('configurationapplications_applicationversionid_idx', 'configurationapplications', 'applicationversionid'),
+                    ('alerts_customerid_createtime_idx', 'alerts', 'customerid, createtime'),
+                    ('userdevicegroupsaccess_userid_idx', 'userdevicegroupsaccess', 'userid'),
+                    ('userconfigurationaccess_userid_idx', 'userconfigurationaccess', 'userid'),
+                    ('sessions_accessed_idx', 'sessions', 'accessed'),
+                    ('uploadedfiles_customerid_idx', 'uploadedfiles', 'customerid'),
+                    ('configurationfiles_fileid_idx', 'configurationfiles', 'fileid'),
+                    ('users_customerid_idx', 'users', 'customerid')
+                ) AS expected(index_name, table_name, columns)
+                JOIN pg_class idx ON idx.relname = expected.index_name
+                JOIN pg_namespace n ON n.oid = idx.relnamespace
+                JOIN pg_index i ON i.indexrelid = idx.oid
+                JOIN pg_class tbl ON tbl.oid = i.indrelid
+                JOIN pg_am am ON am.oid = idx.relam
+                WHERE n.nspname = current_schema() AND i.indisvalid AND i.indisready
+                  AND NOT (
+                      tbl.relname = expected.table_name AND am.amname = 'btree'
+                      AND NOT i.indisunique AND NOT i.indisexclusion AND i.indislive
+                      AND i.indpred IS NULL AND i.indexprs IS NULL AND i.indnkeyatts = i.indnatts
+                      AND (SELECT string_agg(a.attname, ', ' ORDER BY k.ord)
+                           FROM unnest(i.indkey) WITH ORDINALITY AS k(num, ord)
+                           JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.num) = expected.columns
+                      AND (SELECT bool_and(o = 0) FROM unnest(i.indoption) AS o)
+                      AND (SELECT bool_and(oc.opcdefault)
+                           FROM unnest(i.indclass) AS c JOIN pg_opclass oc ON oc.oid = c)
+                  )
+            </sqlCheck>
+        </preConditions>
+        <comment>Report conflicting valid indexes by name before cleanup and concurrent creation.</comment>
+        <sql>SELECT 1;</sql>
+        <rollback/>
+    </changeSet>
+
     <changeSet id="2026.12.23-idx-configapps-config-cleanup" author="hmdm"
                context="common" runInTransaction="false" runAlways="true">
         <preConditions onFail="CONTINUE">

@@ -75,6 +75,7 @@
         <dependency><groupId>com.hmdm.plugin</groupId><artifactId>messaging</artifactId><version>0.1.0</version><scope>runtime</scope></dependency>
         <dependency><groupId>com.hmdm.plugin</groupId><artifactId>push</artifactId><version>0.1.1</version><scope>runtime</scope></dependency>
         <dependency><groupId>com.hmdm.plugin</groupId><artifactId>xtra</artifactId><version>0.1.0</version><scope>runtime</scope></dependency>
+        <!-- @@PLUGIN-GENERATOR: dependencies@@ -->
 
         <dependency>
             <groupId>com.hmdm.plugin</groupId>
@@ -93,7 +94,6 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-antrun-plugin</artifactId>
-                <version>1.8</version>
 
                 <executions>
                    <!-- Generate the front-end environment file with the project version -->
@@ -140,17 +140,34 @@
                             <target>
                                 <uptodate
                                         property="web.build.uptodate"
-                                        targetfile="${project.basedir}/src/main/web/dist/core">
+                                        targetfile="${project.build.directory}/frontend.built">
                                     <srcfiles dir="${project.basedir}/src/main/web/projects/core">
                                         <include name="**/*"/>
                                        <exclude name="src/environments/environment.ts"/>
                                     </srcfiles>
+                                    <srcfiles dir="${project.basedir}/src/main/web" includes="package.json,pnpm-lock.yaml,pnpm-workspace.yaml,angular.json,tsconfig*.json,.npmrc"/>
                                     <srcfiles dir="${project.basedir}" includes="pom.xml"/>
-                                 </uptodate>
+                                    <srcfiles dir="${project.basedir}/.." includes="pom.xml"/>
+                                    <srcfiles dir="${project.basedir}/src/main/web/dist/hmdm-ui-kit" includes="**/*"/>
+                                </uptodate>
                                 <condition property="skip.web.build" value="true" else="false">
-                                    <isset property="web.build.uptodate"/>
+                                    <and>
+                                        <isset property="web.build.uptodate"/>
+                                        <available file="${project.basedir}/src/main/web/dist/core/browser/index.html"/>
+                                        <available file="${project.basedir}/src/main/web/dist/core/browser/remoteEntry.json"/>
+                                    </and>
                                 </condition>
                                 <echo message="skip.web.build=${skip.web.build}"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>mark-web-build</id>
+                        <phase>process-classes</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <target>
+                                <touch file="${project.build.directory}/frontend.built"/>
                             </target>
                         </configuration>
                     </execution>
@@ -205,7 +222,6 @@
 
             <plugin>
                 <artifactId>maven-resources-plugin</artifactId>
-                <version>3.3.1</version>
                 <executions>
                     <execution>
                         <id>copy-resources</id>
@@ -289,7 +305,6 @@
             <plugin>
                 <groupId>com.github.eirslett</groupId>
                 <artifactId>frontend-maven-plugin</artifactId>
-                <version>1.15.1</version>
 
                 <configuration>
                     <skip>${skip.web.build}</skip>
@@ -304,8 +319,8 @@
                             <goal>install-node-and-pnpm</goal>
                         </goals>
                         <configuration>
-                            <nodeVersion>v22.17.0</nodeVersion>
-                            <pnpmVersion>10.33.0</pnpmVersion>
+                            <nodeVersion>${node.version}</nodeVersion>
+                            <pnpmVersion>${pnpm.version}</pnpmVersion>
                         </configuration>
                     </execution>
 
@@ -345,11 +360,10 @@
                 <plugins>
                     <plugin>
                         <artifactId>maven-clean-plugin</artifactId>
-                        <version>2.6.1</version>
                         <configuration>
                             <filesets>
                                 <fileset>
-                                    <directory>src/main/web/dist</directory>
+                                    <directory>src/main/web/dist/core</directory>
                                 </fileset>
                             </filesets>
                         </configuration>

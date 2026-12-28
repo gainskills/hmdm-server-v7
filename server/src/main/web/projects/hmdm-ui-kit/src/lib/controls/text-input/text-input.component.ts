@@ -6,6 +6,7 @@ import {
   signal,
   Signal,
   WritableSignal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconButton } from '@angular/material/button';
@@ -22,6 +23,7 @@ import { HelpTooltip } from '../help-tooltip/help-tooltip.component';
   templateUrl: './text-input.component.html',
   styleUrls: ['../controls-style.scss', './text-input.component.scss'],
   providers: [provideNgxMask()],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     MatFormField,

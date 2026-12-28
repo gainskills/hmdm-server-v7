@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { DialogBase, DialogCommonButtons, DialogTemplate, MAT_DIALOG_DATA } from 'hmdm-ui-kit';
 import { RoleForm } from '../role-form/role-form';
 import { RoleFormConfig } from '../../configuration/role-form.config';
@@ -7,6 +7,7 @@ import { RoleFormConfig } from '../../configuration/role-form.config';
   selector: 'core-role-dialog',
   templateUrl: './role-dialog.html',
   styleUrl: './role-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, RoleForm, DialogCommonButtons],
 })
 export class RoleDialog extends DialogBase implements OnInit {

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { RebrandingService, TranslatePipe } from 'hmdm-ui-kit';
@@ -7,6 +7,7 @@ import { RebrandingService, TranslatePipe } from 'hmdm-ui-kit';
   selector: 'core-cookie-notice',
   templateUrl: './cookie-notice.html',
   styleUrl: './cookie-notice.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatButton, RouterLink, TranslatePipe],
 })
 export class CookieNotice {

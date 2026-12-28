@@ -56,6 +56,12 @@ public class PaginatedData<T> {
         this.totalItemsCount = totalItemsCount;
     }
 
+    /** Interactive searches use a one-based page and a signed integer SQL offset. */
+    public static boolean isValidPage(int pageNum, int pageSize) {
+        return pageNum >= 1 && pageSize >= 1 && pageSize <= 1000
+                && (pageNum - 1L) * pageSize <= Integer.MAX_VALUE;
+    }
+
     public List<T> getItems() {
         return items;
     }

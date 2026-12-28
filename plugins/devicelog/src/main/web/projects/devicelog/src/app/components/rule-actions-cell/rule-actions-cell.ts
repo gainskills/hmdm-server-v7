@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { BaseCellRenderer, MatButtonModule, MatIconModule } from 'hmdm-ui-kit';
 import { RulesDialogService } from '../../services/rules-dialog.service';
 import { TRuleDTO } from '../../types/rule-dto.type';
@@ -7,6 +7,7 @@ import { TRuleDTO } from '../../types/rule-dto.type';
   selector: 'log-rule-actions-cell',
   templateUrl: './rule-actions-cell.html',
   styleUrl: './rule-actions-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatButtonModule, MatIconModule],
 })
 export class RuleActionsCell extends BaseCellRenderer<TRuleDTO> {

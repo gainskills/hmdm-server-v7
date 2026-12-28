@@ -24,6 +24,7 @@ package com.hmdm.plugins.__PLUGIN_ID__.rest;
 import com.hmdm.plugins.__PLUGIN_ID__.persistence.__PLUGIN_CLASS__SettingsDAO;
 import com.hmdm.plugins.__PLUGIN_ID__.persistence.domain.__PLUGIN_CLASS__Settings;
 import com.hmdm.rest.json.Response;
+import com.hmdm.security.SecurityContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -94,6 +95,9 @@ public class __PLUGIN_CLASS__SettingsResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public Response getSettings() {
+        if (!SecurityContext.get().hasPermission("plugin___PLUGIN_ID___settings_access")) {
+            return Response.PERMISSION_DENIED();
+        }
         return Response.OK(
                 Optional.ofNullable(this.settingsDAO.getPluginSettings())
                         .orElse(new __PLUGIN_CLASS__Settings())
@@ -120,6 +124,9 @@ public class __PLUGIN_CLASS__SettingsResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     public Response saveSettings(__PLUGIN_CLASS__Settings settings) {
+        if (!SecurityContext.get().hasPermission("plugin___PLUGIN_ID___settings_access")) {
+            return Response.PERMISSION_DENIED();
+        }
         try {
             this.settingsDAO.savePluginSettings(settings);
             return Response.OK();

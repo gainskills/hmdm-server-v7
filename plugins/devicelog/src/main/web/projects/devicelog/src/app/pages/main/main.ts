@@ -1,4 +1,12 @@
-import { Component, inject, OnInit, signal, ViewChild, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  signal,
+  ViewChild,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -23,6 +31,7 @@ import { LogsFacadeService } from '../../services/logs-facade.service';
   selector: 'logs-messaging',
   templateUrl: './main.html',
   styleUrl: './main.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatCardModule,
     LoaderDirective,
@@ -86,13 +95,10 @@ export class Main extends BaseComponent implements OnInit {
           if (this.formGroup.controls.applicationFilter.value) {
             cnt++;
           }
-          if (this.formGroup.controls.severity.value >= 0) {
-            cnt++;
-          }
 
           this.activeFiltersCount.set(cnt);
-          debounceTime(300);
         }),
+        debounceTime(300),
       )
       .subscribe(() => {
         this.table?.resetPagination();

@@ -49,6 +49,29 @@ class SecurityHardeningTest {
     }
 
     @Test
+    void saturatedExecutorRejectsUploadsButPreservesCapturedWrites() throws Exception {
+        var runner = new BackgroundTaskRunnerService();
+        var release = new CountDownLatch(1);
+        var writes = new AtomicInteger();
+        try {
+            Runnable blocked = () -> {
+                try {
+                    release.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            };
+            for (int i = 0; i < 266; i++) runner.submitTask(blocked);
+            assertThrows(java.util.concurrent.RejectedExecutionException.class, () -> runner.submitTask(blocked));
+            runner.submitWrite(writes::incrementAndGet);
+            assertEquals(1, writes.get());
+        } finally {
+            release.countDown();
+            runner.shutdown();
+        }
+    }
+
+    @Test
     void scheduledBackgroundTasksContinueAfterUncaughtRuntimeException() throws Exception {
         BackgroundTaskRunnerService runner = new BackgroundTaskRunnerService();
         try {

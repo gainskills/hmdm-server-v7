@@ -6,6 +6,7 @@ import {
   Injector,
   OnDestroy,
   OnInit,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { ModalRef } from 'app/shared/base/modal/modal-ref';
 import { ModalService } from 'app/shared/services/modal/modal.service';
@@ -15,9 +16,9 @@ export const MODAL_DATA = new InjectionToken<any>('MODAL_DATA');
 
 @Component({
   selector: 'syncro-modal',
-  standalone: true,
   imports: [NgComponentOutlet],
   templateUrl: './modal.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './modal.component.scss',
 })
 export class ModalComponent implements OnInit, OnDestroy {

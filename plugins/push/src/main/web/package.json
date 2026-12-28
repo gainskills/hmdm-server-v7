@@ -22,28 +22,27 @@
   },
   "private": true,
   "dependencies": {
-    "@angular-architects/module-federation": "^20.0.0",
-    "@angular-architects/native-federation": "^20.3.1",
-    "@angular/animations": "20.3.15",
-    "@angular/cdk": "20.2.14",
-    "@angular/common": "20.3.15",
-    "@angular/compiler": "20.3.15",
-    "@angular/core": "20.3.15",
-    "@angular/forms": "20.3.15",
-    "@angular/platform-browser": "20.3.15",
-    "@angular/router": "20.3.15",
-    "@softarc/native-federation-node": "^2.0.10",
-    "es-module-shims": "^1.5.12",
+    "hmdm-ui-kit": "link:../../../../../server/src/main/web/dist/hmdm-ui-kit",
+    "@angular-architects/native-federation": "22.3.3",
+    "@angular/animations": "22.3.4",
+    "@angular/cdk": "22.3.5",
+    "@angular/common": "22.3.4",
+    "@angular/compiler": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/forms": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
+    "@angular/router": "22.3.4",
+    "es-module-shims": "2.8.4",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
-    "zone.js": "~0.15.0"
+    "zone.js": "~0.16.0"
   },
   "devDependencies": {
-    "@angular-devkit/build-angular": "20.3.13",
-    "@angular/build": "20.3.13",
-    "@angular/cli": "20.3.13",
-    "@angular/compiler-cli": "20.3.15",
+    "@angular/build": "22.3.2",
+    "@angular/cli": "22.3.2",
+    "@angular/compiler-cli": "22.3.4",
     "@types/jasmine": "~5.1.0",
+    "istanbul-lib-instrument": "^6.0.3",
     "jasmine-core": "~5.9.0",
     "karma": "~6.4.0",
     "karma-chrome-launcher": "~3.2.0",
@@ -51,6 +50,12 @@
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
     "prettier": "^3.6.2",
-    "typescript": "~5.9.2"
+    "typescript": "~6.0.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "rollup@>=4.0.0 <4.59.0": "4.59.0",
+      "ws@>=8 <8.23.0": "^8.23.0"
+    }
   }
 }

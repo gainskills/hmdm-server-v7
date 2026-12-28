@@ -34,6 +34,7 @@
               OR EXISTS (
                   SELECT 1
                   FROM deviceGroups dg
+                  INNER JOIN groups g ON g.id = dg.groupId AND g.customerId = #{customerId}
                   INNER JOIN userDeviceGroupsAccess a ON a.groupId = dg.groupId AND a.userId = u.id
                   WHERE dg.deviceId = pmm.deviceId
               )
@@ -58,6 +59,7 @@
               OR EXISTS (
                   SELECT 1
                   FROM deviceGroups dg
+                  INNER JOIN groups g ON g.id = dg.groupId AND g.customerId = #{customerId}
                   INNER JOIN userDeviceGroupsAccess a ON a.groupId = dg.groupId AND a.userId = u.id
                   WHERE dg.deviceId = pmm.deviceId
               )
@@ -80,6 +82,7 @@
             OR (devices.id IS NOT NULL AND EXISTS (
                 SELECT 1
                 FROM deviceGroups dg
+                INNER JOIN groups g ON g.id = dg.groupId AND g.customerId = #{customerId}
                 INNER JOIN userDeviceGroupsAccess access ON dg.groupId = access.groupId AND access.userId = users.id
                 WHERE dg.deviceId = pmm.deviceId
             ))
@@ -134,6 +137,7 @@
             OR (devices.id IS NOT NULL AND EXISTS (
                 SELECT 1
                 FROM deviceGroups dg
+                INNER JOIN groups g ON g.id = dg.groupId AND g.customerId = #{customerId}
                 INNER JOIN userDeviceGroupsAccess access ON dg.groupId = access.groupId AND access.userId = users.id
                 WHERE dg.deviceId = pmm.deviceId
             ))

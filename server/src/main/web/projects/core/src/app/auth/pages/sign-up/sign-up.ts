@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -12,6 +12,7 @@ import { TSignUpForm } from '../../types/sign-up-form.type';
   selector: 'core-sign-up',
   templateUrl: './sign-up.html',
   styleUrl: './sign-up.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [TextInputComponent, RouterLink, ReactiveFormsModule, TranslatePipe, MatButtonModule],
 })
 export class SignUp extends BaseComponent implements OnInit {

@@ -145,7 +145,7 @@ public class JWTAuthResource {
                 return Response.status(Response.Status.UNAUTHORIZED).build();
             } else {
                 // 2FA is intentionally not checked here: API automation can't supply TOTP codes (#30113)
-                this.taskRunner.submitTask(() -> {
+                this.taskRunner.submitWrite(() -> {
                     this.customerDAO.recordLastLoginTime(user.getCustomerId(), System.currentTimeMillis());
                 });
 

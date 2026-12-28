@@ -1,4 +1,4 @@
-import { Component, inject, input, InputSignal } from '@angular/core';
+import { Component, inject, input, InputSignal, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import {
   AsyncSelectSearch,
@@ -19,6 +19,7 @@ import { TSearchLogsForm } from '../../types/search-logs-form.type';
   selector: 'logs-search-form',
   templateUrl: './search-form.html',
   styleUrl: './search-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatCardModule,
     MatDividerModule,

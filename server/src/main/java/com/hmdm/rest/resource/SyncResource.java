@@ -84,6 +84,7 @@ public class SyncResource {
 
 
     private static final Logger logger = LoggerFactory.getLogger(SyncResource.class);
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     /**
      * <p>DAO objects</p>
@@ -232,9 +233,10 @@ public class SyncResource {
                 logger.warn("Requested device {} was not found", number);
                 return Response.DEVICE_NOT_FOUND_ERROR();
             }
+        } catch (org.apache.ibatis.exceptions.TooManyResultsException ambiguous) {
+            return Response.DEVICE_NOT_FOUND_ERROR();
         } catch (Exception e) {
             logger.error("Unexpected error when getting device settings", e);
-            e.printStackTrace();
             return Response.INTERNAL_ERROR();
         }
     }
@@ -298,9 +300,10 @@ public class SyncResource {
                 logger.warn("Requested device {} was not found", number);
                 return Response.DEVICE_NOT_FOUND_ERROR();
             }
+        } catch (org.apache.ibatis.exceptions.TooManyResultsException ambiguous) {
+            return Response.DEVICE_NOT_FOUND_ERROR();
         } catch (Exception e) {
             logger.error("Unexpected error when getting device settings", e);
-            e.printStackTrace();
             return Response.INTERNAL_ERROR();
         }
     }
@@ -584,10 +587,9 @@ public class SyncResource {
                     dbDevice.setOldNumber(null);
                 }
 
-                ObjectMapper objectMapper = new ObjectMapper();
                 DeviceInfo prevInfo = null;
                 try {
-                    prevInfo = objectMapper.readValue(dbDevice.getInfo(), DeviceInfo.class);
+                    prevInfo = OBJECT_MAPPER.readValue(dbDevice.getInfo(), DeviceInfo.class);
                 } catch (Exception e) {
                 }
                 if (prevInfo != null && prevInfo.getImei() != null && deviceInfo.getImei() != null &&
@@ -595,7 +597,7 @@ public class SyncResource {
                     dbDevice.setImeiUpdateTs(System.currentTimeMillis());
                 }
                 this.unsecureDAO.updateDeviceInfo(dbDevice.getId(),
-                        objectMapper.writeValueAsString(deviceInfo),
+                        OBJECT_MAPPER.writeValueAsString(deviceInfo),
                         dbDevice.getImeiUpdateTs(),
                         remoteAddrResolver.getRemoteAddr(request));
 
@@ -637,6 +639,8 @@ public class SyncResource {
                 logger.warn("Requested device {} was not found", deviceInfo.getDeviceId());
                 return Response.DEVICE_NOT_FOUND_ERROR();
             }
+        } catch (org.apache.ibatis.exceptions.TooManyResultsException ambiguous) {
+            return Response.DEVICE_NOT_FOUND_ERROR();
         } catch (Exception e) {
             logger.error("Unexpected error when processing info submitted by device", e);
             return Response.INTERNAL_ERROR();

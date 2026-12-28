@@ -1,5 +1,5 @@
 import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
-import { Component, input, InputSignal, signal } from '@angular/core';
+import { Component, input, InputSignal, signal, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -8,6 +8,7 @@ import { TranslatePipe } from '@ngx-translate/core';
   selector: 'hmdm-help-tooltip',
   templateUrl: './help-tooltip.component.html',
   styleUrls: ['./help-tooltip.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatButtonModule, MatIconModule, CdkOverlayOrigin, CdkConnectedOverlay, TranslatePipe],
 })
 export class HelpTooltip {

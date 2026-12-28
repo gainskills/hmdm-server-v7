@@ -81,6 +81,8 @@ class PushScheduleMapperTest {
                     INSERT INTO users VALUES (1, true), (2, false);
                     INSERT INTO devices VALUES (1,10,'own'),(2,20,'foreign');
                     INSERT INTO groups VALUES (2,20,'foreign');
+                    INSERT INTO deviceGroups VALUES (1,2);
+                    INSERT INTO userDeviceGroupsAccess VALUES (2,2);
                     INSERT INTO configurations VALUES (2,20,'foreign');
                     INSERT INTO plugin_push_schedule(id,customerId,scope,deviceId,groupId,configurationId)
                         VALUES (1,10,'device',1,0,0),(2,10,'device',2,2,2);

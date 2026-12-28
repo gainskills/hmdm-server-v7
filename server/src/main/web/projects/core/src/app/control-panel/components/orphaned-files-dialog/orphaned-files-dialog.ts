@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { DialogTemplate, MatButtonModule, TranslatePipe } from 'hmdm-ui-kit';
@@ -17,6 +17,7 @@ export type TOrphanedFilesDialogData = {
   selector: 'core-orphaned-files-dialog',
   templateUrl: './orphaned-files-dialog.html',
   styleUrl: './orphaned-files-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, MatButtonModule, MatCheckbox, TranslatePipe],
 })
 export class OrphanedFilesDialog {

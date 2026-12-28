@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, ViewChild } from '@angular/core';
+import { Component, inject, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
   MatCardHeader,
@@ -21,6 +21,7 @@ import { SearchFormConfig } from '../../config/search-form.config';
   selector: 'di-dynamic',
   templateUrl: './dynamic.html',
   styleUrl: './dynamic.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatCardHeader,
     TranslatePipe,

@@ -1,4 +1,11 @@
-import { Component, inject, input, InputSignal, OnInit } from '@angular/core';
+import {
+  Component,
+  inject,
+  input,
+  InputSignal,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import {
   AsyncSelectSearch,
@@ -24,7 +31,7 @@ import { TMessageForm } from '../../types/message-form.type';
     TextAreaInputComponent,
     AsyncSelectSearch,
   ],
-  providers: [ConfigurationsOptionsService, GroupsOptionsService],
+  changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class MessageForm extends BaseComponent implements OnInit {
   formGroup: InputSignal<FormGroup<TMessageForm>> = input.required();

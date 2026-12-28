@@ -1,4 +1,4 @@
-import { Component, input, InputSignal } from '@angular/core';
+import { Component, input, InputSignal, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import {
   DateRange,
@@ -15,6 +15,7 @@ import { TAuditForm } from '../../types/audit-form.type';
   selector: 'audit-form',
   templateUrl: './audit-form.html',
   styleUrl: './audit-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     Selector,

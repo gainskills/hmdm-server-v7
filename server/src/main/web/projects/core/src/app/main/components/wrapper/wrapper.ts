@@ -1,8 +1,15 @@
-import {Component, effect, inject, OnDestroy, OnInit} from '@angular/core';
+import {
+  Component,
+  effect,
+  inject,
+  OnDestroy,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { RouterOutlet } from '@angular/router';
-import {catchError, EMPTY, finalize, forkJoin, of, Subscription, take} from 'rxjs';
+import { catchError, EMPTY, finalize, forkJoin, of, Subscription, take } from 'rxjs';
 import { CookieNotice } from '../../../shared/components/cookie-notice/cookie-notice';
 import { Header } from '../../../shared/components/header/header';
 import { SideMenu } from '../../../shared/components/side-menu/side-menu';
@@ -11,12 +18,13 @@ import { GlobalLoaderService } from '../../../shared/services/global-loader.serv
 import { IdleService } from '../../../shared/services/idle.service';
 import { LanguageService } from '../../../shared/services/language.service';
 import { SettingsFacadeService } from '../../../shared/services/settings-facade.service';
-import {PushMessagesService} from '../../../shared/services/push-messages.service';
+import { PushMessagesService } from '../../../shared/services/push-messages.service';
 
 @Component({
   selector: 'core-wrapper',
   templateUrl: './wrapper.html',
   styleUrl: './wrapper.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [RouterOutlet, MatSidenavModule, SideMenu, Header, MatProgressSpinner, CookieNotice],
 })
 export class Wrapper implements OnInit, OnDestroy {

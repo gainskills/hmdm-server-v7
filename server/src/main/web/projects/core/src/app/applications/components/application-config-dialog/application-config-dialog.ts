@@ -1,5 +1,12 @@
-import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  OnInit,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import {
   DialogBase,
   DialogCommonButtons,
@@ -28,12 +35,12 @@ interface DialogData {
   templateUrl: './application-config-dialog.html',
   styleUrl: './application-config-dialog.scss',
   providers: [ApplicationConfigFacadeService],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     DialogTemplate,
     TranslatePipe,
     MatButtonModule,
     ApplicationConfigForm,
-    CommonModule,
     DialogCommonButtons,
   ],
 })

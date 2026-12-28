@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
   DialogBase,
   DialogCommonButtons,
@@ -15,6 +15,7 @@ import { EditVersionForm } from '../edit-version-form/edit-version-form';
   selector: 'core-edit-version-dialog',
   templateUrl: './edit-version-dialog.html',
   styleUrl: './edit-version-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, EditVersionForm, MatButtonModule, DialogCommonButtons],
 })
 export class EditVersionDialog extends DialogBase {

@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -13,6 +13,7 @@ import { Router } from '@angular/router';
   selector: 'core-user',
   templateUrl: './user.html',
   styleUrl: './user.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatIconModule, MatMenuModule, TranslatePipe, MatButtonModule],
 })
 export class User {
@@ -23,9 +24,10 @@ export class User {
 
   currentUser = this.authService.currentUser;
   isSuperAdmin = computed(() => !!this.currentUser()?.superAdmin);
-  isSuperAdminOrAdmin = computed(() =>
-    !!this.currentUser()?.superAdmin ||
-    !!(this.currentUser()?.singleCustomer && this.authService.hasPermission('settings'))
+  isSuperAdminOrAdmin = computed(
+    () =>
+      !!this.currentUser()?.superAdmin ||
+      !!(this.currentUser()?.singleCustomer && this.authService.hasPermission('settings')),
   );
   isOnControlPanel = computed(() => this.router.url.startsWith('/control-panel'));
 

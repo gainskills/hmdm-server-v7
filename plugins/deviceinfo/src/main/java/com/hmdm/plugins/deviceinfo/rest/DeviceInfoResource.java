@@ -238,6 +238,9 @@ public class DeviceInfoResource {
             logger.error("Unauthorized attempt to search dynamic device info");
             return Response.PERMISSION_DENIED();
         }
+        if (filter == null || !PaginatedData.isValidPage(filter.getPageNum(), filter.getPageSize())) {
+            return Response.ERROR("Invalid pagination");
+        }
         try {
             final String deviceNumber = filter.getDeviceNumber();
 
@@ -284,10 +287,14 @@ public class DeviceInfoResource {
                         .build();
             }
 
+            if (request == null || request.getDeviceNumber() == null) {
+                return jakarta.ws.rs.core.Response.status(jakarta.ws.rs.core.Response.Status.BAD_REQUEST).build();
+            }
+
             Device dbDevice = this.deviceDAO.getDeviceByNumber(request.getDeviceNumber());
             if (dbDevice == null) {
                 logger.error("Device {} was not found", request.getDeviceNumber());
-                return jakarta.ws.rs.core.Response.serverError().build();
+                return jakarta.ws.rs.core.Response.status(jakarta.ws.rs.core.Response.Status.NOT_FOUND).build();
             }
 
             request.setDeviceId(dbDevice.getId());

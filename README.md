@@ -22,8 +22,8 @@ Android devices.
 In this major release, we have updated the technology stack by migrating 
 to modern, actively maintained platforms and libraries:
  - Java (OpenJDK 21)
- - Tomcat 10+
- - Angular
+ - Tomcat 11 (preferred) or 10.1 with current security updates
+ - Angular 22
 
 **Improved Plugin system.** In this version, plugins can be developed 
 and packaged as standalone WAR files, eliminating the need to rebuild 
@@ -51,16 +51,31 @@ Here's the deployment workflow:
 - Factory-reset your Android device and tap the welcome screen 6 times
 - Scan the QR code to install the Headwind MDM mobile agent
 
+## Operating a large fleet
+
+The server recalculates device status in batches on startup. For sustained
+load, check PostgreSQL query time, JVM allocation and background queue pressure
+before increasing concurrency. Log uploads can return an error when the queue
+is full. A successful push request means the server accepted the work.
+If a bulk send fails, some devices may already have received it. Check
+delivery before resending.
+
+The optional Linux `cpu_monitor.sh` uses systemd and procfs. Set
+`TOMCAT_SERVICE=tomcat11` explicitly on hosts with multiple Tomcat instances.
+It can **restart the service** after three consecutive five-second samples
+above 200% CPU, with an hour between restarts. Two fully busy cores can be
+normal during startup. Review the threshold for your workload before enabling
+the script. Monitor hardware temperatures and throttling through the host's
+thermal management tools separately.
+
 ## How to migrate from version 5?
 
-If you're on Ubuntu Linux, simply run the script
-
-    migrate.sh
-
-which does everything. It installs Tomcat 11, updates the web console and 
-shell scripts.
-
-***IMPORTANT: TAKE A BACKUP OF YOUR HEADWIND MDM INSTANCE BEFORE MIGRATION!***
+Back up PostgreSQL and your installation first. For Ubuntu installations on
+Tomcat 9, review the [upgrade instructions](BUILD.md#upgrading-an-existing-installation)
+and run `sudo bash migrate.sh` from the built release directory. Migration installs
+Tomcat 11 and backs up the old connector configuration. Review HTTPS settings
+and keep AJP disabled. Fresh installs can use the distribution's Tomcat 10.1
+when Tomcat 11 is unavailable.
 
 ## Features
 

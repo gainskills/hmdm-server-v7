@@ -1,4 +1,11 @@
-import { Component, input, InputSignal, output, OutputEmitterRef } from '@angular/core';
+import {
+  Component,
+  input,
+  InputSignal,
+  output,
+  OutputEmitterRef,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -6,6 +13,7 @@ import { TranslatePipe } from '@ngx-translate/core';
   selector: 'hmdm-dialog-common-buttons',
   templateUrl: './dialog-common-buttons.html',
   styleUrl: './dialog-common-buttons.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatButtonModule, TranslatePipe],
 })
 export class DialogCommonButtons {

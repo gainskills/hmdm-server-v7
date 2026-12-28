@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { DialogBase, DialogCommonButtons, DialogTemplate } from 'hmdm-ui-kit';
@@ -9,6 +9,7 @@ import { DeviceForm } from '../device-form/device-form';
   selector: 'core-devices-form-dialog',
   templateUrl: './devices-form-dialog.html',
   styleUrl: './devices-form-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, DeviceForm, MatButtonModule, DialogCommonButtons],
 })
 export class DevicesFormDialog extends DialogBase {

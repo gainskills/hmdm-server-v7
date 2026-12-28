@@ -49,6 +49,15 @@ public class GroupDAO extends AbstractDAO<Group> {
         return getListWithCurrentUser(currentUser -> this.mapper.getAllGroups(currentUser.getCustomerId(), currentUser.getId()));
     }
 
+    public boolean canAccessGroup(int groupId) {
+        if (groupId <= 0) return false;
+        var user = SecurityContext.get().getCurrentUser().orElseThrow(SecurityException::onAnonymousAccess);
+        Integer restrictedId = user.isSuperAdmin() || user.isAllDevicesAvailable() ? null
+                : java.util.Objects.requireNonNull(user.getId());
+        return mapper.groupAccess(user.getCustomerId(), restrictedId, new Integer[]{groupId})
+                .stream().anyMatch(DeviceMapper.GroupAccess::allowed);
+    }
+
     public List<Group> getAllGroupsByValue(String value) {
         return getListWithCurrentUser(currentUser -> this.mapper.getAllGroupsByValue(currentUser.getCustomerId(), "%" + value + "%", currentUser.getId()));
     }

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { BaseCellRenderer, MatButtonModule, MatIconModule } from 'hmdm-ui-kit';
 import { RolesDialogService } from '../../services/roles-dialog.service';
 
@@ -6,6 +6,7 @@ import { RolesDialogService } from '../../services/roles-dialog.service';
   selector: 'core-role-action-cell',
   templateUrl: './role-action-cell.html',
   styleUrl: './role-action-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatButtonModule, MatIconModule],
 })
 export class RoleActionCell extends BaseCellRenderer {

@@ -34,12 +34,10 @@ import com.hmdm.plugins.devicelog.persistence.postgres.dao.mapper.PostgresDevice
 import com.hmdm.rest.json.LookupItem;
 import com.hmdm.persistence.ApplicationDAO;
 import com.hmdm.persistence.ConfigurationDAO;
-import com.hmdm.persistence.DeviceDAO;
 import com.hmdm.persistence.GroupDAO;
 import com.hmdm.persistence.domain.Application;
 import com.hmdm.persistence.domain.Configuration;
 import com.hmdm.persistence.domain.Device;
-import com.hmdm.persistence.domain.Group;
 import com.hmdm.security.SecurityContext;
 import com.hmdm.security.SecurityException;
 import org.mybatis.guice.transactional.Transactional;
@@ -47,7 +45,6 @@ import org.mybatis.guice.transactional.Transactional;
 import jakarta.validation.constraints.NotNull;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -63,7 +60,6 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
      * <p>An ORM mapper for domain object type.</p>
      */
     private final PostgresDeviceLogMapper mapper;
-    private final DeviceDAO deviceDAO;
     private final GroupDAO groupDAO;
     private final ConfigurationDAO configurationDAO;
     private final ApplicationDAO applicationDAO;
@@ -73,12 +69,10 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
      */
     @Inject
     public PostgresDeviceLogPluginSettingsDAO(PostgresDeviceLogMapper mapper,
-                                              DeviceDAO deviceDAO,
                                               GroupDAO groupDAO,
                                               ConfigurationDAO configurationDAO,
                                               ApplicationDAO applicationDAO) {
         this.mapper = mapper;
-        this.deviceDAO = deviceDAO;
         this.groupDAO = groupDAO;
         this.configurationDAO = configurationDAO;
         this.applicationDAO = applicationDAO;
@@ -133,8 +127,21 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
     @Override
     @Transactional
     public void savePluginSettingsRule(@NotNull DeviceLogRule rule) {
-        validateRuleTargets((PostgresDeviceLogRule) rule);
+        saveRuleAndGetTargets(rule);
+    }
+
+    @Override
+    @Transactional
+    public RuleTargets saveRuleAndGetTargets(DeviceLogRule rule) {
+        RuleTargets targets = validateRuleScope(rule);
+        if (rule.getApplicationId() != null) {
+            Application app = applicationDAO.getApplicationById(rule.getApplicationId());
+            if (app == null) {
+                throw SecurityException.onCustomerDataAccessViolation(rule.getApplicationId(), "application");
+            }
+        }
         savePluginSettingsRule(getPluginSettings(), rule);
+        return targets;
     }
 
     @Override
@@ -149,15 +156,11 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
             if (postgresRule.getId() == null) {
                 this.mapper.insertPluginSettingsRule(postgresRule);
             } else {
-                // The rule ID comes from the client: the stored rule must belong to the current customer
-                final int ruleId = postgresRule.getId();
-                final PostgresDeviceLogPluginSettings ruleSettings = getSingleRecord(
-                        () -> this.mapper.getPluginSettingsByRuleIdForAuthorization(ruleId),
-                        (s) -> SecurityException.onCustomerDataAccessViolation(ruleId, "pluginDeviceLogRule")
-                );
-                if (ruleSettings == null) {
-                    throw SecurityException.onCustomerDataAccessViolation(ruleId, "pluginDeviceLogRule");
+                DeviceLogRule original = getPluginSettingsRuleById(postgresRule.getId());
+                if (original == null) {
+                    throw SecurityException.onCustomerDataAccessViolation(postgresRule.getId(), "pluginDeviceLogRule");
                 }
+                validateRuleScope(original);
                 this.mapper.updatePluginSettingsRule(postgresRule);
             }
 
@@ -167,8 +170,12 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
                 final List<Integer> deviceIds = postgresRule.getDevices()
                         .stream()
                         .map(LookupItem::getId)
+                        .distinct()
                         .collect(Collectors.toList());
-                this.mapper.insertPluginSettingsRuleDevices(postgresRule.getId(), deviceIds);
+                for (int start = 0; start < deviceIds.size(); start += 500) {
+                    mapper.insertPluginSettingsRuleDevices(postgresRule.getId(),
+                            deviceIds.subList(start, Math.min(start + 500, deviceIds.size())));
+                }
             }
 
         } else {
@@ -195,14 +202,19 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
 
     @Transactional
     public void deletePluginSettingRule(int id) {
-        final PostgresDeviceLogPluginSettings settings = getSingleRecord(
-                () -> this.mapper.getPluginSettingsByRuleIdForAuthorization(id),
-                (s) -> SecurityException.onCustomerDataAccessViolation(id, "pluginDeviceLogRule")
-        );
+        deleteRuleAndGetTargets(id);
+    }
 
-        if (settings != null) {
-            this.mapper.deletePluginSettingRule(id);
+    @Override
+    @Transactional
+    public RuleTargets deleteRuleAndGetTargets(int id) {
+        DeviceLogRule original = getPluginSettingsRuleById(id);
+        if (original == null) {
+            return null;
         }
+        RuleTargets targets = validateRuleScope(original);
+        mapper.deletePluginSettingRule(id);
+        return targets;
     }
 
     @Override
@@ -215,16 +227,13 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
         return PostgresDeviceLogRule.class;
     }
 
-    private void validateRuleTargets(PostgresDeviceLogRule rule) {
-        Integer customerId = SecurityContext.get().getCurrentCustomerId().orElse(null);
-        if (customerId == null) {
-            throw SecurityException.onAnonymousAccess();
-        }
-        if (rule.getApplicationId() != null) {
-            Application app = applicationDAO.getApplicationById(rule.getApplicationId());
-            if (app == null) {
-                throw SecurityException.onCustomerDataAccessViolation(rule.getApplicationId(), "application");
-            }
+    private RuleTargets validateRuleScope(DeviceLogRule rule) {
+        var user = SecurityContext.get().getCurrentUser().orElseThrow(SecurityException::onAnonymousAccess);
+        boolean explicit = rule.getDevices() != null && !rule.getDevices().isEmpty();
+        // Configuration and global rules apply even to devices outside the editor's groups.
+        if ((rule.getConfigurationId() != null || (rule.getGroupId() == null && !explicit))
+                && !user.isSuperAdmin() && !user.isAllDevicesAvailable()) {
+            throw SecurityException.onCustomerDataAccessViolation(user.getCustomerId(), "pluginDeviceLogRule");
         }
         if (rule.getConfigurationId() != null) {
             Configuration cfg = configurationDAO.getConfigurationById(rule.getConfigurationId());
@@ -232,23 +241,23 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
                 throw SecurityException.onCustomerDataAccessViolation(rule.getConfigurationId(), "configuration");
             }
         }
-        if (rule.getGroupId() != null) {
-            Group group = groupDAO.getGroupById(rule.getGroupId());
-            if (group == null) {
-                throw SecurityException.onCustomerDataAccessViolation(rule.getGroupId(), "group");
-            }
+        if (rule.getGroupId() != null && !groupDAO.canAccessGroup(rule.getGroupId())) {
+            throw SecurityException.onCustomerDataAccessViolation(rule.getGroupId(), "group");
         }
-        if (rule.getDevices() != null) {
-            for (LookupItem item : rule.getDevices()) {
-                if (item == null) {
-                    throw SecurityException.onCustomerDataAccessViolation(0, "device");
-                }
-                Device device = deviceDAO.getDeviceById(item.getId());
-                if (device == null) {
-                    throw SecurityException.onCustomerDataAccessViolation(item.getId(), "device");
-                }
-            }
+        if (!explicit) {
+            return new RuleTargets(rule.getGroupId(), rule.getConfigurationId(), List.of());
         }
+        Integer[] ids = rule.getDevices().stream().map(item -> {
+            if (item == null || item.getId() <= 0) {
+                throw SecurityException.onCustomerDataAccessViolation(0, "device");
+            }
+            return item.getId();
+        }).distinct().toArray(Integer[]::new);
+        List<Device> targets = mapper.getAccessibleRuleDevices(user.getCustomerId(), user.getId(), ids);
+        if (targets.size() != ids.length) {
+            throw SecurityException.onCustomerDataAccessViolation(0, "device");
+        }
+        return new RuleTargets(rule.getGroupId(), rule.getConfigurationId(), targets);
     }
 
     @Override

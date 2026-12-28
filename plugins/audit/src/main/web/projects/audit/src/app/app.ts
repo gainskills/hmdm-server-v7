@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { TranslateService, TranslationObject } from 'hmdm-ui-kit';
 import { Main } from './audit/pages/main/main';
 import { environment } from '../environments/environment';
@@ -8,6 +8,7 @@ import { environment } from '../environments/environment';
   selector: 'audit-root',
   templateUrl: './app.html',
   styleUrl: './app.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Main],
 })
 export class Plugin implements OnInit {

@@ -1,4 +1,12 @@
-import { Component, computed, inject, Signal, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  Signal,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -18,6 +26,7 @@ import { ConfigurationAppsFacadeService } from '../../services/configuration-app
   selector: 'core-apps-version-cell',
   templateUrl: './apps-version-cell.html',
   styleUrl: './apps-version-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatIconModule,
     MatMenuModule,
@@ -43,10 +52,7 @@ export class AppsVersionCell extends BaseCellRenderer<TApplicationDTO> {
   canChangeVersion: Signal<boolean> = computed(() => {
     const app = this.params().data;
     return (
-      !!app &&
-      !app.system &&
-      app.type === 'app' &&
-      this.authService.hasPermission('applications')
+      !!app && !app.system && app.type === 'app' && this.authService.hasPermission('applications')
     );
   });
 

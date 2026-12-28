@@ -145,7 +145,7 @@ public class AuthResource {
         }
 
         try {
-            this.taskRunner.submitTask(() -> {
+            this.taskRunner.submitWrite(() -> {
                 this.customerDAO.recordLastLoginTime(user.getCustomerId(), System.currentTimeMillis());
             });
 

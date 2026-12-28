@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { BaseCellRenderer, MatButtonModule, MatIconModule } from 'hmdm-ui-kit';
 import { IconDialogService } from '../../services/icon-dialog.service';
 import { TIconDto } from '../../../entity/icon/types/icon-dto.type';
@@ -7,6 +7,7 @@ import { TIconDto } from '../../../entity/icon/types/icon-dto.type';
   selector: 'core-icon-actions-cell',
   templateUrl: './icon-actions-cell.html',
   styleUrl: './icon-actions-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatButtonModule, MatIconModule],
 })
 export class IconActionsCell extends BaseCellRenderer<TIconDto> {

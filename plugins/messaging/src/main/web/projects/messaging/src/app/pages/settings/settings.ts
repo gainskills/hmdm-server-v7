@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule, MatCardModule, TextInputComponent, TranslatePipe } from 'hmdm-ui-kit';
 import { MessagesService } from '../../services/messages.service';
@@ -7,6 +7,7 @@ import { MessagesService } from '../../services/messages.service';
   selector: 'app-settings',
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatCardModule, TextInputComponent, TranslatePipe, ReactiveFormsModule, MatButtonModule],
 })
 export class Settings {

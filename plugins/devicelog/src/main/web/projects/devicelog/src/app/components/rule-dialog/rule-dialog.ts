@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import {
   DialogBase,
   DialogTemplate,
@@ -17,6 +17,7 @@ import { RuleForm } from '../rule-form/rule-form';
   selector: 'log-rule-dialog',
   templateUrl: './rule-dialog.html',
   styleUrl: './rule-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, TranslatePipe, MatButtonModule, RuleForm],
 })
 export class RuleDialog extends DialogBase implements OnInit {
@@ -29,8 +30,6 @@ export class RuleDialog extends DialogBase implements OnInit {
   ruleFormGroup = this.ruleFormConfig.getFormGroup();
 
   ngOnInit(): void {
-    console.log('RuleDialog data:', this.data);
-
     if (this.data) {
       this.ruleFormGroup.patchValue({
         name: this.data.name,

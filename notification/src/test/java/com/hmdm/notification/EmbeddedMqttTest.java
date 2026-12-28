@@ -92,6 +92,26 @@ class EmbeddedMqttTest {
         }
     }
 
+    private PushService standaloneService(PushSenderMqtt publisher, PushSender polling) {
+        var plugin = mock(jakarta.servlet.ServletContext.class);
+        var core = mock(jakarta.servlet.ServletContext.class);
+        when(plugin.getInitParameter("core.context.path")).thenReturn("/mdm");
+        when(plugin.getContext("/mdm")).thenReturn(core);
+        var relay = new PushSenderMqtt("tcp://localhost", "", "false", "", false, "", 0, null, null, null);
+        com.google.inject.Guice.createInjector(
+                new com.hmdm.notification.guice.module.NotificationEngineSelectorModule(plugin),
+                binder -> {
+                    binder.bind(PushSenderMqtt.class).toInstance(relay);
+                    binder.bind(PushSenderPolling.class).toInstance(mock(PushSenderPolling.class));
+                });
+        publisher.registerPublisher(core);
+        var callback = ArgumentCaptor.forClass(Object.class);
+        verify(core).setAttribute(eq(PushSenderMqtt.PUBLISHER_ATTRIBUTE), callback.capture());
+        // Simulate startup, availability, then core undeployment.
+        when(core.getAttribute(PushSenderMqtt.PUBLISHER_ATTRIBUTE)).thenReturn(null, callback.getValue(), null);
+        return new PushService(relay, polling, null, null);
+    }
+
     @ParameterizedTest
     @ValueSource(longs = {0, 5})
     void deviceUserCanSubscribeAndReceiveButCannotPublish(long delay) throws Exception {
@@ -140,6 +160,17 @@ class EmbeddedMqttTest {
                 var second = json.readTree(publishes.receive(3, TimeUnit.SECONDS).orElseThrow().getPayloadAsBytes());
                 assertEquals("custom\"command", second.path("messageType").textValue());
                 assertEquals("Héllo", second.path("payload").path("text").textValue());
+
+                var polling = mock(PushSender.class);
+                var plugin = standaloneService(sender, polling);
+                device.setId(1);
+                for (String type : java.util.List.of("before", "standalone", "after")) {
+                    plugin.sendSimpleMessage(device, type);
+                }
+                verify(polling, times(3)).send(any());
+                var relayed = json.readTree(publishes.receive(3, TimeUnit.SECONDS).orElseThrow().getPayloadAsBytes());
+                assertEquals("standalone", relayed.path("messageType").textValue());
+                assertTrue(publishes.receive(200, TimeUnit.MILLISECONDS).isEmpty());
             }
             // Device attempting to subscribe to another device's topic or wildcard must be rejected by Artemis ACL.
             assertThrows(com.hivemq.client.mqtt.mqtt3.exceptions.Mqtt3SubAckException.class,

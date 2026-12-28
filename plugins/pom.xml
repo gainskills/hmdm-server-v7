@@ -44,6 +44,7 @@
         <module>messaging</module>
         <module>push</module>
         <module>xtra</module>
+        <!-- @@PLUGIN-GENERATOR: modules@@ -->
     </modules>
 
     <repositories>
@@ -68,4 +69,56 @@
 
     </dependencies>
 
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <artifactId>maven-antrun-plugin</artifactId>
+                    <executions>
+                        <execution>
+                            <id>check-web-build</id>
+                            <phase>generate-sources</phase>
+                            <goals>
+                                <goal>run</goal>
+                            </goals>
+                            <configuration>
+                                <exportAntProperties>true</exportAntProperties>
+                                <target>
+                                    <uptodate
+                                            property="web.build.uptodate"
+                                            targetfile="${project.build.directory}/frontend.built">
+                                        <srcfiles dir="${project.basedir}/src/main/web/projects/${project.artifactId}">
+                                            <include name="**/*"/>
+                                        </srcfiles>
+                                        <srcfiles dir="${project.basedir}/src/main/web" includes="package.json,pnpm-lock.yaml,pnpm-workspace.yaml,angular.json,tsconfig*.json,.npmrc"/>
+                                        <srcfiles dir="${project.basedir}" includes="pom.xml"/>
+                                        <srcfiles dir="${project.basedir}/.." includes="pom.xml"/>
+                                        <srcfiles dir="${project.basedir}/../.." includes="pom.xml"/>
+                                        <srcfiles dir="${project.basedir}/../../server/src/main/web/dist/hmdm-ui-kit" includes="**/*"/>
+                                    </uptodate>
+                                    <condition property="skip.web.build" value="true" else="false">
+                                        <and>
+                                            <isset property="web.build.uptodate"/>
+                                            <available file="${project.basedir}/src/main/web/dist/${project.artifactId}/browser/remoteEntry.json"/>
+                                        </and>
+                                    </condition>
+                                    <echo message="skip.web.build=${skip.web.build}"/>
+                                </target>
+                            </configuration>
+                        </execution>
+                        <execution>
+                            <id>mark-web-build</id>
+                            <phase>process-classes</phase>
+                            <goals><goal>run</goal></goals>
+                            <configuration>
+                                <target>
+                                    <touch file="${project.build.directory}/frontend.built"/>
+                                </target>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
 </project>

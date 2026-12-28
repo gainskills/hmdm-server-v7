@@ -1,4 +1,4 @@
-import { Component, inject, ViewChild } from '@angular/core';
+import { Component, inject, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { PageEvent, Table } from 'hmdm-ui-kit';
 import { MessagesTableConfig } from '../../config/messages-table.config';
 import { PushFacadeService } from '../../services/push-facade.service';
@@ -7,6 +7,7 @@ import { PushFacadeService } from '../../services/push-facade.service';
   selector: 'push-messages-table',
   templateUrl: './messages-table.html',
   styleUrl: './messages-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class MessagesTable {

@@ -1,4 +1,11 @@
-import { Component, inject, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   AsyncSelectSearch,
@@ -18,6 +25,7 @@ import {
   selector: 'log-rule-devices-dialog',
   templateUrl: './rule-devices-dialog.html',
   styleUrl: './rule-devices-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TranslatePipe,
     DialogTemplate,

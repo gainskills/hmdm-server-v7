@@ -12,6 +12,10 @@ import com.hmdm.plugins.messaging.persistence.MessagingDAO;
 import com.hmdm.plugins.messaging.persistence.domain.Message;
 import com.hmdm.plugins.messaging.rest.json.SendRequest;
 import com.hmdm.security.SecurityContext;
+import com.hmdm.rest.json.Response.ResponseStatus;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -19,6 +23,58 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
 class MessagingResourceTest {
+    @BeforeEach
+    void init() {
+        var permission = new UserRolePermission();
+        permission.setName("plugin_messaging_send");
+        var role = new UserRole();
+        role.setPermissions(List.of(permission));
+        var user = new User();
+        user.setUserRole(role);
+        SecurityContext.init(user);
+    }
+
+    @AfterEach
+    void release() {
+        SecurityContext.release();
+    }
+
+    @Test
+    void invalidScopesNeverBroadcastAndValidScopesReusePagedTargets() {
+        var messages = mock(MessagingDAO.class);
+        var devices = mock(DeviceDAO.class);
+        var pushes = mock(PushService.class);
+        var resource = new MessagingResource(messages, null, devices, pushes, null);
+        var request = new SendRequest();
+        request.setMessage("hello");
+        for (String scope : List.of("group", "configuration", "unknown")) {
+            request.setScope(scope);
+            for (int id : List.of(-1, 0)) {
+                request.setGroupId(id);
+                request.setConfigurationId(id);
+                assertEquals(ResponseStatus.ERROR, resource.sendMessage(request).getStatus());
+            }
+        }
+        verifyNoInteractions(messages, devices, pushes);
+
+        var target = new Device();
+        target.setId(7);
+        doAnswer(call -> {
+            call.<Consumer<Device>>getArgument(2).accept(target);
+            return null;
+        }).when(devices).forEachPushTarget(any(), any(), any());
+        request.setGroupId(8);
+        request.setConfigurationId(9);
+        for (String scope : List.of("group", "configuration", "all")) {
+            request.setScope(scope);
+            assertEquals(ResponseStatus.OK, resource.sendMessage(request).getStatus());
+        }
+        verify(devices).forEachPushTarget(eq(8), isNull(), any());
+        verify(devices).forEachPushTarget(isNull(), eq(9), any());
+        verify(devices).forEachPushTarget(isNull(), isNull(), any());
+        verify(pushes, times(3)).send(any(), same(target));
+    }
+
     @Test void preservesMultilineTextInMqttAndPollingPayloads() throws Exception {
         var messages = mock(MessagingDAO.class);
         doAnswer(call -> {
@@ -35,20 +91,9 @@ class MessagingResourceTest {
         request.setScope("device");
         request.setDeviceNumber("device");
         request.setMessage("Message \"one\"\nC:\\temp\\file\tHéllo\b\f\0\037end");
-        var permission = new UserRolePermission();
-        permission.setName("plugin_messaging_send");
-        var role = new UserRole();
-        role.setPermissions(List.of(permission));
-        var user = new User();
-        user.setUserRole(role);
-        SecurityContext.init(user);
-        try {
-            resource.sendMessage(request);
-        } finally {
-            SecurityContext.release();
-        }
+        resource.sendMessage(request);
         var sent = ArgumentCaptor.forClass(PushMessage.class);
-        verify(pushes).send(sent.capture());
+        verify(pushes).send(sent.capture(), same(device));
         var push = sent.getValue();
         assertEquals(7, push.getDeviceId());
         assertEquals("textMessage", push.getMessageType());

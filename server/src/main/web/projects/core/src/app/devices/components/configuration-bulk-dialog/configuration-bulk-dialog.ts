@@ -1,4 +1,4 @@
-import { Component, inject, Signal } from '@angular/core';
+import { Component, inject, Signal, ChangeDetectionStrategy } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -10,6 +10,7 @@ import { DevicesFacadeService } from '../../services/devices-facade.service';
   selector: 'core-configuration-bulk-dialog',
   templateUrl: './configuration-bulk-dialog.html',
   styleUrl: './configuration-bulk-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     DialogTemplate,
     Selector,

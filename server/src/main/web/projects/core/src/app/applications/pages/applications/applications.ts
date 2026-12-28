@@ -1,4 +1,11 @@
-import { Component, inject, OnInit, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { MatDividerModule } from '@angular/material/divider';
 import {
@@ -35,6 +42,7 @@ import { ApplicationFacadeService } from '../../services/application-facade.serv
     LoaderDirective,
     HasPermissionDirective,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [ApplicationsTableConfig, ApplicationsSearchFormConfig, ApplicationDialogService],
 })
 export class Applications extends BaseComponent implements OnInit {

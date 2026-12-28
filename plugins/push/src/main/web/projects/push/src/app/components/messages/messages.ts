@@ -1,4 +1,12 @@
-import { Component, inject, OnInit, signal, ViewChild, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  signal,
+  ViewChild,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -23,6 +31,7 @@ import { SearchForm } from '../search-form/search-form';
   selector: 'push-messages',
   templateUrl: './messages.html',
   styleUrl: './messages.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatTabsModule,
     TranslatePipe,

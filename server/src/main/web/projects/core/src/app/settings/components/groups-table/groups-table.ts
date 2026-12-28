@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Table } from 'hmdm-ui-kit';
 import { GroupsTableConfig } from '../../configuration/groups-table.config';
 import { GroupFacadeService } from '../../services/group-facade.service';
@@ -7,6 +7,7 @@ import { GroupFacadeService } from '../../services/group-facade.service';
   selector: 'core-groups-table',
   templateUrl: './groups-table.html',
   styleUrl: './groups-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class GroupsTable {

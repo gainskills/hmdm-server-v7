@@ -6,6 +6,7 @@ import {
   signal,
   viewChild,
   WritableSignal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import {
   DialogBase,
@@ -26,6 +27,7 @@ import { SettingsFacadeService } from '../../../shared/services/settings-facade.
   selector: 'core-application-dialog',
   templateUrl: './application-dialog.html',
   styleUrl: './application-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     DialogTemplate,
     ApplicationForm,

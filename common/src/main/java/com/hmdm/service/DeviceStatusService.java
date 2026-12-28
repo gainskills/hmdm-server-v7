@@ -30,24 +30,20 @@ import com.hmdm.persistence.mapper.ConfigurationMapper;
 import com.hmdm.persistence.mapper.DeviceMapper;
 import com.hmdm.rest.json.DeviceConfigurationFile;
 import com.hmdm.rest.json.DeviceInfo;
-import com.hmdm.util.ApplicationUtil;
 import org.mybatis.guice.transactional.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BiPredicate;
+import java.util.Map;
 
-
-/**
- * <p>$</p>
- */
 @Singleton
 public class DeviceStatusService {
 
     private static final Logger logger = LoggerFactory.getLogger(DeviceStatusService.class);
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final DeviceMapper deviceMapper;
     private final ConfigurationMapper configurationMapper;
@@ -65,26 +61,33 @@ public class DeviceStatusService {
         this.configurationFileMapper = configurationFileMapper;
     }
 
-    @Transactional
+    /** Used only by a single startup page. Live events always read fresh configuration data. */
+    public static final class ConfigurationBatch {
+        private final Map<Integer, List<Application>> apps = new HashMap<>();
+        private final Map<Integer, List<ConfigurationFile>> files = new HashMap<>();
+    }
+
     public void recalcDeviceStatuses(int deviceId) {
+        recalcDeviceStatuses(deviceId, new ConfigurationBatch());
+    }
+
+    @Transactional
+    public void recalcDeviceStatuses(int deviceId, ConfigurationBatch batch) {
         final Device dbDevice = this.deviceMapper.getDeviceById(deviceId);
         if (dbDevice != null) {
             try {
                 DeviceConfigFilesStatus deviceConfigFilesStatus = DeviceConfigFilesStatus.OTHER;
-                DeviceApplicationsStatus deviceApplicatiosStatus = DeviceApplicationsStatus.FAILURE;
+                DeviceApplicationsStatus deviceApplicationsStatus = DeviceApplicationsStatus.FAILURE;
 
-                if (dbDevice.getInfo() != null) {
-                    if (!dbDevice.getInfo().trim().isEmpty()) {
-                        final String deviceInfoString = dbDevice.getInfo();
-                        ObjectMapper jsonMapper = new ObjectMapper();
-                        DeviceInfo info = jsonMapper.readValue(deviceInfoString, DeviceInfo.class);
-
-                        deviceConfigFilesStatus = evaluateDeviceConfigurationFilesStatus(dbDevice, info);
-                        deviceApplicatiosStatus = evaluateDeviceApplicationsStatus(dbDevice, info);
-                    }
+                if (dbDevice.getInfo() != null && !dbDevice.getInfo().isBlank()) {
+                    DeviceInfo info = OBJECT_MAPPER.readValue(dbDevice.getInfo(), DeviceInfo.class);
+                    deviceConfigFilesStatus = evaluateDeviceConfigurationFilesStatus(batch.files.computeIfAbsent(
+                            dbDevice.getConfigurationId(), configurationFileMapper::getConfigurationFiles), info);
+                    deviceApplicationsStatus = evaluateDeviceApplicationsStatus(batch.apps.computeIfAbsent(
+                            dbDevice.getConfigurationId(), configurationMapper::getPlainConfigurationAppsOptimized), info);
                 }
 
-                this.deviceMapper.updateDeviceStatuses(dbDevice.getId(), deviceConfigFilesStatus, deviceApplicatiosStatus);
+                this.deviceMapper.updateDeviceStatuses(dbDevice.getId(), deviceConfigFilesStatus, deviceApplicationsStatus);
 
             } catch (IOException e) {
                 logger.error("Failed to parse JSON data from info property", e);
@@ -93,117 +96,50 @@ public class DeviceStatusService {
         }
     }
 
-    private DeviceApplicationsStatus evaluateDeviceApplicationsStatus(Device dbDevice, DeviceInfo info) {
-        AtomicInteger versionMismatchCount = new AtomicInteger();
-        AtomicInteger notRemovedCount = new AtomicInteger();
-        AtomicInteger notInstalledCount = new AtomicInteger();
-
-        final List<Application> configApplications = this.configurationMapper.getPlainConfigurationAppsOptimized(dbDevice.getConfigurationId());
-
-        final List<Application> deviceApps = info.getApplications() != null ? info.getApplications() : List.of();
-        configApplications.forEach(configApp -> {
-            // Do not test apps without URL (they are mostly system apps) as well as web pages
-            if ((configApp.getUrl() == null && configApp.getUrlArm64() == null && configApp.getUrlArmeabi() == null)
-                    || configApp.getType() != ApplicationType.app) {
-                return;
+    static DeviceApplicationsStatus evaluateDeviceApplicationsStatus(List<Application> required, DeviceInfo info) {
+        Map<String, Application> installed = new HashMap<>();
+        if (info.getApplications() != null) {
+            for (Application app : info.getApplications()) {
+                if (app != null && app.getPkg() != null) installed.putIfAbsent(app.getPkg(), app);
             }
-
-            boolean foundOnDevice = false;
-            for (int i = 0; i < deviceApps.size(); i++) {
-                final Application deviceApp = deviceApps.get(i);
-                if (deviceApp != null && deviceApp.getPkg() != null && deviceApp.getPkg().equals(configApp.getPkg())) {
-                    foundOnDevice = true;
-
-                    if (configApp.getAction() == 2) {
-                        if (configApp.getVersion() != null && configApp.getVersion().equals(deviceApp.getVersion())) {
-                            // Needs to be removed but not removed
-                            notRemovedCount.incrementAndGet();
-                        }
-                    } else if (!"0".equals(configApp.getVersion())
-                            && !configApp.isSkipVersion()
-                            && (deviceApp.getVersion() == null || configApp.getVersion() == null
-                                || !isVersionUpToDate.test(deviceApp.getVersion(), configApp.getVersion()))) {
-                        // Version mismatch
-                        versionMismatchCount.incrementAndGet();
-                    }
-                    break;
-                }
-            }
-
-            if (!foundOnDevice && configApp.getAction() == 1) {
-                notInstalledCount.incrementAndGet();
-            }
-        });
-
-        if (notInstalledCount.get() > 0) {
-            return DeviceApplicationsStatus.FAILURE;
-        } else if (versionMismatchCount.get() > 0 || notRemovedCount.get() > 0) {
-            return DeviceApplicationsStatus.VERSION_MISMATCH;
-        } else {
-            return DeviceApplicationsStatus.SUCCESS;
         }
+        boolean mismatch = false;
+        for (Application app : required) {
+            if ((app.getUrl() == null && app.getUrlArm64() == null && app.getUrlArmeabi() == null)
+                    || app.getType() != ApplicationType.app) continue;
+            Application actual = installed.get(app.getPkg());
+            if (actual == null) {
+                if (app.getAction() == 1) return DeviceApplicationsStatus.FAILURE;
+            } else if (app.getAction() == 2) {
+                mismatch |= app.getVersion() != null && app.getVersion().equals(actual.getVersion());
+            } else if (!"0".equals(app.getVersion()) && !app.isSkipVersion()) {
+                mismatch |= actual.getVersion() == null || app.getVersion() == null
+                        || compareVersions(actual.getVersion(), app.getVersion()) < 0;
+            }
+        }
+        return mismatch ? DeviceApplicationsStatus.VERSION_MISMATCH : DeviceApplicationsStatus.SUCCESS;
     }
 
-    private DeviceConfigFilesStatus evaluateDeviceConfigurationFilesStatus(Device dbDevice, DeviceInfo info) {
-        final List<ConfigurationFile> configurationFiles
-                = this.configurationFileMapper.getConfigurationFiles(dbDevice.getConfigurationId());
-
-        AtomicInteger correctCount = new AtomicInteger();
-        AtomicInteger notInstalledCount = new AtomicInteger();
-        AtomicInteger lastUpdateMismatchCount = new AtomicInteger();
-
-        final List<DeviceConfigurationFile> deviceFiles = info.getFiles() != null ? info.getFiles() : List.of();
-        configurationFiles.forEach(configFile -> {
-            boolean foundOnDevice = false;
-            boolean skip = false;
-            for (int i = 0; i < deviceFiles.size(); i++) {
-                final DeviceConfigurationFile deviceFile = deviceFiles.get(i);
-                if (deviceFile != null && deviceFile.getPath() != null && deviceFile.getPath().equals(configFile.getDevicePath())) {
-                    foundOnDevice = true;
-                    if (configFile.getLastUpdate() != null && deviceFile.getLastUpdate() != null
-                            && !configFile.getLastUpdate().equals(deviceFile.getLastUpdate())
-                            && Math.abs(configFile.getLastUpdate() - deviceFile.getLastUpdate()) > 1 * 60 * 60 * 1000) {
-                        lastUpdateMismatchCount.incrementAndGet();
-                        skip = true;
-                    }
-                    break;
-                }
+    static DeviceConfigFilesStatus evaluateDeviceConfigurationFilesStatus(List<ConfigurationFile> required, DeviceInfo info) {
+        Map<String, DeviceConfigurationFile> installed = new HashMap<>();
+        if (info.getFiles() != null) {
+            for (DeviceConfigurationFile file : info.getFiles()) {
+                if (file != null && file.getPath() != null) installed.putIfAbsent(file.getPath(), file);
             }
-
-            if (!foundOnDevice && !configFile.isRemove()) {
-                notInstalledCount.incrementAndGet();
-            } else if (foundOnDevice && !skip) {
-                correctCount.incrementAndGet();
-            }
-        });
-
-        if (correctCount.get() == configurationFiles.size()) {
-            return DeviceConfigFilesStatus.UP_TO_DATE;
-        } else if (notInstalledCount.get() > 0) {
-            return DeviceConfigFilesStatus.MISSING;
-        } else {
-            return DeviceConfigFilesStatus.OTHER;
         }
+        boolean current = true;
+        for (ConfigurationFile file : required) {
+            DeviceConfigurationFile actual = installed.get(file.getDevicePath());
+            if (actual == null) {
+                if (!file.isRemove()) return DeviceConfigFilesStatus.MISSING;
+                current = false;
+            } else if (file.getLastUpdate() != null && actual.getLastUpdate() != null
+                    && Math.abs(file.getLastUpdate() - actual.getLastUpdate()) > 3_600_000L) {
+                current = false;
+            }
+        }
+        return current ? DeviceConfigFilesStatus.UP_TO_DATE : DeviceConfigFilesStatus.OTHER;
     }
-
-
-    /**
-     * <p>Checks if specified application versions are equal. Removes all non-digit characters from version numbers when
-     * analyzing.</p>
-     */
-    BiPredicate<String, String> areVersionsEqual = (v1, v2) -> {
-        String v1d = ApplicationUtil.normalizeVersion(v1);
-        String v2d = ApplicationUtil.normalizeVersion(v2);
-        return v1d.equals(v2d);
-
-    };
-
-    /**
-     * <p>Checks if the installed version is up to date. </p>
-     */
-    BiPredicate<String, String> isVersionUpToDate = (installed, required) -> {
-        return compareVersions(installed, required) >= 0;
-    };
 
     // Returns -1 if v1 < v2, 0 if v1 == v2 and 1 if v1 > v2
     public static int compareVersions(String v1, String v2) {

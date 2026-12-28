@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { DialogBase, DialogCommonButtons, DialogTemplate, MAT_DIALOG_DATA } from 'hmdm-ui-kit';
 import { UserFormConfig } from '../../configuration/user-form.config';
 import { UserForm } from '../user-form/user-form';
@@ -7,6 +7,7 @@ import { UserForm } from '../user-form/user-form';
   selector: 'core-user-dialog',
   templateUrl: './user-dialog.html',
   styleUrl: './user-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, UserForm, DialogCommonButtons],
 })
 export class UserDialog extends DialogBase implements OnInit {

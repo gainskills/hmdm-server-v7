@@ -1,4 +1,11 @@
-import { Component, computed, effect, inject, OnInit } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { take } from 'rxjs';
@@ -15,6 +22,7 @@ import { ALERT_LEVEL_OPTIONS } from '../../../entity/user/constants/alert-level.
   selector: 'core-profile-user',
   templateUrl: './profile-user.html',
   styleUrl: './profile-user.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatCardModule,
     TranslatePipe,

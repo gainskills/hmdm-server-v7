@@ -8,20 +8,30 @@ Settings changes don't need this: they are stored in the database and the launch
 ## Setup
 Run these from the folder that holds Headwind's `docker-compose` file, after copying `config/` there as `mqtt/config/`.
 
-**1. Create the logins** (replace the two values):
-- `<DEVICE_PASSWORD>` = SHA-1 of `hmdm` + Headwind's shared secret (`hash.secret` / `SHARED_SECRET`), uppercase hex:
-  `echo -n "hmdm<SHARED_SECRET>" | sha1sum | cut -d' ' -f1 | tr a-f A-F`
-- `<ADMIN_PASSWORD>` = a new strong password (do not use Headwind's public default)
-
-The commands below put the passwords in your shell history; clear it afterwards (`history -c`) or run them with a leading space if your shell ignores those.
+**1. Create the logins.** Use a new strong password for `admin`. For `hmdm`,
+use the uppercase SHA-1 digest of `hmdm` followed by your existing `hash.secret`
+(`SHARED_SECRET`). Compute it in a private terminal and treat the output as a
+password. Use the interactive prompts to keep both credentials out of shell
+history and process arguments.
 
 ```bash
+read -rs -p "Headwind shared secret: " shared_secret
+printf '\n'
+printf 'hmdm%s' "$shared_secret" | sha1sum | cut -d' ' -f1 | tr a-f A-F
+unset shared_secret
+
 mkdir -p mqtt/data
-docker run --rm -v ./mqtt:/mosquitto eclipse-mosquitto:2 sh -c 'touch /mosquitto/config/passwd && mosquitto_passwd -b /mosquitto/config/passwd hmdm <DEVICE_PASSWORD> && mosquitto_passwd -b /mosquitto/config/passwd admin <ADMIN_PASSWORD> && chmod 0700 /mosquitto/config/passwd /mosquitto/config/acl && chown -R mosquitto:mosquitto /mosquitto/config'
-docker run --rm -v ./mqtt/data:/d eclipse-mosquitto:2 chown mosquitto:mosquitto /d
+docker run --rm -it -v ./mqtt:/mosquitto eclipse-mosquitto:2 sh -ec '
+    umask 077
+    touch /mosquitto/config/passwd
+    mosquitto_passwd /mosquitto/config/passwd hmdm
+    mosquitto_passwd /mosquitto/config/passwd admin
+    chmod 0600 /mosquitto/config/passwd /mosquitto/config/acl
+    chown -R mosquitto:mosquitto /mosquitto/config /mosquitto/data
+'
 ```
 
-**2. Add the service to docker-compose** and move port 31000 from `hmdm` to Mosquitto (devices always connect on 31000):
+**2. Add the service to docker-compose** and move port 31000 from `hmdm` to Mosquitto (the default device port is 31000):
 
 ```yaml
   mosquitto:
@@ -42,12 +52,28 @@ Sessions of devices that stay offline longer than 30 days (`persistent_client_ex
 ```xml
 <Parameter name="mqtt.server.uri" value="mosquitto:1883"/>
 <Parameter name="mqtt.external" value="1"/>
-<Parameter name="mqtt.admin.password" value="<ADMIN_PASSWORD>"/>
+<Parameter name="mqtt.admin.password" value="REPLACE_WITH_ADMIN_PASSWORD"/>
 ```
-Keep `mqtt.auth` set to `1`.
+Replace the password placeholder and keep `mqtt.auth` set to `1`.
+
+The server publisher connects to `mosquitto:1883` over the Compose network.
+A bare host and port stay server-side. Android devices using the default endpoint
+connect to the public MDM host on port 31000, which Docker forwards to Mosquitto
+on port 1883. Devices do not need to resolve the Docker service name.
+
+For a separate public endpoint, set `mqtt.device.uri` explicitly, for example
+`ssl://mqtt.example.org:8883`. Configure a reachable TLS listener with a trusted
+certificate first. If you use a full internal URI like `tcp://mosquitto:1883`
+for `mqtt.server.uri`, also set `mqtt.device.uri` or the internal URI will be
+advertised to devices.
+
+With `mqtt.message.delay` above zero, Headwind queues up to 10,000 waiting
+commands in memory. A full queue drops new MQTT commands and logs a warning
+at most once every 30 seconds. Broker persistence only covers messages that
+reach Mosquitto. The HTTP polling path remains separate.
 
 ## Check
-- Headwind log: `MQTT service not started, use external MQTT server mosquitto:1883`
+- Headwind log: `MQTT service not started, use external MQTT server tcp://mosquitto:1883`
 - Mosquitto log: one client as `HMDMServer` (user `admin`) and one per device (user `hmdm`)
 
 ## Test

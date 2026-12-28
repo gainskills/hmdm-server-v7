@@ -57,7 +57,9 @@ public interface DeviceMapper {
 
     // Same rule as in device list queries: the device is in one of the groups available to the user
     @Select({"SELECT EXISTS (SELECT 1 FROM deviceGroups " +
-            "INNER JOIN userDeviceGroupsAccess access ON access.groupId = deviceGroups.groupId AND access.userId = #{userId} " +
+            "INNER JOIN devices d ON d.id = deviceGroups.deviceId " +
+            "INNER JOIN groups g ON g.id = deviceGroups.groupId AND g.customerId = d.customerId " +
+            "INNER JOIN userDeviceGroupsAccess access ON access.groupId = g.id AND access.userId = #{userId} " +
             "WHERE deviceGroups.deviceId = #{deviceId})"})
     boolean isDeviceInUserGroups(@Param("userId") int userId, @Param("deviceId") int deviceId);
 
@@ -84,6 +86,10 @@ public interface DeviceMapper {
     @Select({"SELECT * FROM devices " +
             "WHERE customerId = #{customerId}"})
     List<Device> getAllCustomerDevices(@Param("customerId") int customerId);
+
+    List<Device> getPushTargets(@Param("customerId") int customerId, @Param("userId") Integer userId,
+                                @Param("groupId") Integer groupId, @Param("configurationId") Integer configurationId,
+                                @Param("afterId") int afterId, @Param("limit") int limit);
 
     List<Device> getAllDevices(DeviceSearchRequest deviceSearchRequest);
 
@@ -234,11 +240,16 @@ public interface DeviceMapper {
     @Update("INSERT INTO deviceStatuses (deviceId, configFilesStatus, applicationsStatus) " +
             "VALUES (#{deviceId}, #{filesStatus}, #{appsStatus})" +
             "ON CONFLICT ON CONSTRAINT deviceStatuses_pr_key DO " +
-            "UPDATE SET configFilesStatus = EXCLUDED.configFilesStatus, applicationsStatus = EXCLUDED.applicationsStatus")
+            "UPDATE SET configFilesStatus = EXCLUDED.configFilesStatus, applicationsStatus = EXCLUDED.applicationsStatus " +
+            "WHERE deviceStatuses.configFilesStatus IS DISTINCT FROM EXCLUDED.configFilesStatus " +
+            "OR deviceStatuses.applicationsStatus IS DISTINCT FROM EXCLUDED.applicationsStatus")
     int updateDeviceStatuses(@Param("deviceId") Integer deviceId,
                              @Param("filesStatus") DeviceConfigFilesStatus deviceConfigFilesStatus,
                              @Param("appsStatus") DeviceApplicationsStatus deviceApplicatiosStatus);
 
     @Select("SELECT id FROM devices")
     List<Integer> getAllDeviceIds();
+
+    @Select("SELECT id FROM devices WHERE id > #{after} ORDER BY id LIMIT 250")
+    List<Integer> getDeviceIdsAfter(@Param("after") int after);
 }

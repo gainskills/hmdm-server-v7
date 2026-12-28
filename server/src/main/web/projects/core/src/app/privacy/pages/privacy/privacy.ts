@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Location } from '@angular/common';
 import { MatButton } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -9,6 +9,7 @@ import { environment } from '../../../../environments/environment';
   selector: 'core-privacy',
   templateUrl: './privacy.html',
   styleUrl: './privacy.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatButton, MatIconModule, TranslatePipe],
 })
 export class Privacy {

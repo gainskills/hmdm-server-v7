@@ -31,6 +31,17 @@ import com.hmdm.persistence.domain.Application;
 import com.hmdm.persistence.domain.Configuration;
 
 public interface ConfigurationMapper {
+
+    // A configuration counts once even when legacy data contains duplicate grants.
+    String COUNT_ACCESSIBLE_CONFIGURATIONS = """
+            SELECT COUNT(*) FROM configurations c
+            JOIN users u ON u.id = #{userId}
+            WHERE c.customerId = #{customerId}
+              AND c.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
+              AND (u.allConfigAvailable OR EXISTS (
+                  SELECT 1 FROM userConfigurationAccess a WHERE a.configurationId = c.id AND a.userId = u.id
+              ))
+            """;
     @Select({"SELECT configurations.* " +
             "FROM configurations " +
             "INNER JOIN users ON users.id = #{userId} " +
@@ -248,10 +259,16 @@ public interface ConfigurationMapper {
             "AND a.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})")
     int countAccessibleApplications(@Param("customerId") int customerId, @Param("ids") Integer[] ids);
 
-    @Select("SELECT COUNT(*) FROM applicationVersions av " +
+    record VersionOwner(int versionId, int applicationId) {}
+
+    @Select("SELECT av.id, av.applicationId FROM applicationVersions av " +
             "INNER JOIN applications a ON a.id = av.applicationId " +
             "INNER JOIN customers c ON c.id = a.customerId " +
             "WHERE (a.customerId = #{customerId} OR c.master = TRUE) " +
             "AND av.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})")
-    int countAccessibleApplicationVersions(@Param("customerId") int customerId, @Param("ids") Integer[] ids);
+    List<VersionOwner> accessibleVersionOwners(@Param("customerId") int customerId, @Param("ids") Integer[] ids);
+
+    default int countAccessibleApplicationVersions(int customerId, Integer[] ids) {
+        return accessibleVersionOwners(customerId, ids).size();
+    }
 }

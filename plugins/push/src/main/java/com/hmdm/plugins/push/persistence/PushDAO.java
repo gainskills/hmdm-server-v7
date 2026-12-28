@@ -21,6 +21,8 @@
 
 package com.hmdm.plugins.push.persistence;
 
+import static com.hmdm.util.StringUtil.normalizeLikeFilter;
+
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.hmdm.persistence.AbstractDAO;
@@ -154,20 +156,4 @@ public class PushDAO extends AbstractDAO<PluginPushMessage> {
         filter.setDeviceFilter(normalizeLikeFilter(filter.getDeviceFilter()));
         filter.setMessageFilter(normalizeLikeFilter(filter.getMessageFilter()));
     }
-
-    private static String normalizeLikeFilter(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        while (trimmed.startsWith("%")) {
-            trimmed = trimmed.substring(1);
-        }
-        while (trimmed.endsWith("%")) {
-            trimmed = trimmed.substring(0, trimmed.length() - 1);
-        }
-        trimmed = trimmed.trim();
-        return trimmed.isEmpty() ? null : '%' + trimmed + '%';
-    }
-
 }

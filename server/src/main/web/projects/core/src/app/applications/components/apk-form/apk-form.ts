@@ -9,6 +9,7 @@ import {
   OutputEmitterRef,
   signal,
   WritableSignal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -47,6 +48,7 @@ import { trackUploadProgress } from '../../../shared/utils/track-upload-progress
     UploadStatusComponent,
   ],
   templateUrl: './apk-form.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './apk-form.scss',
 })
 export class ApkForm extends BaseComponent implements OnInit {

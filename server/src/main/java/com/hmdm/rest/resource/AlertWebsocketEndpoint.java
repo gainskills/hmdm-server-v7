@@ -327,7 +327,12 @@ public class AlertWebsocketEndpoint {
             if (httpSession != null) {
                 config.getUserProperties().put(AlertWebsocketEndpoint.HTTP_SESSION_ATTR, httpSession);
             }
-            List<String> cookieHeaders = request.getHeaders().get("Cookie");
+            List<String> cookieHeaders = request.getHeaders().entrySet().stream()
+                    .filter(e -> "cookie".equalsIgnoreCase(e.getKey()))
+                    .map(java.util.Map.Entry::getValue)
+                    .filter(v -> v != null && !v.isEmpty())
+                    .findFirst()
+                    .orElse(null);
             if (cookieHeaders != null) {
                 for (String header : cookieHeaders) {
                     String[] cookies = header.split(";");

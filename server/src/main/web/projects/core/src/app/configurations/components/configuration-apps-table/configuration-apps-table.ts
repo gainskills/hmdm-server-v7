@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Table, TTableSortState } from 'hmdm-ui-kit';
 import { ConfigurationAppsTableConfig } from '../../configs/configuration-apps-table.config';
 import { ConfigurationAppsFacadeService } from '../../services/configuration-applications-facade.service';
@@ -7,6 +7,7 @@ import { ConfigurationAppsFacadeService } from '../../services/configuration-app
   selector: 'core-configuration-apps-table',
   templateUrl: './configuration-apps-table.html',
   styleUrl: './configuration-apps-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class ConfigurationAppsTable {

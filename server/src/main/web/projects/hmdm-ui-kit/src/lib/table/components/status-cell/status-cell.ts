@@ -1,5 +1,5 @@
 import { NgClass } from '@angular/common';
-import { Component, computed, Signal } from '@angular/core';
+import { Component, computed, Signal, ChangeDetectionStrategy } from '@angular/core';
 import { BaseCellRenderer } from '../../base/base-cell-renderer';
 import { TStatusCellParams } from '../../types/status-cell-params.type';
 import { TStatus } from '../../types/status.type';
@@ -9,6 +9,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
   selector: 'mhdh-status-cell',
   templateUrl: './status-cell.html',
   styleUrls: ['./status-cell.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [NgClass, MatTooltipModule],
 })
 export class StatusCellRenderer<T, P> extends BaseCellRenderer<T, TStatusCellParams<T>> {

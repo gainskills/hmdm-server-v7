@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { BaseCellRenderer, TextInputComponent } from 'hmdm-ui-kit';
 import { TApplicationDTO } from '../../../entity/application/types/application-dto.type';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -15,6 +15,7 @@ function toScreenOrder(value: string | null): number | null {
   selector: 'core-apps-order-cell',
   templateUrl: './apps-order-cell.html',
   styleUrl: './apps-order-cell.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [TextInputComponent, ReactiveFormsModule],
 })
 export class AppsOrderCell extends BaseCellRenderer<TApplicationDTO> implements OnInit {

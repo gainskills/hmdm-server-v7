@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Table } from 'hmdm-ui-kit';
 import { FilesFacadeService } from '../../services/files-facade.service';
 import { FilesTableConfig } from '../../configuration/files-table.config';
@@ -8,6 +8,7 @@ import { SettingsFacadeService } from '../../../shared/services/settings-facade.
   selector: 'core-files-table',
   templateUrl: './files-table.html',
   styleUrl: './files-table.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Table],
 })
 export class FilesTable {

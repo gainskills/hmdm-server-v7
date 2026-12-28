@@ -1,4 +1,4 @@
-import { Component, effect, inject, OnInit } from '@angular/core';
+import { Component, effect, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import {
   BaseComponent,
@@ -19,6 +19,7 @@ import { TConfigurationDesignFormValue } from '../../types/configuration-design-
   selector: 'core-configuration-design',
   templateUrl: './configuration-design.html',
   styleUrl: './configuration-design.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     Checkbox,

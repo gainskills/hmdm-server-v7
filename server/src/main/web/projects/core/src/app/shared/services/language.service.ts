@@ -71,14 +71,12 @@ export class LanguageService {
     if (settings.useDefaultLanguage) {
       const browserLang = this.getBrowserLanguage();
       const language = this.extractLanguageCode(browserLang);
-      console.log('Setting language to browser language:', browserLang);
 
       this.useDefaultLanguage = true;
       this.currentLanguage = language;
       this.translateService.use(language);
     } else {
       const language = this.extractLanguageCode(settings.language || this.defaultLanguage);
-      console.log('Setting language to configured language:', language);
 
       this.useDefaultLanguage = false;
       this.currentLanguage = language;

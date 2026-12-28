@@ -7,15 +7,68 @@ You need a server or virtual machine having at least 4Gb RAM (8Gb recommended).
 ## Upgrading an existing installation
 
 This release changes how the server derives its JWT signing key. When upgrading from
-a version that used the previous key format, existing sessions (including Remember Me)
-expire even if you keep the same `jwt.secretkey`. Ask users to sign in again and
-renew JWTs used by API integrations. Upgrade all nodes together to avoid intermittent
+a version that used the previous key format, existing JWTs (including Remember Me
+tokens) become invalid even if you keep the same `jwt.secretkey`. Renew JWTs used
+by API integrations. This key change alone does not invalidate database or native
+Tomcat browser sessions. Upgrade all nodes together to avoid intermittent
 authentication failures while nodes use different key formats.
 
 If you use an external MQTT broker with authentication, set `mqtt.admin.password`
 to the broker credential before upgrading. A missing or blank password now stops
 startup. The embedded broker generates a private password shared with its publisher
-at startup when no password is configured.
+at startup when no password is configured. Before stopping Tomcat 9, `migrate.sh`
+checks MQTT endpoints, the external broker mode, the required admin password and
+Tomcat read access to configured TLS inputs. Correct any errors in the original
+context XML and rerun migration. For embedded TLS, keep the generated
+`ssl.pem.config.path` separate from both PEM inputs, including symlinks and hard links.
+
+### Updating the web application
+
+Back up PostgreSQL before updating. For releases with shared dependency changes,
+check and synchronize Tomcat's shared libraries using the matching release first.
+A WAR update alone cannot upgrade those dependencies. This build provides
+`org.json:json:20261213` in the shared libraries. Replace the previous JSON JAR
+while Tomcat is stopped and check every standalone plugin on that host.
+
+The installed `update-web-app.sh` needs Python 3. It validates the staged archive
+and web descriptor, then saves the current WAR under `$TOMCAT_HOME/<name>.war.bak.<suffix>`.
+Keep the printed backup path. A successful update requires a fresh `OK` signal
+within 120 seconds. The generated updater knows the installation's signal path.
+If running the source script directly, set `INSTALL_FLAG_FILE` to the context's
+`initialization.completion.signal.file` when it differs from `$TOMCAT_HOME/work/hmdm_install_flag`.
+
+If startup fails, the updater stops Tomcat and keeps the download and manifest.
+Check the logs and the status of Liquibase migrations before recovery. With Tomcat
+stopped, restore the matching database and shared libraries if needed, then copy
+the saved WAR back to its original name in `webapps/` with mode `0644`. Restart
+Tomcat and verify the application before removing old backups.
+
+### Device identity
+
+A current device number takes precedence. If a fallback identifier such as an old
+number, IMEI or serial matches multiple devices, sync rejects the lookup without
+creating a device. Resolve duplicate records before retrying. Polling also rejects
+ambiguous old numbers without marking messages delivered.
+
+### Roles and command delivery
+
+- Grant `plugin_push_send` to users who create or edit scheduled commands.
+  Deleting a schedule requires `plugin_push_delete`. Review roles that previously
+  used history deletion permission to schedule commands.
+- For `POST /rest/private/devices/search` and interactive Audit, Device Info,
+  Device Log, Messaging, Push history and Push schedule searches, use a `pageSize`
+  of 1 through 1,000 and a one-based `pageNum`. Invalid pages and offsets above
+  2,147,483,647 return a validation error. Use multiple pages or an available
+  export for larger results. Fleet notifications use separate, ID-ordered batches
+  of 500. Failure to resolve a scheduled target leaves other schedules running.
+- Messaging requires a positive ID for group and configuration targets.
+  Use the explicit `all` scope for a broadcast to accessible devices.
+- Device Log checks the stored rule and the replacement before saving. Users
+  need access to every explicit device and group. Configuration-wide and global
+  rules require full device access. The same scope checks apply to deletion.
+- When a request carries both a verified bearer token and a browser session,
+  the audit record follows the bearer identity. Plugin access changes are
+  recorded under `POST /rest/private/plugin/main/disabled` when audit is enabled.
 
 For Let's Encrypt renewals, keep Python 3 installed so the renewal script can inspect
 the active connector in Tomcat's `conf/server.xml`. Both Tomcat 10.1+/11 HTTPS and
@@ -32,14 +85,52 @@ call `MqttThrottledSender.setClient(MqttClient)` before deploying this release.
 The old Paho signatures are binary-incompatible with the HiveMQ implementation.
 Use `new MqttEnvelope(address, payloadBytes, mqttQos)` with HiveMQ's `MqttQos`
 and pass a HiveMQ `Mqtt3BlockingClient` to `setClient`. Plugins using only the
-unchanged `PushService` API need no changes for this migration.
+existing `PushService` methods need no changes for this migration.
+
+The `NotificationDAO.getPendingMessagesForDelivery(String)` overload has been
+removed. External plugins using it must resolve a unique device and pass the
+integer ID. The mapper's number lookup remains available. User-scoped push
+iteration requires an authenticated user. Scheduled tasks use customer-scoped
+targets.
+
+Deploy the core and standalone plugin WARs from the same build. Push, Messaging,
+Device Info and Device Log use the core application's MQTT connection and throttle
+queue. See [standalone plugin deployment](plugin-dev/README.md#deploying-the-plugin)
+for Tomcat context settings and a delivery check.
 
 ## Build instructions
 
 ### 1. Install required software
 
     sudo apt update
-    sudo apt install -y tomcat10 maven postgresql certbot python3
+    sudo apt install -y openjdk-21-jdk maven postgresql certbot python3
+
+Prefer a current [Tomcat 11.0.x release](https://tomcat.apache.org/download-11.cgi).
+The installer offers to install Tomcat if missing. It selects `tomcat11` when
+available from apt, otherwise `tomcat10` (10.1 on Ubuntu 24.04). Installing
+PostgreSQL alone leaves Tomcat untouched. The Tomcat 9 migration downloads
+Tomcat 11 and installs `tomcat11.service`.
+
+On each host, compare the running version in the latest startup log with the
+Apache release or distribution security updates. Headwind uses HTTP(S). Keep
+[AJP](https://tomcat.apache.org/tomcat-11.0-doc/security-howto.html) disabled.
+For the supplied service these commands show the installed version and check
+active connector definitions without printing secrets. Adjust the base path for
+other installations and inspect any protocol substitutions manually.
+
+```bash
+CATALINA_BASE=/var/lib/tomcat11
+sudo "$CATALINA_BASE/bin/version.sh"
+sudo python3 -I - "$CATALINA_BASE/conf/server.xml" <<'CHECK'
+import sys
+import xml.etree.ElementTree as ET
+for connector in ET.parse(sys.argv[1]).iter("Connector"):
+    protocol = connector.get("protocol", "")
+    if "ajp" in protocol.lower() or "$" in protocol:
+        sys.exit("Check active connector protocol before deployment")
+print("No active AJP connector in server.xml")
+CHECK
+```
 
 ### 2. Create the PostgreSQL database and user
 
@@ -50,7 +141,7 @@ unchanged `PushService` API need no changes for this migration.
     postgres=# \q
     exit
 
-*If you get "Connection refused" error, fix the Tomcat installation issues.*
+*If you get "Connection refused" error, fix the PostgreSQL installation issues.*
 
 ### 3. Clone the repository
 
@@ -66,6 +157,12 @@ Update the contents of the server/build.properties file.
 
 ### 5. Build the source code
 
+Build from the repository root so Maven builds the Angular 22 UI kit before
+the plugins. Maven installs Node 24.20.0 and pnpm 10.33.0. If you build a plugin
+separately, [build the UI kit first](FRONTEND_DEV_GUIDE.md#42-starting-the-main-application).
+Rebuild external web plugins with the Angular 22 and Native Federation versions
+in the simple plugin template. Deploy the shell and remotes together.
+
     mvn install
 
 Note: this command takes a long time because of the front-end build.
@@ -76,10 +173,18 @@ FRONTEND_DEV_GUIDE.md (section 4 "Getting Started"). In short:
  - Use pnpm command-line tools and Visual Studio Code for debugging.
  - Once the debugging is done, use Maven for building the production release.
 
-To avoid including debug info in the production release, use the command 
-(in the plugin or server directory):
+For a release, run the full build from the repository root. This removes
+previously packaged bundles and rebuilds the UI kit before its consumers.
 
-    mvn clean -Pfrontend
+    mvn clean package -Pfrontend
+
+Incremental builds compare each module's `target/frontend.built` timestamp with
+the project sources, workspace manifests, lockfile, Angular and TypeScript
+configuration, Maven configuration and built UI kit. Missing entry files also
+force a rebuild, including either `index.html` or `remoteEntry.json` for the
+core. Use a clean build after deleting or renaming inputs,
+restoring cached outputs, or switching branches. Timestamp checks cannot
+detect every removal or a restored file with an older modification time.
 
 ### 6. Deploy the built artifact 
 
@@ -121,9 +226,14 @@ JARs. Rebuild from a clean target if the release contains old versions. Check ot
 applications sharing Tomcat before moving an installed JAR. To run the check alone,
 use `bash install/check-shared-libs.sh target/shared-libs "$TOMCAT_HOME/lib"`.
 
-### Plugin index maintenance
+### PostgreSQL index maintenance
 
-At startup, Liquibase checks nine indexes across the audit, deviceinfo, devicelog, messaging and push plugins. It recreates missing indexes concurrently, including indexes dropped manually. Plan for the extra database load on the next restart after a drop.
+At startup, Liquibase checks nine core indexes, three notification indexes and
+nine indexes across the built-in plugins. Missing indexes are created concurrently,
+including indexes dropped manually. Plan for the extra database load on the next
+restart after a drop. A warning about an unexpected index definition means the
+existing valid index was left in place. Compare its table, columns, ordering and
+predicate with the corresponding changelog before deciding whether to replace it.
 
 ### MQTT, TLS, and update statistics settings
 
@@ -178,7 +288,10 @@ Update statistics reporting is **enabled by default** (`send.stats=true`). To di
 
 Set `HMDM_TEST_PG_URL` to a PostgreSQL JDBC URL for a test database before running
 `mvn package -Dsurefire.timeout=120` to include the device group, Device Log and
-push schedule mapper tests. These tests use session-local temporary tables.
+push schedule mapper tests and index definition checks. These tests use
+session-local temporary tables. Run `bash tests/check-shared-libs.sh`, `bash tests/installer-preflight.sh`, and
+`bash tests/deployment.sh` to check shared-library exclusions, installer preflights,
+migration and updater behavior using private fixtures and stubbed host commands.
 Run `bash tests/https-renewal.sh` with OpenSSL and Python 3 to exercise native PEM
 certificate installation, connector detection, and renewal without changing firewall
 rules or restarting Tomcat.

@@ -26,7 +26,6 @@ import com.hmdm.notification.persistence.domain.PushMessage;
 import com.hmdm.persistence.DeviceDAO;
 import com.hmdm.persistence.UnsecureDAO;
 import com.hmdm.persistence.domain.Device;
-import com.hmdm.persistence.domain.DeviceSearchRequest;
 import com.hmdm.plugin.rest.json.LicenseResponse;
 import com.hmdm.plugin.service.PluginStatusCache;
 import com.hmdm.plugins.messaging.persistence.MessagingDAO;
@@ -52,7 +51,6 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
-import java.util.LinkedList;
 import java.util.List;
 
 /**
@@ -145,6 +143,9 @@ public class MessagingResource {
                     SecurityContext.get().getCurrentUserName());
             return Response.PERMISSION_DENIED();
         }
+        if (filter == null || !PaginatedData.isValidPage(filter.getPageNum(), filter.getPageSize())) {
+            return Response.ERROR("Invalid pagination");
+        }
         try {
             List<Message> records = this.messagingDAO.findAll(filter);
             long count = this.messagingDAO.countAll(filter);
@@ -181,91 +182,31 @@ public class MessagingResource {
                 return Response.ERROR("Empty scope or message while trying to send a message!");
             }
 
-            List<Message> messages = new LinkedList<>();
-
-            if ("device".equals(sendRequest.getScope())) {
-                // Send by device number
-                if (sendRequest.getDeviceNumber() != null) {
-                    Message message = new Message();
-                    Device device = deviceDAO.getDeviceByNumber(sendRequest.getDeviceNumber());
-                    if (device == null) {
-                        String error = "Attempt to send message to wrong device number " + sendRequest.getDeviceNumber();
-                        logger.error(error);
-                        return Response.ERROR(error);
-                    }
-                    message.setDeviceId(device.getId());
-                    messages.add(message);
-                } else {
-                    String error = "Empty device number while trying to send a message!";
-                    logger.error(error);
-                    return Response.ERROR(error);
-                }
-            } else if ("group".equals(sendRequest.getScope())
-                    || "configuration".equals(sendRequest.getScope())
-                    || "all".equals(sendRequest.getScope())) {
-                DeviceSearchRequest dsr = new DeviceSearchRequest();
-                dsr.setPageSize(1000000); // No page limitations
-                dsr.setCustomerId(SecurityContext.get().getCurrentCustomerId().get());
-                dsr.setUserId(SecurityContext.get().getCurrentUser().get().getId());
-                if ("group".equals(sendRequest.getScope())) {
-                    if (sendRequest.getGroupId() == null || sendRequest.getGroupId() == 0) {
-                        String error = "Empty group id while trying to send a message to group!";
-                        logger.error(error);
-                        return Response.ERROR(error);
-                    }
-                    dsr.setGroupId(sendRequest.getGroupId());
-                } else if ("configuration".equals(sendRequest.getScope())) {
-                    if (sendRequest.getConfigurationId() == null || sendRequest.getConfigurationId() == 0) {
-                        String error = "Empty configuration id while trying to send a message to configuration!";
-                        logger.error(error);
-                        return Response.ERROR(error);
-                    }
-                    dsr.setConfigurationId(sendRequest.getConfigurationId());
-                }
-
-                List<Device> devices = deviceDAO.getAllDevices(dsr).getItems();
-                for (Device device : devices) {
-                    Message message = new Message();
-                    message.setDeviceId(device.getId());
-                    messages.add(message);
-                }
-            } else {
-                String error = "Unknown message scope: " + sendRequest.getScope();
-                logger.error(error);
-                return Response.ERROR(error);
-            }
-
-            for (Message message : messages) {
-                message.setMessage(sendRequest.getMessage());
-                message.setTs(System.currentTimeMillis());
-                sendSingleMessage(message);
-            }
-
-            return Response.OK();
+            return PushService.dispatch(deviceDAO, sendRequest.getScope(), sendRequest.getDeviceNumber(),
+                    sendRequest.getGroupId(), sendRequest.getConfigurationId(),
+                    device -> sendSingleMessage(sendRequest, device)) ? Response.OK() : Response.ERROR();
+        } catch (SecurityException e) {
+            return Response.PERMISSION_DENIED();
         } catch (Exception e) {
             logger.error("Unexpected error when sending a message", e);
             return Response.ERROR();
         }
     }
 
-    private boolean sendSingleMessage(Message message) {
-         try {
-             this.messagingDAO.insertMessage(message);
+    private void sendSingleMessage(SendRequest request, Device device) {
+        Message message = new Message();
+        message.setDeviceId(device.getId());
+        message.setMessage(request.getMessage());
+        message.setTs(System.currentTimeMillis());
+        messagingDAO.insertMessage(message);
 
-             PushMessage pushMessage = new PushMessage();
-             pushMessage.setDeviceId(message.getDeviceId());
-             pushMessage.setPayload("{\"id\":" + message.getId() + ",\"text\":\""
-                     + StringUtil.jsonEscape(message.getMessage().trim()) + "\"}");
-             pushMessage.setMessageType("textMessage");
+        PushMessage pushMessage = new PushMessage();
+        pushMessage.setDeviceId(message.getDeviceId());
+        pushMessage.setPayload("{\"id\":" + message.getId() + ",\"text\":\""
+                + StringUtil.jsonEscape(message.getMessage().trim()) + "\"}");
+        pushMessage.setMessageType("textMessage");
 
-             this.pushService.send(pushMessage);
-
-             return true;
-
-         } catch (Exception e) {
-             logger.error("Unexpected error when sending a message to " + message.getDeviceId(), e);
-             return false;
-         }
+        pushService.send(pushMessage, device);
     }
 
     // =================================================================================================================
@@ -278,9 +219,7 @@ public class MessagingResource {
     @Produces(MediaType.APPLICATION_JSON)
     public Response removeDevice(@PathParam("id")
         @Parameter(description = "Message ID", schema = @Schema(type = "integer")) Integer id) {
-        final boolean canSendMessages = SecurityContext.get().hasPermission("plugin_messaging_delete");
-
-        if (!(canSendMessages)) {
+        if (!SecurityContext.get().hasPermission("plugin_messaging_delete")) {
             logger.error("Unauthorized attempt to delete message",
                     SecurityException.onCustomerDataAccessViolation(id, "message"));
             return Response.PERMISSION_DENIED();

@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import {
   DialogBase,
@@ -16,6 +16,7 @@ import { TConfigurationCopyForm } from '../../types/configuration-copy-form.type
   selector: 'core-configuration-copy-dialog',
   templateUrl: './configuration-copy-dialog.html',
   styleUrl: './configuration-copy-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TextInputComponent,
     TextAreaInputComponent,

@@ -7,6 +7,7 @@ import {
   InputSignal,
   signal,
   WritableSignal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { ControlValueAccessor, FormControl, NG_VALUE_ACCESSOR, NgControl } from '@angular/forms';
 import { BaseComponent } from './component';
@@ -14,6 +15,7 @@ import { BaseComponent } from './component';
 @Component({
   selector: 'hmdm-base-control-value-accessor',
   template: '',
+  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,

@@ -1,4 +1,4 @@
-import { Component, effect, inject } from '@angular/core';
+import { Component, effect, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatDivider } from '@angular/material/divider';
 import {
@@ -23,6 +23,7 @@ import { GeneralSettingsFacadeService } from '../../services/general-settings-fa
   selector: 'core-general-settings',
   templateUrl: './general-settings.html',
   styleUrl: './general-settings.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatCardModule,
     TranslatePipe,

@@ -1,4 +1,4 @@
-import { Component, inject, input, InputSignal } from '@angular/core';
+import { Component, inject, input, InputSignal, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { BaseComponent, Checkbox, Selector, TextInputComponent, TranslatePipe } from 'hmdm-ui-kit';
 import { ConfigurationService } from '../../../shared/services/configuration.service';
@@ -11,6 +11,7 @@ import { ALERT_LEVEL_OPTIONS } from '../../../entity/user/constants/alert-level.
   selector: 'core-user-form',
   templateUrl: './user-form.html',
   styleUrl: './user-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ReactiveFormsModule, TextInputComponent, TranslatePipe, Checkbox, Selector],
 })
 export class UserForm extends BaseComponent {

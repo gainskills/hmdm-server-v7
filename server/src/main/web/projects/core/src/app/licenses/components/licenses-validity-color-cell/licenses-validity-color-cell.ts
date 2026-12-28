@@ -1,12 +1,13 @@
-import {Component, computed, Signal} from '@angular/core';
-import {BaseCellRenderer} from 'hmdm-ui-kit';
-import {TLicensesRestDTO} from '../../types/licenses-rest-dto.type';
-import {isLicenseValid, LICENSE_STATUS} from '../../const/license-status.const';
+import { Component, computed, Signal, ChangeDetectionStrategy } from '@angular/core';
+import { BaseCellRenderer } from 'hmdm-ui-kit';
+import { TLicensesRestDTO } from '../../types/licenses-rest-dto.type';
+import { isLicenseValid, LICENSE_STATUS } from '../../const/license-status.const';
 
 @Component({
   selector: 'core-licenses-validity-color-cell',
   imports: [],
   templateUrl: './licenses-validity-color-cell.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './licenses-validity-color-cell.scss',
 })
 export class LicensesValidityColorCell extends BaseCellRenderer<TLicensesRestDTO> {

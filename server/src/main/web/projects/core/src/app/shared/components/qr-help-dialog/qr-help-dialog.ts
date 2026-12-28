@@ -1,10 +1,11 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { DialogBase, DialogTemplate, MatButtonModule, TranslatePipe } from 'hmdm-ui-kit';
 
 @Component({
   selector: 'core-qr-help-dialog',
   templateUrl: './qr-help-dialog.html',
   styleUrl: './qr-help-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DialogTemplate, TranslatePipe, MatButtonModule],
 })
 export class QrHelpDialog extends DialogBase {

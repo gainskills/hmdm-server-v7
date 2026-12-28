@@ -23,6 +23,7 @@ package com.hmdm.persistence;
 
 import com.google.inject.Inject;
 
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -38,7 +39,6 @@ import com.hmdm.persistence.mapper.ApplicationMapper;
 import com.hmdm.persistence.domain.ConfigurationApplicationParameters;
 import com.hmdm.persistence.mapper.ConfigurationMapper;
 import com.hmdm.security.SecurityException;
-import com.hmdm.util.CryptoUtil;
 import org.mybatis.guice.transactional.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -117,8 +117,13 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
         });
     }
 
-    @Transactional
     public void updateConfiguration(Configuration config) {
+        updateConfigurationRecords(config);
+        eventService.fireEvent(new ConfigurationUpdatedEvent(config.getId()));
+    }
+
+    @Transactional
+    protected void updateConfigurationRecords(Configuration config) {
         updateRecord(
                 config,
                 this.mapper::getConfigurationById,
@@ -156,8 +161,6 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
                         });
                         this.mapper.insertConfigurationFiles(configuration.getId(), files);
                     }
-
-                    this.eventService.fireEvent(new ConfigurationUpdatedEvent(configuration.getId()));
                 },
                 SecurityException::onConfigurationAccessViolation
         );
@@ -170,20 +173,20 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
     private void validateConfigurationReferences(Configuration configuration) {
         final int customerId = configuration.getCustomerId();
         final Set<Integer> appIds = new LinkedHashSet<>();
-        final Set<Integer> appVersionIds = new LinkedHashSet<>();
+        final var versionOwners = new HashMap<Integer, Integer>();
         final Set<Integer> fileIds = new LinkedHashSet<>();
 
         if (configuration.getMainAppId() != null) {
             if (configuration.getMainAppId() <= 0) {
                 throw SecurityException.onApplicationVersionAccessViolation(0);
             }
-            appVersionIds.add(configuration.getMainAppId());
+            versionOwners.put(configuration.getMainAppId(), null);
         }
         if (configuration.getContentAppId() != null) {
             if (configuration.getContentAppId() <= 0) {
                 throw SecurityException.onApplicationVersionAccessViolation(0);
             }
-            appVersionIds.add(configuration.getContentAppId());
+            versionOwners.put(configuration.getContentAppId(), null);
         }
         if (configuration.getApplications() != null) {
             for (Application app : configuration.getApplications()) {
@@ -196,7 +199,10 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
                     if (versionId <= 0) {
                         throw SecurityException.onApplicationVersionAccessViolation(0);
                     }
-                    appVersionIds.add(versionId);
+                    Integer previous = versionOwners.put(versionId, app.getId());
+                    if (previous != null && !previous.equals(app.getId())) {
+                        throw SecurityException.onApplicationVersionAccessViolation(versionId);
+                    }
                 }
             }
         }
@@ -229,9 +235,17 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
                 && this.mapper.countAccessibleApplications(customerId, appIds.toArray(Integer[]::new)) != appIds.size()) {
             throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "application");
         }
-        if (!appVersionIds.isEmpty()
-                && this.mapper.countAccessibleApplicationVersions(customerId, appVersionIds.toArray(Integer[]::new)) != appVersionIds.size()) {
-            throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "applicationVersion");
+        if (!versionOwners.isEmpty()) {
+            var versions = mapper.accessibleVersionOwners(customerId, versionOwners.keySet().toArray(Integer[]::new));
+            if (versions.size() != versionOwners.size()) {
+                throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "applicationVersion");
+            }
+            for (var version : versions) {
+                Integer expected = versionOwners.get(version.versionId());
+                if (expected != null && expected != version.applicationId()) {
+                    throw SecurityException.onApplicationVersionAccessViolation(version.versionId());
+                }
+            }
         }
         if (!fileIds.isEmpty()
                 && this.mapper.countOwnedFiles(customerId, fileIds.toArray(Integer[]::new)) != fileIds.size()) {

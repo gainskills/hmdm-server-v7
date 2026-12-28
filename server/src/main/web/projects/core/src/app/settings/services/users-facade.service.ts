@@ -1,5 +1,5 @@
 import { computed, effect, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
-import { finalize, forkJoin, map, Observable, switchMap, take } from 'rxjs';
+import { finalize, forkJoin, map, Observable, Subscription, switchMap, take } from 'rxjs';
 import { TOption } from 'hmdm-ui-kit';
 import { TRoleDTO } from '../../entity/role/types/role-dto.type';
 import { UserService } from '../../entity/user/services/user.service';
@@ -21,6 +21,7 @@ export class UsersFacadeService {
   private readonly _users: WritableSignal<TUserDTO[]> = signal([]);
   private readonly _userRoles: WritableSignal<TRoleDTO[]> = signal([]);
   private searchterm: string = '';
+  private activeSearch?: Subscription;
   private generation = 0;
   private lastUserKey: string | null = null;
 
@@ -68,8 +69,9 @@ export class UsersFacadeService {
 
   searchUsers(): void {
     const gen = this.generation;
+    this.activeSearch?.unsubscribe();
     this.isLoadingUsers.set(true);
-    this.userService
+    this.activeSearch = this.userService
       .searchUsers(this.searchterm)
       .pipe(
         take(1),

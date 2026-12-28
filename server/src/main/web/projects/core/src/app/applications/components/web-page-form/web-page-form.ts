@@ -6,6 +6,7 @@ import {
   OnInit,
   output,
   OutputEmitterRef,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { BaseComponent, Checkbox, TextInputComponent, TranslatePipe } from 'hmdm-ui-kit';
@@ -18,6 +19,7 @@ import { TApplicationWebValue } from '../../types/application-form.type';
   selector: 'core-web-page-form',
   templateUrl: './web-page-form.html',
   styleUrl: './web-page-form.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [Checkbox, ReactiveFormsModule, TextInputComponent, TranslatePipe],
 })
 export class WebPageForm extends BaseComponent implements OnInit {

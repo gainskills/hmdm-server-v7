@@ -1,16 +1,23 @@
-import {Component, inject, OnInit, signal, WritableSignal} from '@angular/core';
-import {BaseComponent, LoaderDirective, SearchContainer} from 'hmdm-ui-kit';
-import {FormControl} from '@angular/forms';
-import {AlertsConfigFacadeService} from '../../services/alerts-config-facade.service';
-import {MatCard, MatCardContent, MatCardTitle} from '@angular/material/card';
-import {MatDivider} from '@angular/material/divider';
-import {TranslatePipe} from '@ngx-translate/core';
-import {AlertsTable} from '../../components/alerts-table/alerts-table';
-import {AlertsForm} from '../../components/alerts-form/alerts-form';
-import {AlertsFormConfig} from '../../configuration/alerts-form.config';
-import {TAlertBodyDTO} from '../../../entity/alert/types/alert-body-dto.type';
-import {debounceTime, distinctUntilChanged, skip} from 'rxjs';
-import {PageEvent} from '@angular/material/paginator';
+import {
+  Component,
+  inject,
+  OnInit,
+  signal,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+import { BaseComponent, LoaderDirective, SearchContainer } from 'hmdm-ui-kit';
+import { FormControl } from '@angular/forms';
+import { AlertsConfigFacadeService } from '../../services/alerts-config-facade.service';
+import { MatCard, MatCardContent, MatCardTitle } from '@angular/material/card';
+import { MatDivider } from '@angular/material/divider';
+import { TranslatePipe } from '@ngx-translate/core';
+import { AlertsTable } from '../../components/alerts-table/alerts-table';
+import { AlertsForm } from '../../components/alerts-form/alerts-form';
+import { AlertsFormConfig } from '../../configuration/alerts-form.config';
+import { TAlertBodyDTO } from '../../../entity/alert/types/alert-body-dto.type';
+import { debounceTime, distinctUntilChanged, skip } from 'rxjs';
+import { PageEvent } from '@angular/material/paginator';
 
 @Component({
   selector: 'core-alerts',
@@ -23,9 +30,10 @@ import {PageEvent} from '@angular/material/paginator';
     LoaderDirective,
     MatDivider,
     AlertsTable,
-    AlertsForm
+    AlertsForm,
   ],
   templateUrl: './alerts.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './alerts.scss',
 })
 export class Alerts extends BaseComponent implements OnInit {
@@ -43,22 +51,24 @@ export class Alerts extends BaseComponent implements OnInit {
     this.searchAlerts();
 
     this.activeFiltersCnt.set(
-      Object.values(this.alertsFormGroup.getRawValue()).filter((value) =>
-        Boolean(value) || value === 0).length,
+      Object.values(this.alertsFormGroup.getRawValue()).filter(
+        (value) => Boolean(value) || value === 0,
+      ).length,
     );
 
     this.alertsFormGroup.valueChanges.pipe(this.untilDestroyed()).subscribe(() => {
       this.activeFiltersCnt.set(
-        Object.values(this.alertsFormGroup.getRawValue()).filter((value) =>
-          Boolean(value) || value === 0).length,
+        Object.values(this.alertsFormGroup.getRawValue()).filter(
+          (value) => Boolean(value) || value === 0,
+        ).length,
       );
     });
 
-    this.alertSearchControl.valueChanges.pipe(
-      skip(1), this.untilDestroyed(), debounceTime(500), distinctUntilChanged()
-    ).subscribe(() => {
-      this.searchAlerts();
-    })
+    this.alertSearchControl.valueChanges
+      .pipe(skip(1), this.untilDestroyed(), debounceTime(500), distinctUntilChanged())
+      .subscribe(() => {
+        this.searchAlerts();
+      });
   }
 
   pageChanged(e: PageEvent) {
@@ -72,7 +82,7 @@ export class Alerts extends BaseComponent implements OnInit {
       dateTo: formValues.date?.end ? formValues.date.end.getTime() : null,
       severity: formValues.severity || 10,
       sortValue: 'createTime',
-      export: false
+      export: false,
     });
   }
 
@@ -91,8 +101,8 @@ export class Alerts extends BaseComponent implements OnInit {
         dateTo: formValues.date?.end ? formValues.date.end.getTime() : null,
         severity: formValues.severity || 10,
         sortValue: 'createTime',
-        export: false
-      }
+        export: false,
+      };
     }
 
     this.alertsService.getAlerts(preparedBody);

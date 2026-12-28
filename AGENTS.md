@@ -1,6 +1,6 @@
 # Headwind MDM Server v7
 
-This repository contains the Java 21 backend, Tomcat 10.1+ / Tomcat 11 WARs (preferring current production releases) and Angular 20 web console for Headwind MDM. Maven builds the server and plugins. PostgreSQL stores the data and Liquibase manages migrations.
+This repository contains the Java 21 backend, Tomcat 10.1+ / Tomcat 11 WARs (preferring current production releases) and Angular 22 web console for Headwind MDM. Maven builds the server and plugins. PostgreSQL stores the data and Liquibase manages migrations.
 
 ## Work within the request
 
@@ -16,6 +16,7 @@ For implementation and review, use the repository skill [hmdm-v7](.agents/skills
 - Preserve customer isolation, permission checks, secret handling and cross-cutting consistency. Validate ownership of client-supplied foreign IDs at the DAO layer, resolve optional Tomcat context parameters consistently, use native PEM TLS across Tomcat 10.1+/11 and MQTT, and keep sensitive data out of logs, audit trails and process arguments.
 - Protect deployed Android clients and both embedded and standalone plugins (including standalone `web.xml`, `Initializer`, non-ROOT context paths and shared-library contracts). Before narrowing public behavior, check callers in this checkout, on `main` and in available external binaries. Confirm user-visible or external contract changes with the user first. Report unavailable binaries.
 - Edit source files. Inspect generated WARs, JARs, `server/target/context.xml` and `target/shared-libs/` when verifying packaging.
+- For performance work, check query counts, batch and queue bounds, overload behavior and shutdown. Distinguish measured results from estimates. Profile representative workloads before adding parallelism or hardware-specific acceleration.
 
 ## Verify the outcome
 

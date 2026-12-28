@@ -1,4 +1,4 @@
-import { TOption } from '../../../../../../../../../../server/src/main/web/projects/hmdm-ui-kit/src/public-api';
+import type { TOption } from 'hmdm-ui-kit';
 
 export const SETTINGS_INTERVAL_OPTIONS: TOption<number>[] = [
   { value: 15, viewValue: 'plugin.deviceinfo.intervalMins.option.1' },
