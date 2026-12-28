@@ -204,17 +204,55 @@ The first build takes 10-30 minutes, you should get a **BUILD SUCCESS** message 
 
 Run IntelliJ IDEA from the Windows start menu, and open the `C:\Projects\hmdm-server-v7` directory.
 
+### Integrate the deployment script
+
+In IntelliJ IDEA main menu, open **File → Settings → Tools → External Tools → +**.
+
+Name: **Deploy to Tomcat**
+
+Program: **cmd.exe**
+
+Arguments: **/c dev-win\deploy-war.bat**
+
+Working directory: **\$ProjectFileDir\$**
+
 ### Create the remote debug configuration
 
-In IntelliJ IDEA, open **Run → Edit Configurations → + → Remote JVM Debug**.
+In IntelliJ IDEA main menu, open **Run → Edit Configurations → + → Remote JVM Debug**.
 
-Debugger mode: **Attach to remote JVM**
+Name: **Tomcat**
 
-Transport; **Socket**
-
-Host: **localhost**
-
-Port: **5005**
+Leave all fields as default (Debugger mode: **Attach to remote JVM**, Transport: **Socket**, Host: **localhost**, Port: **5005**).
 
 Use module classpath: **server**
+
+Before Launch: 
+
+- Run Maven Goal
+
+```
+    install -DskipTests
+```
+
+- Run External Tool
+
+``` 
+    Deploy to Tomcat
+```
+
+### 8. HotSwap - update code without redeploying (optional)
+
+To speed up deployment, open **Settings → Build, Execution, Deployment → Debugger → HotSwap**, and set **Reload classes after compilation → Always**.
+
+After changing the code during the debug session, click **Ctrl-F9** to compile updated classes and upload them to the active JVM.
+
+### Launch project in IntelliJ IDEA
+
+Click `Debug`. 
+
+*If you get an error "Project SDK is not configured", click "Configure" and choose the SDK.*
+
+The first build may take a long time, subsequent runs must be faster.
+
+Once the deployment finishes, you'll see that the debug session is active. Open **http://localhost:8080** in the browser window to start debugging. Breakpoints and other debug options should work.
 
