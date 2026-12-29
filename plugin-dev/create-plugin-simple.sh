@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Creates a new Headwind MDM plugin from the template in templates/simple
-# and adds it to plugins/pom.xml and server/pom.xml.
+# and adds it to plugins/pom.xml and server/pom.xml (commented out for the war packaging).
 #
 # Usage: plugin-dev/create-plugin-simple.sh
 #
@@ -103,6 +103,16 @@ while true; do
     echo "The icon id must contain only lowercase Latin letters, digits and underscores."
 done
 
+while true; do
+    read -r -p "Enter the plugin packaging option (defaults to war): " PLUGIN_PACKAGING
+    PLUGIN_PACKAGING="$(trim "$PLUGIN_PACKAGING" | tr '[:upper:]' '[:lower:]')"
+    [ -n "$PLUGIN_PACKAGING" ] || PLUGIN_PACKAGING="war"
+    case "$PLUGIN_PACKAGING" in
+        war|jar) break ;;
+    esac
+    echo "The packaging option must be war or jar."
+done
+
 if ask_yes_no "Does the plugin have an action for a single device in the list?"; then
     DEVICE_ACTION=1
 else
@@ -152,6 +162,7 @@ echo "  Identifier:                    $PLUGIN_ID"
 echo "  Description:                   $PLUGIN_DESCRIPTION"
 echo "  Name:                          $PLUGIN_NAME"
 echo "  Icon:                          $PLUGIN_ICON"
+echo "  Packaging:                     $PLUGIN_PACKAGING"
 echo "  Action for a device:           $(yes_no $DEVICE_ACTION)"
 echo "  Settings page:                 $(yes_no $HAS_SETTINGS)"
 echo "  Separate settings permission:  $(yes_no $SETTINGS_PERMISSION_REQUIRED)"
@@ -207,6 +218,7 @@ export P_CLASS="$PLUGIN_CLASS"
 export P_NAME="$PLUGIN_NAME"
 export P_DESCRIPTION="$PLUGIN_DESCRIPTION"
 export P_ICON="$PLUGIN_ICON"
+export P_PACKAGING="$PLUGIN_PACKAGING"
 export P_PORT="$DEV_PORT"
 export P_DATE="$(date '+%d.%m.%Y-%H:%M')"
 export P_HAS_SETTINGS="$HAS_SETTINGS_SQL"
@@ -227,6 +239,7 @@ find "$PLUGIN_DIR" -type f ! -name '*.ico' -print0 | xargs -0 perl -0pi -e '
     s/__PLUGIN_NAME__/$ENV{P_NAME}/g;
     s/__PLUGIN_DESCRIPTION__/$ENV{P_DESCRIPTION}/g;
     s/__PLUGIN_ICON__/$ENV{P_ICON}/g;
+    s/__PLUGIN_PACKAGING__/$ENV{P_PACKAGING}/g;
     s/__DEV_PORT__/$ENV{P_PORT}/g;
     s/__CHANGESET_DATE__/$ENV{P_DATE}/g;
     s/__HAS_SETTINGS__/$ENV{P_HAS_SETTINGS}/g;
@@ -256,8 +269,12 @@ add_before_marker() {
 }
 
 add_before_marker "$PLUGINS_POM" "modules" "<module>$PLUGIN_ID</module>"
-add_before_marker "$SERVER_POM" "dependencies" \
-    "<dependency><groupId>com.hmdm.plugin</groupId><artifactId>$PLUGIN_ID</artifactId><version>0.1.0</version><scope>runtime</scope></dependency>"
+SERVER_DEPENDENCY="<dependency><groupId>com.hmdm.plugin</groupId><artifactId>$PLUGIN_ID</artifactId><version>0.1.0</version><scope>runtime</scope></dependency>"
+# A WAR plugin is deployed separately, so its dependency is not active
+if [ "$PLUGIN_PACKAGING" = war ]; then
+    SERVER_DEPENDENCY="<!-- $SERVER_DEPENDENCY -->"
+fi
+add_before_marker "$SERVER_POM" "dependencies" "$SERVER_DEPENDENCY"
 
 echo
 echo "The plugin is created: $PLUGIN_DIR"
