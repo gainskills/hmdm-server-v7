@@ -61,3 +61,5 @@ Existing deployed Android launchers may omit `X-Request-Signature` on `/public/s
 ## Background workload limits
 
 Keep the shared executor bounded. Check the rejection path before acknowledging an upload. Reserve inline fallback (submitWrite) for finite database writes with a captured actor and customer. Never run MQTT loops or arbitrary event listeners in the request thread. Test saturation and shutdown.
+
+Use `SecurityContext.callAs` for synchronous application code that needs a temporary user. Its Java 25 scoped binding restores the previous context on return or exception. Keep `init`, `get`, and `release` behavior for external plugin code; do not wrap extension callbacks in a binding that would hide their legacy context changes. Pass actor and tenant explicitly across asynchronous boundaries. Avoid preview APIs in WARs. Profile latency and database waits before changing Tomcat's request executor.

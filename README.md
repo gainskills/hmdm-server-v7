@@ -21,8 +21,8 @@ Android devices.
 
 In this major release, we have updated the technology stack by migrating 
 to modern, actively maintained platforms and libraries:
- - Java (OpenJDK 21)
- - Tomcat 11 (preferred) or 10.1 with current security updates
+ - Java (OpenJDK 25; required on server and standalone plugin hosts)
+ - Tomcat 11 with current security updates (required on server and standalone plugin hosts)
  - Angular 22
 
 **Improved Plugin system.** In this version, plugins can be developed 
@@ -54,6 +54,47 @@ Here's the deployment workflow:
 Run `./release.sh` from a configured checkout to create a [deployment ZIP](BUILD.md#release-archive)
 for [Ubuntu or a custom Docker image](install/README.md).
 
+## Security configuration
+
+Set these optional `<Parameter>` entries inside the deployed core application's
+Tomcat `<Context>` (`conf/Catalina/localhost/ROOT.xml` for a root deployment,
+or `mdm.xml` for `/mdm`). See the [deployment template](install/context_template.xml)
+for the full set of parameters. Adapt the example addresses before enabling the
+filters, and restart Tomcat after editing the descriptor.
+
+```xml
+<Parameter name="proxy.addresses" value="192.0.2.10"/>
+<Parameter name="proxy.ip.header" value="X-Real-IP"/>
+<Parameter name="device.allowed.address" value="198.51.100.0/24,203.0.113.20"/>
+<Parameter name="ui.allowed.address" value="203.0.113.20"/>
+```
+
+| Parameter | What it controls |
+| --- | --- |
+| `proxy.addresses` | Comma-separated IP addresses of trusted reverse proxies as seen by Tomcat. Headwind also trusts forwarding headers when the peer address matches the connector's local address. |
+| `proxy.ip.header` | Header used to identify the client for IP checks and application reporting. Defaults to `X-Real-IP`. If the header is absent or blank, Headwind uses the connection's peer address. |
+| `device.allowed.address` | Comma-separated IP addresses or CIDR ranges for the core `/rest/public/*` routes, device notification and long-polling requests, and `/files/*` downloads. The public REST filter also covers panel endpoints under `/rest/public/*`, such as login. |
+| `ui.allowed.address` | Comma-separated IP addresses or CIDR ranges for the panel, including panel-only public endpoints and the core private REST API. Set network rules separately for any standalone plugin routes with their own access controls. |
+
+An unset or empty allowlist adds no IP restriction. If you enable both lists,
+include administrators' addresses in both so they can sign in. Test panel login,
+device sync and APK downloads from allowed and disallowed networks before rollout.
+
+At the trusted proxy, overwrite the selected header with the verified client IP
+and restrict direct access to Tomcat where practical. If using `X-Forwarded-For`,
+Headwind reads its first entry, so rebuild the header at the trust boundary and
+ensure the first entry is the verified client IP. Keep HTTPS enabled for the
+panel and device API.
+
+For exposed MQTT, keep authentication enabled (`mqtt.auth=1`) and use TLS.
+Embedded MQTT uses an `ssl://` value for `mqtt.server.uri` with the Tomcat-readable
+`ssl.pem.key.path` and `ssl.pem.cert.path` parameters. Configure authentication,
+TLS and network access on the broker itself in [external Mosquitto mode](install/mosquitto/README.md).
+The HTTP allowlists do not apply to MQTT. Embedded Artemis caps the broker idle
+timeout at a nominal 16 minutes; external brokers enforce their own timeouts.
+If devices use HTTP long polling, keep the reverse proxy's upstream read timeout
+above `polling.timeout` (60 seconds by default).
+
 ## Frontend development
 
 The Angular shell loads plugins through Native Federation. With the backend
@@ -84,8 +125,7 @@ Back up PostgreSQL and your installation first. For Ubuntu installations on
 Tomcat 9, review the [upgrade instructions](BUILD.md#upgrading-an-existing-installation)
 and run `sudo bash migrate.sh` from the built release directory. Migration installs
 Tomcat 11 and backs up the old connector configuration. Review HTTPS settings
-and keep AJP disabled. Fresh installs can use the distribution's Tomcat 10.1
-when Tomcat 11 is unavailable.
+and keep AJP disabled.
 
 ## Features
 

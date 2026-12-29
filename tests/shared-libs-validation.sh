@@ -1,4 +1,5 @@
 #!/bin/bash
+# Exercise the production checker against disposable staged and installed JAR lists.
 set -eu
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)

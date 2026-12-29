@@ -71,7 +71,7 @@ ambiguous old numbers without marking messages delivered.
   recorded under `POST /rest/private/plugin/main/disabled` when audit is enabled.
 
 For Let's Encrypt renewals, keep Python 3 installed so the renewal script can inspect
-the active connector in Tomcat's `conf/server.xml`. Both Tomcat 10.1+/11 HTTPS and
+the active connector in Tomcat's `conf/server.xml`. Both Tomcat 11 HTTPS and
 embedded MQTT TLS use native PEM files installed atomically in `$TOMCAT_HOME/ssl/`
 (`<domain>.key.pem` at `0640` and `<domain>.fullchain.pem` at `0644`), referenced by
 `certificateKeyFile` and `certificateFile` without `keytool` or JKS keystores.
@@ -103,20 +103,23 @@ for Tomcat context settings and a delivery check.
 ### 1. Install required software
 
     sudo apt update
-    sudo apt install -y openjdk-21-jdk maven postgresql certbot python3
+    sudo apt install -y openjdk-25-jdk-headless maven postgresql certbot python3
 
-JDK 21 is the baseline for builds and deployment. Use Maven 3.10.x when
+JDK 25 is the minimum for builds and deployment. Use Maven 3.10.x when
 verifying build-tool changes; JDK 27 is also a build compatibility target.
 Check `mvn -version` to confirm which JDK Maven is using. If the distribution
 packages an older Maven, install [Maven 3.10.x](https://maven.apache.org/download.cgi)
-separately for those checks. The reactor still compiles with `--release 21`
+separately for those checks. The reactor compiles with `--release 25`
 on newer JDKs.
 
-Prefer a current [Tomcat 11.0.x release](https://tomcat.apache.org/download-11.cgi).
-The installer offers to install Tomcat if missing. It selects `tomcat11` when
-available from apt, otherwise `tomcat10` (10.1 on Ubuntu 24.04). Installing
-PostgreSQL alone leaves Tomcat untouched. The Tomcat 9 migration downloads
-Tomcat 11 and installs `tomcat11.service`.
+Install a current [Tomcat 11.0.x release](https://tomcat.apache.org/download-11.cgi).
+The installer can install `tomcat11` when available from apt. Otherwise install
+Apache Tomcat 11 and configure its systemd service before running the installer.
+For a distribution archive under `/var/lib/tomcat11`, use `tomcat11.service`
+as a template and set its `JAVA_HOME` to the installed JDK. The Tomcat 9 migration downloads
+Tomcat 11 and installs `tomcat11.service` with an explicit `JAVA_HOME`. See the
+[migration instructions](install/README.md#ubuntu-2404-or-later) if your package
+repository does not supply Java 25.
 
 On each host, compare the running version in the latest startup log with the
 Apache release or distribution security updates. Headwind uses HTTP(S). Keep
@@ -224,6 +227,9 @@ Restart after federation config changes; `pnpm run start:clean` resets shell cac
 #### Release archive
 
 After step 4, run `./release.sh` from the repository root with Bash and Python 3.8+.
+The script selects a JDK 25 or later using `JAVA_HOME`, the JDK behind `java`
+on `PATH`, then macOS (Homebrew or `java_home`) or Linux (`/usr/lib/jvm`)
+discovery. For a JDK installed elsewhere, set `JAVA_HOME` explicitly.
 It runs `mvn clean install -Pfrontend`, validates the WAR and shared libraries,
 and writes `target/hmdm-<server-version>.zip`. Ordinary `mvn install` still
 produces `server/target/launcher.war` and `target/shared-libs/` separately.
@@ -239,7 +245,8 @@ computer using `127.0.0.1`. For development purposes, deploy the software
 on an Internet-based host, then dump the database and copy it to the 
 developer machine.*
 
-Run the installer script (as root)
+Configure and start the Tomcat systemd service with Java 25 or later, then run
+the installer script (as root):
 
     sudo ./hmdm_install.sh
 
@@ -263,14 +270,37 @@ change the password to a stronger one).
 
 ### Runtime requirements and shared libraries
 
-This build targets **Java 21** and **Tomcat 10.1+ / Tomcat 11** (Jakarta Servlet 6.0 / Jakarta EE 10,
-preferring current production releases such as `tomcat:10.1-jdk21-temurin-noble` or Tomcat 11).
+This build requires **Java 25 or later** and **Tomcat 11**
+(Jakarta Servlet 6.1 and WebSocket 2.2).
+Before deploying the WAR, configure the Tomcat service to use Java 25 and
+check the JVM version in its startup log. Apply this to standalone plugin
+hosts as well. A WAR-only update cannot install a new JVM or shared libraries.
+
+Tomcat 11 can run connector tasks on virtual threads with
+[`useVirtualThreads="true"`](https://tomcat.apache.org/tomcat-11.0-doc/config/http.html#Standard_Implementation)
+on a connector that uses its internal executor. Java 25 includes
+[JEP 491](https://openjdk.org/jeps/491), which removes monitor-related virtual
+thread pinning. Leave the executor unchanged by default: switching removes the
+platform pool's `maxThreads` limit. Before enabling it in production, compare
+request latency, PostgreSQL connection waits, and overload behavior under a
+representative workload. Keep background queue limits and async long polling.
 
 Deploy the matching `target/shared-libs` with the WAR and remove obsolete
 ActiveMQ Classic, Eclipse Paho, reload4j, `slf4j-log4j12`, and `jjwt-0.9.1.jar`
 from Tomcat's shared classpath. Keep the matching `jjwt-api`, `jjwt-impl`, and
 `jjwt-jackson` JARs supplied with the release. Logging uses SLF4J 2.0 + Logback (`logback.config`, falling back
 to the bundled `logback.xml`). Restart Tomcat after changing libraries or context settings.
+
+Keep both `commons-collections-3.2.2.jar` and `commons-collections4-4.5.0.jar` from
+this release. Artemis and BeanUtils use the older package namespace. For Docker,
+rebuild the image with the matching `lib/` and WAR and check for mounts hiding
+the image's libraries. `release.sh` tests Artemis against the staged libraries
+using the JDK selected for Maven. To run the check separately, set `JAVA_HOME`
+to the build JDK and run:
+
+```bash
+"${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp 'target/shared-libs/*' tests/SharedLibraries.java
+```
 
 Before changing Tomcat, the installer checks both the release libraries and Tomcat's
 `lib` directory for obsolete dependencies and conflicting numeric versions of the
@@ -347,7 +377,7 @@ stream test logs to the console while debugging.
 Set `HMDM_TEST_PG_URL` to a PostgreSQL JDBC URL for a test database before running
 `mvn package -Dsurefire.timeout=120` to include the device group, Device Log and
 push schedule mapper tests and index definition checks. These tests use
-session-local temporary tables. Run `bash tests/check-shared-libs.sh`, `bash tests/installer-preflight.sh`, and
+session-local temporary tables. Run `bash tests/shared-libs-validation.sh`, `bash tests/installer-preflight.sh`, and
 `bash tests/deployment.sh` to check shared-library exclusions, installer preflights,
 migration and updater behavior using private fixtures and stubbed host commands.
 Run `bash tests/https-renewal.sh` with OpenSSL and Python 3 to exercise native PEM
