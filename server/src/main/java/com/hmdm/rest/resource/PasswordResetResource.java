@@ -99,18 +99,17 @@ public class PasswordResetResource {
                 return Response.ERROR("error.user.not.found");
             }
 
-            SecurityContext.init(user);
-            Settings settings = Optional.ofNullable(this.commonDAO.getSettings()).orElse(new Settings());
-            settings.setSingleCustomer(unsecureDAO.isSingleCustomer());
-            if (!settings.isSingleCustomer()) {
-                this.commonDAO.loadCustomerSettings(settings);
-            }
-            return Response.OK(settings);
+            return SecurityContext.callAs(user, () -> {
+                Settings settings = Optional.ofNullable(this.commonDAO.getSettings()).orElse(new Settings());
+                settings.setSingleCustomer(unsecureDAO.isSingleCustomer());
+                if (!settings.isSingleCustomer()) {
+                    this.commonDAO.loadCustomerSettings(settings);
+                }
+                return Response.OK(settings);
+            });
         } catch (Exception e) {
             logger.error("Unexpected error when getting the settings for customer", e);
             return Response.INTERNAL_ERROR();
-        } finally {
-            SecurityContext.release();
         }
     }
 

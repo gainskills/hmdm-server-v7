@@ -510,6 +510,51 @@ describe('Frontend security & stability fixes', () => {
     httpMock.verify();
   });
 
+  it('ignores a license-key refresh that completes after reset()', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
+    });
+    const service = TestBed.inject(LicenseService);
+    const http = TestBed.inject(HttpTestingController);
+    const url = 'rest/public/plugin-license/key';
+
+    service.refreshLicenses();
+    const stale = http.expectOne(url);
+    service.reset();
+    stale.flush({ status: 'OK', data: { id: 1, devices: 5 } });
+
+    expect(service.pluginLicenseKeyData()).toBeNull();
+    http.verify();
+  });
+
+  it('keeps the current license key when previous-session requests finish', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
+    });
+    const service = TestBed.inject(LicenseService);
+    const http = TestBed.inject(HttpTestingController);
+    const url = 'rest/public/plugin-license/key';
+    const current = { id: 2, valid: true, expiryDays: -1, devices: 20, purchaseLink: null };
+    const oldResponse = jasmine.createSpy('old license response');
+    const oldError = jasmine.createSpy('old license error');
+
+    service.getPluginLicenseKey().subscribe(oldResponse);
+    const stale = http.expectOne(url);
+    service.getPluginLicenseKey().subscribe({ error: oldError });
+    const staleFailure = http.expectOne(url);
+
+    service.reset();
+    service.getPluginLicenseKey().subscribe();
+    http.expectOne(url).flush({ status: 'OK', data: current });
+    stale.flush({ status: 'OK', data: { ...current, id: 1 } });
+    staleFailure.flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(oldResponse).not.toHaveBeenCalled();
+    expect(oldError).not.toHaveBeenCalled();
+    expect(service.pluginLicenseKeyData()).toEqual(current);
+    http.verify();
+  });
+
   it('ignores stale in-flight LicenseService response after reset()', () => {
     const originalPlugins = (window as any).__DYNPLUGINS__;
     (window as any).__DYNPLUGINS__ = [{ identifier: 'audit' }];

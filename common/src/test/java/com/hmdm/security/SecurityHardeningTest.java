@@ -23,6 +23,27 @@ import static org.junit.jupiter.api.Assertions.*;
 class SecurityHardeningTest {
 
     @Test
+    void scopedUserDoesNotEscapeAndRestoresLegacyContext() {
+        User user = new User();
+        user.setCustomerId(20);
+        SecurityContext.init(10);
+        try {
+            var previous = SecurityContext.get();
+            assertSame(user, SecurityContext.callAs(user, () -> SecurityContext.get().getCurrentUser().orElseThrow()));
+            assertSame(previous, SecurityContext.get());
+            var failure = new java.io.IOException("request failed");
+            assertSame(failure, assertThrows(java.io.IOException.class, () -> SecurityContext.callAs(user, () -> {
+                assertEquals(20, SecurityContext.get().getCurrentCustomerId().orElseThrow());
+                throw failure;
+            })));
+            assertSame(previous, SecurityContext.get());
+        } finally {
+            SecurityContext.release();
+        }
+        assertNull(SecurityContext.get());
+    }
+
+    @Test
     void checkRequestSignatureValidatesAndFailsClosed() {
         String value = "secret-value";
         String valid = CryptoUtil.getSHA1String(value);

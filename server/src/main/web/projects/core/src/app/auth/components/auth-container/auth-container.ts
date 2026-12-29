@@ -1,4 +1,5 @@
-import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '@ngx-translate/core';
 import { RebrandingService } from 'hmdm-ui-kit';
 import { environment } from '../../../../environments/environment';
@@ -18,23 +19,20 @@ export class AuthContainer implements OnInit {
   private readonly rebrandingService = inject(RebrandingService);
   private readonly licenseService = inject(LicenseService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
-  pluginLicenseKey = this.licenseService.pluginLicenseKeyData;
   readonly rebranding = this.rebrandingService.rebranding;
   readonly currentYear = new Date().getFullYear();
   readonly logoUrl = `${environment.baseApiUrl}rest/public/brand/logo`;
 
   ngOnInit() {
-    this.licenseService.getPluginLicenseKey().subscribe({
+    this.licenseService.getPluginLicenseKey().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (value) => {
-        this.pluginLicenseKey.set(value);
         if ((value.valid && value.expiryDays != -1 && value.expiryDays <= 7) || !value.valid) {
           this.router.navigate(['/auth/missing-license']);
         }
       },
-      error: (err) => {
-        this.pluginLicenseKey.set(null);
-      },
+      error: () => {},
     });
   }
 }

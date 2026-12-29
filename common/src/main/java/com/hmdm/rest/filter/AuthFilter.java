@@ -113,17 +113,15 @@ public class AuthFilter implements Filter {
         }
 
         // Set-up the security context
+        int userId = currentUser.getId();
+        User dbUser = SecurityContext.callAs(currentUser, () -> userDAO.getUserDetails(userId));
+        if (dbUser == null || dbUser.isPasswordReset() || dbUser.getAuthToken() == null || currentUser.getAuthToken() == null ||
+                !currentUser.getAuthToken().equals(dbUser.getAuthToken())) {
+            ((HttpServletResponse)servletResponse).sendError(403);
+            return;
+        }
+        // Pass only the database user to downstream code, including external plugins.
         try {
-            SecurityContext.init(currentUser);
-            User dbUser = userDAO.getUserDetails(currentUser.getId());
-            if (dbUser == null || dbUser.isPasswordReset() || dbUser.getAuthToken() == null || currentUser.getAuthToken() == null ||
-                    !currentUser.getAuthToken().equals(dbUser.getAuthToken())) {
-                ((HttpServletResponse)servletResponse).sendError(403);
-                return;
-            }
-            // Avoid cookie-based penetration
-            // Changing user data in cookies may be used, for example, to elevate user's permissions to admin
-            SecurityContext.release();
             SecurityContext.init(dbUser);
             filterChain.doFilter(servletRequest, servletResponse);
         } finally {

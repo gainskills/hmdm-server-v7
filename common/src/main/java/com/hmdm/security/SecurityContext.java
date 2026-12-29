@@ -35,7 +35,8 @@ public class SecurityContext {
     /**
      * <p>A thread-local context.</p>
      */
-    private static ThreadLocal<SecurityContext> ctx = new ThreadLocal<>();
+    private static final ThreadLocal<SecurityContext> ctx = new ThreadLocal<>();
+    private static final ScopedValue<SecurityContext> scopedContext = ScopedValue.newInstance();
 
     /**
      * <p>A reference to current user associated with request being processed.</p>
@@ -82,7 +83,12 @@ public class SecurityContext {
     }
 
     public static SecurityContext get() {
-        return ctx.get();
+        return scopedContext.isBound() ? scopedContext.get() : ctx.get();
+    }
+
+    /** Binds a user for synchronous application code and restores the previous context on exit. */
+    public static <T, X extends Throwable> T callAs(User user, ScopedValue.CallableOp<T, X> action) throws X {
+        return ScopedValue.where(scopedContext, new SecurityContext(user)).call(action);
     }
 
     /**

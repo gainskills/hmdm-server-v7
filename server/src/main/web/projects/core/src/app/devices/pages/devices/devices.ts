@@ -117,14 +117,7 @@ export class Devices extends BaseComponent implements OnInit, OnDestroy, AfterVi
 
   ngOnInit(): void {
     if (!this.licenseService.pluginLicenseKeyData()) {
-      this.licenseService.getPluginLicenseKey().subscribe({
-        next: (value) => {
-          this.licenseService.pluginLicenseKeyData.set(value);
-        },
-        error: (err) => {
-          this.licenseService.pluginLicenseKeyData.set(null);
-        },
-      });
+      this.licenseService.getPluginLicenseKey().subscribe({ error: () => {} });
     }
 
     this.devicesFacadeService.resetLastRequest();

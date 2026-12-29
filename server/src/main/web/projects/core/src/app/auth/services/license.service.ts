@@ -1,7 +1,7 @@
-import {inject, Injectable, signal, WritableSignal} from '@angular/core';
+import {inject, Injectable, signal} from '@angular/core';
 import {HttpClient, HttpContext, HttpHeaders} from '@angular/common/http';
 import {TPluginLicenseKey} from '../types/plugin-license-key.type';
-import {catchError, forkJoin, map, Observable, of, shareReplay, take, tap} from 'rxjs';
+import {catchError, EMPTY, filter, forkJoin, map, Observable, of, shareReplay, take, tap, throwError} from 'rxjs';
 import {SKIP_ALERT, THttpResponse} from 'hmdm-ui-kit';
 import {AuthStateService} from '../../shared/services/auth-state.service';
 
@@ -10,9 +10,11 @@ export class LicenseService {
   private readonly http = inject(HttpClient);
   private readonly authStateService = inject(AuthStateService);
 
-  pluginLicenseKeyData: WritableSignal<TPluginLicenseKey | null> = signal<TPluginLicenseKey | null>(null);
+  private readonly licenseKeyData = signal<TPluginLicenseKey | null>(null);
+  readonly pluginLicenseKeyData = this.licenseKeyData.asReadonly();
   pluginLicenses = signal<Record<string, boolean>>({});
 
+  private licenseKeyGeneration = 0;
   private validPluginLicenses$: Observable<Record<string, boolean>> | null = null;
 
   private readonly pluginNames: string[] = [];
@@ -30,9 +32,10 @@ export class LicenseService {
   }
 
   reset(): void {
+    this.licenseKeyGeneration++;
     this.validPluginLicenses$ = null;
     this.pluginLicenses.set({});
-    this.pluginLicenseKeyData.set(null);
+    this.licenseKeyData.set(null);
   }
 
   private getLicenseUrlByPlugin(plugin: string): string {
@@ -40,15 +43,17 @@ export class LicenseService {
     return `plugins/${plugin}/rest/private/plugin-${plugin}/license`;
   }
 
-  private fetchPluginLicenseKey(): Observable<THttpResponse<TPluginLicenseKey>> {
+  getPluginLicenseKey(): Observable<TPluginLicenseKey> {
+    const generation = this.licenseKeyGeneration;
     return this.http.get<THttpResponse<TPluginLicenseKey>>(this.pluginLicenseKeyUrl,
     {
       context: new HttpContext().set(SKIP_ALERT, true),
-    });
-  }
-
-  getPluginLicenseKey(): Observable<TPluginLicenseKey> {
-    return this.fetchPluginLicenseKey().pipe(map(v => v.data));
+    }).pipe(
+      filter(response => generation === this.licenseKeyGeneration && response.status !== 'ERROR'),
+      map(response => response.data),
+      tap(data => this.licenseKeyData.set(data)),
+      catchError(error => generation === this.licenseKeyGeneration ? throwError(() => error) : EMPTY),
+    );
   }
 
   putPluginLicenseKey(key: string): Observable<TPluginLicenseKey> {
@@ -106,12 +111,6 @@ export class LicenseService {
     this.validPluginLicenses$ = null;
     this.getValidPluginLicenses().pipe(take(1)).subscribe();
 
-    this.fetchPluginLicenseKey()
-      .pipe(take(1))
-      .subscribe((response) => {
-        if (response.status !== 'ERROR') {
-          this.pluginLicenseKeyData.set(response.data);
-        }
-      });
+    this.getPluginLicenseKey().pipe(catchError(() => EMPTY)).subscribe();
   }
 }
