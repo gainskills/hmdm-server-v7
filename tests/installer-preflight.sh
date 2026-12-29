@@ -7,7 +7,7 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 mkdir -p install lib tomcat/lib server/target
 touch lib/example-1.jar server/target/launcher.war
-cp "$root/install/check-shared-libs.sh" "$root/install/check-mqtt-uri.py" install/
+cp "$root"/install/{check-shared-libs.sh,check-mqtt-uri.py,check-tomcat.sh} install/
 unset MQTT_SERVER_URI MQTT_DEVICE_URI MQTT_EXTERNAL SSL_PEM_CONFIG_PATH
 
 # Isolate package selection from the host's apt repositories and services.
@@ -15,14 +15,17 @@ awk '/^install_soft\(\)/ { copy=1 } copy {print} copy && /^}/ {exit}' "$root/hmd
 (
     source packages.sh
     apt() { echo "$*" >> calls; }
-    apt-cache() { [[ $2 == tomcat11 && $available == 11 ]]; }
+    apt-cache() { [[ $2 == tomcat11 && $tomcat11_available == yes ]]; }
     detect_tomcat() { :; }
-    for available in 11 10; do
-        TOMCAT_HOME=
-        : > calls
-        install_soft tomcat <<< y
-        grep -Fxq "install -y tomcat$available" calls || exit 1
-    done
+    : > calls
+    tomcat11_available=yes
+    install_soft tomcat11 <<< y
+    grep -Fxq 'install -y tomcat11' calls || exit 1
+    : > calls
+    tomcat11_available=no
+    if (install_soft tomcat11 <<< y) > output 2>&1; then exit 1; fi
+    grep -Fq 'No tomcat11 package is available' output || exit 1
+    if grep -q '^install ' calls; then exit 1; fi
     : > calls
     install_soft postgresql <<< y
     grep -Fxq 'install -y postgresql' calls || exit 1
@@ -34,7 +37,7 @@ awk '
     start && /^read / { exit }
     start { print }
 ' "$root/hmdm_install.sh" > preflight.sh
-export TOMCAT_HOME="$tmp/tomcat" TOMCAT_USER=tomcat MQTT_ADMIN_PASSWORD=
+export TOMCAT_HOME="$tmp/tomcat" TOMCAT_USER=tomcat TOMCAT_SERVICE=tomcat11 MQTT_ADMIN_PASSWORD=
 export SSL_PEM_KEY_PATH="$tmp/missing.key" SSL_PEM_CERT_PATH="$tmp/missing.crt"
 
 expect_failure() {
@@ -46,8 +49,39 @@ expect_failure() {
 }
 
 mkdir tools
+touch tomcat/lib/catalina.jar
 ln -s "$BASH" tools/bash
 ln -s "$(command -v tr)" tools/tr
+cat > tools/systemctl <<'STUB'
+#!/bin/bash
+[[ "$*" == 'show --property=MainPID --value tomcat11' ]] || exit 1
+echo "${TEST_TOMCAT_PID-123}"
+STUB
+cat > tools/readlink <<'STUB'
+#!/bin/bash
+[[ "$*" == '-f /proc/123/exe' ]] || exit 1
+echo "${0%/*}/java"
+STUB
+cat > tools/java <<'STUB'
+#!/bin/bash
+case "$*" in
+    '-version') printf 'openjdk version "%s.0.1"\n' "${TEST_JAVA_MAJOR-25}" >&2 ;;
+    "-cp ${TOMCAT_HOME}/lib/catalina.jar org.apache.catalina.util.ServerInfo")
+        printf 'Server version: Apache Tomcat/%s.0.1\n' "${TEST_TOMCAT_MAJOR-11}" ;;
+    *) exit 1 ;;
+esac
+STUB
+cat > tools/runuser <<'STUB'
+#!/bin/bash
+[[ "$1 $2 $3" == "-u $TOMCAT_USER --" ]] || exit 1
+shift 3
+"$@"
+STUB
+chmod +x tools/{systemctl,readlink,java,runuser}
+export PATH="$tmp/tools:$PATH"
+TEST_TOMCAT_PID=0 expect_failure 'Start tomcat11 with Java 25'
+TEST_JAVA_MAJOR=21 expect_failure 'Start tomcat11 with Java 25'
+TEST_TOMCAT_MAJOR=10 expect_failure 'requires Apache Tomcat 11'
 PATH="$tmp/tools" "$BASH" preflight.sh
 PATH="$tmp/tools" MQTT_DEVICE_URI=tcp://host expect_failure "Install python3"
 MQTT_SERVER_URI='tcp://[fe80::1% ]' expect_failure MQTT_SERVER_URI

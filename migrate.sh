@@ -4,7 +4,22 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 apt update
-apt install -y openjdk-21-jdk python3
+java_home=${JAVA_HOME:-}
+if [[ -z "$java_home" ]]; then
+    apt install -y openjdk-25-jdk-headless || {
+        echo "Install a Java 25 JDK and rerun with JAVA_HOME pointing to it." >&2
+        exit 1
+    }
+    java_home=$(dpkg -L openjdk-25-jdk-headless | sed -n 's|/bin/javac$||p')
+fi
+apt install -y python3
+if ! [[ "$java_home" =~ ^/[a-zA-Z0-9_./+-]+$ ]] ||
+   ! java_version=$("$java_home/bin/java" -version 2>&1) ||
+   ! [[ "$java_version" =~ (openjdk|java)\ version\ \"([1-9][0-9]*)([.\"+-]) ]] ||
+   (( BASH_REMATCH[2] < 25 )); then
+    echo "Set JAVA_HOME to a Java 25 or later installation at an absolute path without spaces or systemd special characters." >&2
+    exit 1
+fi
 
 # We do not create user because on Ubuntu 22.04 with Tomcat9 it already exists
 TOMCAT_USER=tomcat
@@ -97,8 +112,6 @@ context="$TOMCAT_DIR_NEW/conf/Catalina/localhost/$CONTEXT_NAME.xml"
 chown root:"$TOMCAT_USER" "$context"
 chmod 640 "$context"
 sed "s|_BASE_DIRECTORY_|$TOMCAT_DIR_NEW/work|g" install/logback_template.xml > "$tmp_dir/logback-hmdm.xml"
-java_home=$(dpkg -L openjdk-21-jdk-headless | sed -n 's|/bin/javac$||p')
-[[ -x "$java_home/bin/java" ]] || { echo "Missing Java 21" >&2; exit 1; }
 sed -e "s|/var/lib/tomcat11|$TOMCAT_DIR_NEW|g" -e "s|/usr/lib/jvm/default-java|$java_home|g" tomcat11.service > "$tmp_dir/tomcat11.service"
 trap 'rm -f -- "$unit"; rm -rf -- "$tmp_dir" "$TOMCAT_DIR_NEW"' EXIT
 install -m 0644 "$tmp_dir/tomcat11.service" "$unit"

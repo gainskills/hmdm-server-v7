@@ -6,9 +6,9 @@ set -euo pipefail
 TOMCAT_HOME=${default_home:-}
 if [[ -z "$TOMCAT_HOME" ]]; then
     shopt -s nullglob
-    tomcat_dirs=(/var/lib/tomcat*)
+    tomcat_dirs=(/var/lib/tomcat11*)
     if (( ${#tomcat_dirs[@]} == 0 )); then
-        echo "No Tomcat installation found under /var/lib/tomcat*" >&2
+        echo "No Tomcat 11 installation found under /var/lib/tomcat11*" >&2
         exit 1
     fi
     TOMCAT_HOME=$(printf '%s\n' "${tomcat_dirs[@]}" | sort -V | tail -n1)
@@ -49,6 +49,12 @@ if [[ "$NEW_WAR_FILE" != "$FILES_DIRECTORY/"* || "$NEW_WAR_FILE" != *.war || ! -
     echo "Refusing invalid update WAR path outside $FILES_DIRECTORY: $NEW_WAR_FILE" >&2
     exit 1
 fi
+
+# The installed standalone updater embeds the same check used by the installer.
+if ! declare -F check_tomcat >/dev/null; then
+    source "$(dirname "$0")/install/check-tomcat.sh"
+fi
+check_tomcat
 
 echo "Version to install: $NEW_WAR_FILE"
 echo "Destination: $WAR_FILE"

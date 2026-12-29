@@ -13,7 +13,7 @@ DEFAULT_SQL_PASS=
 detect_tomcat() {
     local dirs=()
     shopt -s nullglob
-    dirs=(/var/lib/tomcat*)
+    dirs=(/var/lib/tomcat11*)
     shopt -u nullglob
     if (( ${#dirs[@]} > 0 )); then
         TOMCAT_HOME=$(printf '%s\n' "${dirs[@]}" | sort -V | tail -n1)
@@ -53,17 +53,13 @@ install_soft() {
     read -e -p "Install missing $package automatically? (Y/n)? " -n 1 -r
     echo
     if [[ ! "$REPLY" =~ ^[Yy]$ ]]; then
-        echo "Install $package before continuing. See BUILD.md."
+        echo "Install $package before continuing. See the deployment instructions in README.md."
         exit 1
     fi
     apt update || exit 1
-    if [[ "$package" == tomcat ]]; then
-        # Prefer 11 on distributions that ship it. Ubuntu 24.04 supplies Tomcat 10.1.
-        if apt-cache show tomcat11 >/dev/null 2>&1; then
-            package=tomcat11
-        else
-            package=tomcat10
-        fi
+    if [[ "$package" == tomcat11 ]] && ! apt-cache show tomcat11 >/dev/null 2>&1; then
+        echo "No tomcat11 package is available. Install a current Apache Tomcat 11 release and configure its systemd service. See the deployment instructions in README.md." >&2
+        exit 1
     fi
     apt install -y "$package" || exit 1
     detect_tomcat
@@ -98,7 +94,7 @@ if ! which psql > /dev/null; then
 fi
 
 if [[ -z "$TOMCAT_HOME" ]] && ! getent passwd tomcat >/dev/null; then
-    install_soft tomcat
+    install_soft tomcat11
 fi
 
 # Check if tomcat user exists
@@ -145,6 +141,9 @@ if [ ! -d "$TOMCAT_HOME" ]; then
         TOMCAT_USER=$(ls -ld "$TOMCAT_HOME/webapps" | awk '{print $3}')
     fi
 fi
+
+# Check the runtime before offering to erase the database.
+source ./install/check-tomcat.sh && check_tomcat || exit 1
 
 if [ -d "./target/shared-libs" ]; then
     LIB_DIR=./target/shared-libs

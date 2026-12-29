@@ -3,9 +3,14 @@
 set -eu
 cd "$(dirname "$0")"
 command -v python3 >/dev/null
+
+source build/select-java.sh
+select_build_java
+
 mvn clean install -Pfrontend -Dsurefire.timeout=120
 python3 -I install/check-war.py server/target/launcher.war
 bash install/check-shared-libs.sh target/shared-libs target/shared-libs
+"$JAVA_HOME/bin/java" -cp 'target/shared-libs/*' tests/SharedLibraries.java
 
 python3 -I - <<'PY'
 from pathlib import Path
@@ -23,7 +28,7 @@ files = {
 }
 for name in '''LICENSE NOTICE hmdm_install.sh migrate.sh tomcat11.service update-web-app.sh
                cpu_monitor.sh iptables-tomcat.sh letsencrypt-ssl.sh logrotate.sh
-               install/check-mqtt-uri.py install/check-war.py install/check-shared-libs.sh
+               install/check-mqtt-uri.py install/check-war.py install/check-shared-libs.sh install/check-tomcat.sh
                install/install-updater.sh install/migrate-context.py install/render-sql.sh
                install/mosquitto/README.md install/mosquitto/config/acl install/mosquitto/config/mosquitto.conf
                install/context_template.xml install/logback_template.xml'''.split():

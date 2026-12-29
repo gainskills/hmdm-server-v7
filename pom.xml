@@ -45,7 +45,7 @@
         <argLine/>
         <!-- Keep failure-path diagnostics in Surefire reports while retaining console test results. -->
         <maven.test.redirectTestOutputToFile>true</maven.test.redirectTestOutputToFile>
-        <java.version>21</java.version>
+        <java.version>25</java.version>
         <node.version>v24.20.0</node.version>
         <pnpm.version>10.33.0</pnpm.version>
         <jakarta.mail.version>2.1.3</jakarta.mail.version>
@@ -53,8 +53,8 @@
 
         <guice.version>7.0.0</guice.version>
 
-        <!-- 6.0.0 for Tomcat 10.1 (Jakarta EE 10) -->
-        <servlet-api.version>6.0.0</servlet-api.version>
+        <servlet-api.version>6.1.0</servlet-api.version>
+        <websocket-api.version>2.2.0</websocket-api.version>
 
         <mybatis.version>3.5.20</mybatis.version>
         <mybatis.guice.version>4.1.1</mybatis.guice.version>
@@ -193,13 +193,13 @@
         <dependency>
             <groupId>jakarta.websocket</groupId>
             <artifactId>jakarta.websocket-api</artifactId>
-            <version>2.1.1</version>
+            <version>${websocket-api.version}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>jakarta.websocket</groupId>
             <artifactId>jakarta.websocket-client-api</artifactId>
-            <version>2.1.1</version>
+            <version>${websocket-api.version}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -297,7 +297,7 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- Jakarta Servlet API for Tomcat 10.1+ and Tomcat 11 (Servlet 6.0+) -->
+        <!-- Tomcat 11 provides the Jakarta Servlet API. -->
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>
@@ -610,14 +610,26 @@
 
         <plugins>
             <plugin>
-			    <!-- Early check files existence -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
-                <inherited>false</inherited>
 
                 <executions>
                     <execution>
+                        <id>check-java-version</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireJavaVersion>
+                                    <version>[${java.version},)</version>
+                                </requireJavaVersion>
+                            </rules>
+                        </configuration>
+                    </execution>
+                    <execution>
                         <id>check-build-properties</id>
+                        <inherited>false</inherited>
                         <phase>validate</phase>
                         <goals>
                             <goal>enforce</goal>
@@ -690,9 +702,11 @@
                         </goals>
                         <configuration>
                             <includeScope>provided</includeScope>
-                            <!-- jakarta.servlet/websocket are provided by Tomcat; Lombok and static-analysis annotations are compile-only; jcl-over-slf4j replaces commons-logging; jaxb-api and commons-collections are legacy/EOL -->
+                            <!-- Tomcat provides Servlet/WebSocket; Lombok and annotations are compile-only;
+                                 jcl-over-slf4j replaces commons-logging. Artemis and BeanUtils require
+                                 commons-collections 3.x alongside the separate commons-collections4 API. -->
                             <excludeGroupIds>jakarta.servlet,jakarta.websocket,org.projectlombok</excludeGroupIds>
-                            <excludeArtifactIds>commons-logging,jaxb-api,commons-collections,spotbugs-annotations,annotations,checker-qual,error_prone_annotations,j2objc-annotations,jsr305,jspecify</excludeArtifactIds>
+                            <excludeArtifactIds>commons-logging,jaxb-api,spotbugs-annotations,annotations,checker-qual,error_prone_annotations,j2objc-annotations,jsr305,jspecify</excludeArtifactIds>
                             <outputDirectory>${project.build.directory}/shared-libs</outputDirectory>
                             <overWriteReleases>false</overWriteReleases>
                             <overWriteSnapshots>true</overWriteSnapshots>

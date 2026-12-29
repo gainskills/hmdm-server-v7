@@ -6,7 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 mkdir -p tools install/sql install/emails lib server/target tomcat/webapps tomcat/lib
-cp "$root"/install/{check-shared-libs.sh,check-mqtt-uri.py,check-war.py,install-updater.sh,migrate-context.py,logback_template.xml,render-sql.sh} install/
+cp "$root"/install/{check-shared-libs.sh,check-mqtt-uri.py,check-tomcat.sh,check-war.py,install-updater.sh,migrate-context.py,logback_template.xml,render-sql.sh} install/
 rendered=$(LOCATION="a&b" CLIENT_VERSION=1 CLIENT_APK=app.apk ADMIN_EMAIL="o'b_HMDM_BASE_" \
     bash install/render-sql.sh <<< '_ADMIN_EMAIL_ _HMDM_BASE_ _HMDM_VERSION_ _HMDM_APK_')
 [[ $rendered == "o''b_HMDM_BASE_ a&b 1 app.apk" ]] || exit 1
@@ -120,8 +120,33 @@ if [[ "$2" == start ]]; then
     esac
 fi
 STUB
+cat > tools/systemctl <<'STUB'
+#!/bin/bash
+[[ "$*" == 'show --property=MainPID --value custom' || "$*" == 'show --property=MainPID --value tomcat11' ]] || exit 1
+echo "${TEST_TOMCAT_PID-123}"
+STUB
+cat > tools/readlink <<'STUB'
+#!/bin/bash
+[[ "$*" == '-f /proc/123/exe' ]] || exit 1
+echo "${0%/*}/java"
+STUB
+cat > tools/java <<'STUB'
+#!/bin/bash
+case "$*" in
+    '-version') printf 'openjdk version "%s.0.1"\n' "${TEST_JAVA_MAJOR-25}" >&2 ;;
+    "-cp "*"/lib/catalina.jar org.apache.catalina.util.ServerInfo")
+        printf 'Server version: Apache Tomcat/%s.0.1\n' "${TEST_TOMCAT_MAJOR-11}" ;;
+    *) exit 1 ;;
+esac
+STUB
+cat > tools/runuser <<'STUB'
+#!/bin/bash
+[[ "$1" == -u && "$3" == -- ]] || exit 1
+shift 3
+"$@"
+STUB
 printf '#!/bin/bash\nexit 0\n' > tools/sleep
-chmod +x tools/service tools/sleep
+chmod +x tools/{service,systemctl,readlink,java,runuser,sleep}
 unset WAR_NAME FILES_DIRECTORY INSTALL_FLAG_FILE
 echo y > answers
 echo truncated > "$candidate"
@@ -136,6 +161,17 @@ PYTHON
 expect_failure scripts/update-web-app.sh 'Invalid Headwind MDM WAR' < answers
 [[ ! -s events && $(cat "$live") == previous ]] || exit 1
 cp server/target/launcher.war "$candidate"
+for host in tomcat10 java21 stopped; do
+    case "$host" in
+        tomcat10) TEST_TOMCAT_MAJOR=10 expect_failure scripts/update-web-app.sh 'requires Apache Tomcat 11' < answers ;;
+        java21) TEST_JAVA_MAJOR=21 expect_failure scripts/update-web-app.sh 'Start custom with Java 25' < answers ;;
+        stopped) TEST_TOMCAT_PID=0 expect_failure scripts/update-web-app.sh 'Start custom with Java 25' < answers ;;
+    esac
+    [[ ! -s events && $(cat "$live") == previous && -f "$manifest" ]] || exit 1
+    cmp server/target/launcher.war "$candidate"
+    [[ -z $(find tomcat -name '*.bak.*') ]] || exit 1
+    echo "Updater rejected $host before stopping Tomcat or replacing the WAR"
+done
 for FAIL in startup initialization timeout; do
     echo OK > "$LOCATION/hmdm_install_flag"
     expect_failure scripts/update-web-app.sh 'startup failed' < answers
@@ -181,9 +217,17 @@ systemctl() {
 }
 STUB
 mkdir tools/bin
-ln -s "$BASH" tools/bin/java
+cat > tools/bin/java <<'STUB'
+#!/bin/bash
+[[ "$*" == '-version' ]] || exit 1
+printf 'openjdk version "%s.0.1"\n' "${TEST_JAVA_MAJOR-25}" >&2
+STUB
+chmod +x tools/bin/java
 sed 's@/etc/systemd/system/@./@g; s@unit=./tomcat11.service@unit=./generated.service@; s@/opt/hmdm@./scripts@g' "$root/migrate.sh" >> migration
+unset JAVA_HOME
 export FAIL=startup TOMCAT_DIR_NEW="$tmp/replacement"
+TEST_JAVA_MAJOR=21 expect_failure migration 'Set JAVA_HOME to a Java 25'
+[[ ! -s events && ! -d "$TOMCAT_DIR_NEW" ]] || exit 1
 touch lib/activemq-1.jar
 expect_failure migration 'Obsolete shared library'
 [[ ! -s events && ! -d "$TOMCAT_DIR_NEW" ]] || exit 1
@@ -213,8 +257,6 @@ for invalid in mode missing blank placeholder uri; do
     [[ ! -s events && ! -d "$TOMCAT_DIR_NEW" ]] || exit 1
     if grep -q secret-fixture output; then exit 1; fi
 done
-printf '#!/bin/bash\nexit 0\n' > tools/runuser
-chmod +x tools/runuser
 # Context preflight runs before work/ is copied to the new installation.
 mkdir -p probe/webapps probe/conf/Catalina/localhost
 cp server/target/launcher.war probe/webapps/team#mdm.war
@@ -273,12 +315,14 @@ mqtt_context 1 true ssl://host '<Parameter name="mqtt.admin.password" value="${M
 "$BASH" migration
 [[ $(cat events) == $'stop tomcat9\ndisable tomcat9' ]] || exit 1
 grep -Fq "ExecStart=$tmp/custom/bin/startup.sh" generated.service
+grep -Fq "JAVA_HOME=$tmp/tools" generated.service
 grep -Fq "$tmp/custom/work/files" custom/conf/Catalina/localhost/team#mdm.xml
 grep -Fq 'value="tomcat9"' custom/conf/Catalina/localhost/team#mdm.xml
 grep -Fq 'value="${MySecret!}"' custom/conf/Catalina/localhost/team#mdm.xml
 
 # The migrated app signals under temp, independently of its file storage.
 mkdir -p custom/work/files
+touch custom/lib/catalina.jar
 cp server/target/launcher.war custom/work/files/test.war
 echo "$tmp/custom/work/files/test.war" > custom/work/files/hmdm_web_update_manifest.txt
 : > events

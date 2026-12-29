@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# LetsEncrypt renewal script for Headwind MDM (Tomcat 10.1+/11 native PEM & MQTT PEM)
+# LetsEncrypt renewal script for Headwind MDM (Tomcat 11 native PEM & MQTT PEM)
 #
 set -euo pipefail
 

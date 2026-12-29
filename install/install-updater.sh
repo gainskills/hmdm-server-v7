@@ -8,6 +8,7 @@ trap 'rm -f "$tmp"' EXIT
     printf '#!/bin/bash\n'
     printf 'default_home=%q\ndefault_service=%q\ndefault_files=%q\ndefault_war=%q\n' "$2" "$3" "$4" "$5"
     printf 'default_flag=%q\n' "$6"
+    cat ./install/check-tomcat.sh
     cat <<'SHELL'
 check_war() {
     python3 -I - "$1" <<'PYTHON'
