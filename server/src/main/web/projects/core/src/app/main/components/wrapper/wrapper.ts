@@ -4,12 +4,15 @@ import {
   inject,
   OnDestroy,
   OnInit,
+  signal,
   ChangeDetectionStrategy,
 } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { RouterOutlet } from '@angular/router';
-import { catchError, EMPTY, finalize, forkJoin, of, Subscription, take } from 'rxjs';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { catchError, EMPTY, filter, finalize, forkJoin, map, of, Subscription, take } from 'rxjs';
 import { CookieNotice } from '../../../shared/components/cookie-notice/cookie-notice';
 import { Header } from '../../../shared/components/header/header';
 import { SideMenu } from '../../../shared/components/side-menu/side-menu';
@@ -34,14 +37,21 @@ export class Wrapper implements OnInit, OnDestroy {
   private readonly settingsFacadeService = inject(SettingsFacadeService);
   private readonly globalLoaderService = inject(GlobalLoaderService);
   private readonly pushMessagesService = inject(PushMessagesService);
+  private readonly router = inject(Router);
 
   private wsSubscription?: Subscription;
+  private navSubscription?: Subscription;
   private connectedUserKey: string | null = null;
 
   private readonly DRAWER_STATE_KEY = 'drawerOpened';
 
   isLoading = this.globalLoaderService.isLoading;
-  drawerOpened = localStorage.getItem(this.DRAWER_STATE_KEY) !== 'false';
+  readonly narrowLayout = toSignal(
+    inject(BreakpointObserver).observe('(max-width: 720px)').pipe(map(({ matches }) => matches)),
+    { requireSync: true },
+  );
+  readonly drawerOpened = signal(localStorage.getItem(this.DRAWER_STATE_KEY) !== 'false');
+  readonly overlayOpened = signal(false);
 
   constructor() {
     effect(() => {
@@ -64,10 +74,27 @@ export class Wrapper implements OnInit, OnDestroy {
           .subscribe();
       }
     });
+
+    this.navSubscription = this.router.events
+      .pipe(filter((event) => event instanceof NavigationEnd))
+      .subscribe(() => {
+        if (this.narrowLayout() && this.overlayOpened()) {
+          this.overlayOpened.set(false);
+        }
+      });
   }
 
   onDrawerToggle(opened: boolean): void {
-    localStorage.setItem(this.DRAWER_STATE_KEY, String(opened));
+    if (this.narrowLayout()) this.overlayOpened.set(opened);
+  }
+
+  toggleMenu(): void {
+    if (this.narrowLayout()) {
+      this.overlayOpened.update((opened) => !opened);
+    } else {
+      this.drawerOpened.update((opened) => !opened);
+      localStorage.setItem(this.DRAWER_STATE_KEY, String(this.drawerOpened()));
+    }
   }
 
   ngOnInit(): void {
@@ -93,6 +120,7 @@ export class Wrapper implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.wsSubscription?.unsubscribe();
+    this.navSubscription?.unsubscribe();
     this.connectedUserKey = null;
   }
 }

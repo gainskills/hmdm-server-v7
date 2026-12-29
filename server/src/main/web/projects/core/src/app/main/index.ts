@@ -6,5 +6,16 @@ import { Wrapper } from './components/wrapper/wrapper';
   imports: [Wrapper],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `<core-wrapper></core-wrapper>`,
+  styles: [
+    `
+      :host {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        height: 100%;
+      }
+    `,
+  ],
 })
 export class IndexMain {}

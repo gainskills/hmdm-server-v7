@@ -5,9 +5,7 @@ import { ReactiveFormsModule, NonNullableFormBuilder } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TAppUpdate, TUpdateForm } from '../../types/updates.types';
 import { UpdatesService } from '../../services/updates.service';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatCardModule } from '@angular/material/card';
-import { MatDivider } from '@angular/material/divider';
 import { LoaderDirective } from 'hmdm-ui-kit';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
@@ -18,9 +16,7 @@ import { MatButton } from '@angular/material/button';
   imports: [
     ReactiveFormsModule,
     TranslateModule,
-    MatProgressSpinnerModule,
     MatCardModule,
-    MatDivider,
     LoaderDirective,
     MatCheckbox,
     MatIcon,
@@ -81,6 +77,7 @@ export class Updates implements OnInit {
   }
 
   getUpdates(): void {
+    this.errorMessage.set('');
     this.completeMessage.set(this.translate.instant('updates.getting'));
     this.isUpdating.set(true);
 

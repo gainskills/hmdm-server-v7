@@ -1,18 +1,20 @@
 .dialog {
   padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   overflow: hidden;
 
   &-content {
-    max-height: 75vh;
+    max-height: 72vh;
     overflow: auto;
-    width: calc(100% + 50px);
-    padding-right: 50px;
+    padding-right: 4px;
   }
 
   &-actions {
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    gap: 4px;
+    gap: 12px;
   }
 }

@@ -23,11 +23,11 @@ export class SettingsService {
       .pipe(map((response) => response.data));
   }
 
-  updateSettings(settings: TSettingsDTO): Observable<void> {
+  updateSettings(settings: TSettingsDTO): Observable<boolean> {
     return forkJoin([
       this.http.post<THttpResponse<void>>('rest/private/settings/misc', settings),
       this.http.post<THttpResponse<void>>('rest/private/settings/lang', settings),
-    ]).pipe(map(() => void 0));
+    ]).pipe(map((responses) => responses.every((r) => r?.status === 'OK')));
   }
 
   getDevicesSettingsByRole(roleId: number): Observable<TDevicesSettingsDTO> {
@@ -36,9 +36,9 @@ export class SettingsService {
       .pipe(map((response) => response.data));
   }
 
-  updateDevicesSettings(settings: TDevicesSettingsDTO): Observable<void> {
+  updateDevicesSettings(settings: TDevicesSettingsDTO): Observable<boolean> {
     return this.http
       .post<THttpResponse<void>>('rest/private/settings/userRoles/common', [settings])
-      .pipe(map(() => void 0));
+      .pipe(map((res) => res?.status === 'OK'));
   }
 }

@@ -89,8 +89,8 @@ if [[ "$CPU_EXCEEDS" -eq 1 ]]; then
     CURRENT_TIME=$(date +"%s")
     if [[ -z "$LAST_RESTART_TIME" ]] || (( LAST_RESTART_TIME + 3600 < CURRENT_TIME )); then
         [[ "$(main_pid)" == "$TOMCAT_PID" ]] || exit 1
-        systemctl restart "$TOMCAT_SERVICE"
         echo "$CURRENT_TIME" > "$LAST_RESTART_FILE"
+        systemctl restart "$TOMCAT_SERVICE"
     fi
 else
     if [[ -f "$ERROR_FLAG_FILE" ]] && [[ "$(cat "$ERROR_FLAG_FILE")" == "1" ]]; then

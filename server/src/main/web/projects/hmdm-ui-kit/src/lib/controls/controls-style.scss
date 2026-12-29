@@ -1,16 +1,18 @@
 .input {
   &-container {
     width: 100%;
-    margin-top: 4px;
+    padding-top: 6px;
+    margin-top: 0;
   }
 
   &-field {
     width: 100%;
-    margin-bottom: 2px;
+    margin-bottom: 0;
   }
 
   &-error {
-    height: 21px;
-    margin-bottom: 2px;
+    min-height: 0;
+    margin-bottom: 0;
+    line-height: 1.3;
   }
 }

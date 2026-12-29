@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { effect, inject, Injectable } from '@angular/core';
 import { TranslateService, TranslationObject } from '@ngx-translate/core';
+import { catchError, EMPTY, take } from 'rxjs';
 import { AVAILABLE_LANGUAGES } from '../const/available-languages.const';
 import { SettingsFacadeService } from './settings-facade.service';
 
@@ -25,7 +26,6 @@ export class LanguageService {
         settings?.useDefaultLanguage !== this.useDefaultLanguage
       ) {
         this.init();
-        this.loadPluginTranslations();
       }
     });
 
@@ -36,27 +36,27 @@ export class LanguageService {
         return;
       }
 
-      this.loadPluginTranslations();
+      this.loadPluginTranslations(this.currentLanguage);
     });
   }
 
-  loadPluginTranslations() {
+  loadPluginTranslations(lang: string | null = this.currentLanguage) {
     const plugins = (window as any)['__DYNPLUGINS__'] || [];
 
-    if (!this.currentLanguage) {
+    if (!lang) {
       return;
     }
 
     plugins.forEach((plugin: any) => {
       this.http
-        .get<TranslationObject>(`${plugin.baseUrl}/i18n/${this.currentLanguage}.json`)
+        .get<TranslationObject>(`${plugin.baseUrl}/i18n/${lang}.json`)
+        .pipe(
+          take(1),
+          catchError(() => EMPTY),
+        )
         .subscribe((translations) => {
-          if (!this.currentLanguage) {
-            return;
-          }
-
           // Merge with existing translations (true = merge, false = replace)
-          this.translateService.setTranslation(this.currentLanguage, translations, true);
+          this.translateService.setTranslation(lang, translations, true);
         });
     });
   }

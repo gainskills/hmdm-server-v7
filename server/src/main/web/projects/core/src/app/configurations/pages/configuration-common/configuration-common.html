@@ -25,9 +25,7 @@
       [label]="'form.configuration.settings.request.updates' | translate"
       [options]="trackingOptions"
     ></hmdm-selector>
-  </div>
 
-  <div class="common-double">
     <hmdm-selector
       formControlName="appPermissions"
       [label]="'form.configuration.settings.apps.permissions' | translate"
@@ -100,7 +98,7 @@
     }
   </div>
 
-  <div class="common-toggle">
+  <div class="common-double">
     <hmdm-checkbox
       formControlName="manageTimeout"
       [label]="'form.configuration.settings.common.timeout' | translate"
@@ -108,19 +106,18 @@
 
     @if (formValue.manageTimeout) {
       <hmdm-text-input
-        class="common-expandable"
         formControlName="timeout"
         [label]="'form.configuration.settings.common.timeout.value' | translate"
       ></hmdm-text-input>
     }
   </div>
 
-  <hmdm-checkbox
-    formControlName="usbStorage"
-    [label]="'form.configuration.settings.common.usb.storage' | translate"
-  ></hmdm-checkbox>
+  <div class="common-double">
+    <hmdm-checkbox
+      formControlName="usbStorage"
+      [label]="'form.configuration.settings.common.usb.storage' | translate"
+    ></hmdm-checkbox>
 
-  <div>
     <hmdm-checkbox
       formControlName="lockVolume"
       [label]="'form.configuration.settings.common.volume.block' | translate"

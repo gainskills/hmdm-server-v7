@@ -1,17 +1,17 @@
-@if (data().length > 0) {
-  <div class="table-wrapper">
-    @if (config().paginator) {
-      <mat-paginator
-        [length]="totalItems()"
-        [pageSizeOptions]="config().paginator?.pageSizeOptions || defaultPageSizeOptions"
-        [pageSize]="currentPageSize()"
-        [pageIndex]="currentPageIndex()"
-        [hidePageSize]="config().paginator?.hidePageSize ?? false"
-        (page)="onPageChange($event)"
-      >
-      </mat-paginator>
-    }
+<div class="table-wrapper">
+  @if (config().paginator && (data().length > 0 || totalItems() > 0)) {
+    <mat-paginator
+      [length]="totalItems()"
+      [pageSizeOptions]="config().paginator?.pageSizeOptions || defaultPageSizeOptions"
+      [pageSize]="currentPageSize()"
+      [pageIndex]="currentPageIndex()"
+      [hidePageSize]="config().paginator?.hidePageSize ?? false"
+      (page)="onPageChange($event)"
+    >
+    </mat-paginator>
+  }
 
+  @if (data().length > 0) {
     <div class="table-container">
       <table mat-table [dataSource]="sortedData()" [trackBy]="trackByFn" class="table">
         <ng-container matColumnDef="select">
@@ -34,7 +34,7 @@
         </ng-container>
 
         <!-- Dynamic Columns -->
-        @for (column of config().columns; track $index) {
+        @for (column of config().columns; track getColumnDef(column)) {
           <ng-container
             [matColumnDef]="getColumnDef(column)"
             [sticky]="column.sticky"
@@ -50,7 +50,7 @@
                 </div>
 
                 @if (column.sortable) {
-                  <button mat-icon-button class="table-sort" (click)="onChangeSort(column)">
+                  <button mat-icon-button type="button" class="table-sort" (click)="onChangeSort(column)">
                     <mat-icon class="table-header-icon">
                       {{ getSortIcon(getColumnDef(column)) }}
                     </mat-icon>
@@ -79,9 +79,9 @@
         <tr mat-row *matRowDef="let row; columns: displayedColumns()"></tr>
       </table>
     </div>
-  </div>
-} @else {
-  <div class="table-empty">
-    <p>{{ 'table.empty' | translate }}</p>
-  </div>
-}
+  } @else {
+    <div class="table-empty">
+      <p>{{ 'table.empty' | translate }}</p>
+    </div>
+  }
+</div>

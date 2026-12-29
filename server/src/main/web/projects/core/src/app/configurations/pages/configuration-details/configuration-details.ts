@@ -1,10 +1,9 @@
 import {
   Component,
-  computed,
   HostListener,
   inject,
+  OnDestroy,
   OnInit,
-  Signal,
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -18,7 +17,7 @@ import { ConfigurationCommon } from '../configuration-common/configuration-commo
 import { ConfigurationDesign } from '../configuration-design/configuration-design';
 import { ConfigurationFiles } from '../configuration-files/configuration-files';
 import { ConfigurationMdm } from '../configuration-mdm/configuration-mdm';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ConfigurationAppsFacadeService } from '../../services/configuration-applications-facade.service';
 import { APP_ACTION } from '../../const/app-action.const';
 
@@ -37,18 +36,13 @@ import { APP_ACTION } from '../../const/app-action.const';
     ConfigurationAppSettings,
     ConfigurationFiles,
     MatButtonModule,
-    RouterLink,
   ],
 })
-export class ConfigurationDetails extends BaseComponent implements OnInit {
+export class ConfigurationDetails extends BaseComponent implements OnInit, OnDestroy {
   private readonly router: Router = inject(Router);
   private readonly route: ActivatedRoute = inject(ActivatedRoute);
   private readonly configurationDetailsFacadeService = inject(ConfigurationDetailsFacadeService);
   private readonly configurationAppsFacadeService = inject(ConfigurationAppsFacadeService);
-
-  configurationName: Signal<string> = computed(
-    () => this.configurationDetailsFacadeService.currentConfiguration()?.name ?? '',
-  );
 
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(event: BeforeUnloadEvent): void {
@@ -60,7 +54,14 @@ export class ConfigurationDetails extends BaseComponent implements OnInit {
   ngOnInit(): void {
     const id = Number.parseInt(this.route.snapshot.paramMap.get('configurationId') ?? '', 10);
 
-    this.configurationDetailsFacadeService.setCurrentConfigurationId(id ?? null);
+    this.configurationDetailsFacadeService.setCurrentConfigurationId(
+      Number.isNaN(id) ? null : id,
+    );
+  }
+
+  override ngOnDestroy(): void {
+    this.configurationDetailsFacadeService.setCurrentConfigurationId(null);
+    super.ngOnDestroy();
   }
 
   onSave(): void {

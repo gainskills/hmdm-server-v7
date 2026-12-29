@@ -1,8 +1,6 @@
 <div class="logs scroll-content">
   <mat-card class="card scroll-content" [hmdmLoader]="isLoadingMessages()">
     <mat-card-title class="card-title">
-      <h3>{{ 'plugin.devicelog.tab.title' | translate }}</h3>
-
       <hmdm-search-container
         persistKey="logs-search-control"
         [searchControl]="tableSearchControl"

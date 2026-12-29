@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { catchError, map, NEVER, take } from 'rxjs';
+import { catchError, EMPTY, map, take } from 'rxjs';
 import { THttpResponse } from '../types';
 import { Title } from '@angular/platform-browser';
 
@@ -61,7 +61,7 @@ export class RebrandingService {
         }),
         catchError(() => {
           this._rebranding.set(DEFAULT_REBRANDING);
-          return NEVER;
+          return EMPTY;
         }),
       )
       .subscribe((info) => {

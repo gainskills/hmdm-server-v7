@@ -9,6 +9,7 @@ export type TDeviceInfo = {
   defaultLauncher: boolean;
   deviceId: string;
   imei: string;
+  phone?: string;
   mdmMode: boolean;
   model: string;
   serial: string;

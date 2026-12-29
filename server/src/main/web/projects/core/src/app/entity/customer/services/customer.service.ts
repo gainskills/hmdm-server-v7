@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
-import { THttpResponse } from '../../../shared/types/http-response.type';
+import { THttpResponse } from 'hmdm-ui-kit';
 import { THttpPageableResponse } from 'hmdm-ui-kit';
 import { TCustomerDTO } from '../types/customer-dto.type';
 import { TCustomerSearchRequest } from '../types/customer-search-request.type';

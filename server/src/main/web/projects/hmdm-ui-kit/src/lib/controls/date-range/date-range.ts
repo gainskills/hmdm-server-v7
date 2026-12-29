@@ -40,24 +40,36 @@ export class DateRange extends BaseControlValueAccessor<any> implements OnInit {
     });
   }
 
-  override writeValue(value: TDateRangeWrite): void {
-    if (value?.start) {
-      const date = new Date(value.start);
-      this.range.controls.start.setValue(date, { emitEvent: false });
+  override writeValue(value: TDateRangeWrite | null): void {
+    if (!value) {
+      this.range.reset(undefined, { emitEvent: false });
+      this.cdr.markForCheck();
+      return;
     }
 
-    if (value?.end) {
-      const date = new Date(value.end);
-      this.range.controls.end.setValue(date, { emitEvent: false });
-    }
+    this.range.controls.start.setValue(value.start ? new Date(value.start) : null, {
+      emitEvent: false,
+    });
+    this.range.controls.end.setValue(value.end ? new Date(value.end) : null, {
+      emitEvent: false,
+    });
+    this.cdr.markForCheck();
 
-    if (value && this.isFirstWrite) {
+    if (this.isFirstWrite) {
       this.isFirstWrite = false;
 
       setTimeout(() => {
         this.formControl.markAsTouched();
+        this.cdr.markForCheck();
       });
     }
+  }
+
+  protected override onDisabled(isDisabled: boolean): void {
+    super.onDisabled(isDisabled);
+    isDisabled
+      ? this.range.disable({ emitEvent: false })
+      : this.range.enable({ emitEvent: false });
   }
 
   onClear() {

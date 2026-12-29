@@ -1,11 +1,13 @@
 .dialog {
   &-message {
-    text-align: center;
+    margin: 0;
+    color: var(--hmdm-ink-secondary);
+    line-height: 1.55;
   }
 
   &-actions {
     display: flex;
-    gap: 16px;
+    gap: 12px;
     justify-content: flex-end;
   }
 }

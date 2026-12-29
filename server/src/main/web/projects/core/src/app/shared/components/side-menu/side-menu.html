@@ -1,24 +1,22 @@
 <div class="menu">
   <div class="menu-top">
-    <img class="menu-logo" [src]="logoUrl" alt="HMD" />
+    <img class="menu-logo" [src]="logoUrl" alt="" />
     <h2 class="menu-title">{{ rebranding().appName }}</h2>
   </div>
 
   <mat-divider></mat-divider>
 
-  <mat-tree #tree [dataSource]="dataSource()" [childrenAccessor]="childrenAccessor">
+  <mat-tree #tree [dataSource]="dataSource()" [childrenAccessor]="childrenAccessor" [expansionKey]="expansionKey">
     <mat-tree-node
       *matTreeNodeDef="let node"
-      matTreeNodePadding
-      routerLinkActive="active"
+      [class.active]="isNodeActive(node)"
       [routerLink]="node.isLocked ? null : node.route"
-      [routerLinkActiveOptions]="node.opts || {}"
       [cdkTreeNodeTypeaheadLabel]="node.name | translate"
       [class.node-locked]="node.isLocked"
       (click)="onPluginClick($event, node)"
     >
       <mat-icon class="menu-icon">{{ node.icon }}</mat-icon>
-      <span class="menu-text">{{ node.name | translate }}</span>
+      <span class="menu-text" [title]="node.name | translate">{{ node.name | translate }}</span>
 
       @if (node.isLocked) {
         <span class="badge-locked">locked</span>
@@ -27,17 +25,16 @@
 
     <mat-tree-node
       *matTreeNodeDef="let node; when: hasChild"
-      matTreeNodePadding
       matTreeNodeToggle
       [cdkTreeNodeTypeaheadLabel]="node.name | translate"
       [class.node-locked]="node.isLocked"
     >
-      <button class="menu-toggle" matIconButton matTreeNodeToggle [disabled]="node.isLocked">
+      <button class="menu-toggle" matIconButton [attr.aria-label]="node.name | translate" [attr.aria-expanded]="tree.isExpanded(node)" [disabled]="node.isLocked">
         <mat-icon>
           {{ tree.isExpanded(node) ? 'expand_more' : 'chevron_right' }}
         </mat-icon>
       </button>
-      <span class="menu-text">{{ node.name | translate }}</span>
+      <span class="menu-text" [title]="node.name | translate">{{ node.name | translate }}</span>
 
       @if (node.isLocked) {
         <span class="badge-locked">locked</span>

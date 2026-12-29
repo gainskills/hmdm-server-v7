@@ -12,7 +12,7 @@ cat > bin/systemctl <<'STUB'
 #!/bin/bash
 case "$1" in
     show) [[ "$5" = tomcat11 ]] || exit 2; cat pid ;;
-    restart) echo "$2" >> restarts ;;
+    restart) echo "$2" >> restarts; [[ "$mode" != restart_failure ]] ;;
     *) exit 2 ;;
 esac
 STUB
@@ -47,3 +47,7 @@ if run_monitor malformed || run_monitor replacement; then exit 1; fi
 run_monitor high
 run_monitor high
 [[ "$(cat restarts)" == tomcat11 ]] || exit 1
+rm state/last_restart restarts
+if run_monitor restart_failure; then exit 1; fi
+run_monitor high
+[[ "$(cat restarts)" == tomcat11 ]] || { echo 'Retried a failed restart during cooldown'; exit 1; }

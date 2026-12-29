@@ -31,9 +31,9 @@ export class MessagesService {
       .pipe(map((res) => res.data));
   }
 
-  purgeMessages(days: number): Observable<void> {
+  purgeMessages(days: number): Observable<boolean> {
     return this.http
       .get<THttpResponse<void>>(`rest/private/plugin-messaging/purge/${days}`)
-      .pipe(map((res) => res.data));
+      .pipe(map((res) => res?.status === 'OK'));
   }
 }

@@ -114,7 +114,7 @@ delivery before resending.
 The optional Linux `cpu_monitor.sh` uses systemd and procfs. Set
 `TOMCAT_SERVICE=tomcat11` explicitly on hosts with multiple Tomcat instances.
 It can **restart the service** after three consecutive five-second samples
-above 200% CPU, with an hour between restarts. Two fully busy cores can be
+above 200% CPU, with an hour between restart attempts. Two fully busy cores can be
 normal during startup. Review the threshold for your workload before enabling
 the script. Monitor hardware temperatures and throttling through the host's
 thermal management tools separately.

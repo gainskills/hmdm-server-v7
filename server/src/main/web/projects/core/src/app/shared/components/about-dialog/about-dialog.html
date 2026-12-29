@@ -1,9 +1,13 @@
 <hmdm-dialog-template class="dialog">
   <div class="dialog-content">
     <div class="dialog-info">
-      <h3 class="dialog-header">{{ 'about.line.1' | translate: { appName: 'Headwind MDM' } }}</h3>
-      <h3 class="dialog-header">{{ 'about.line.2' | translate }}</h3>
-      <h3 class="dialog-header">{{ 'about.line.3' | translate: { versionNumber: version } }}</h3>
+      <img class="dialog-logo" [src]="logoUrl" alt="" />
+      <div>
+        <h2 class="dialog-brand">{{ 'about.line.1' | translate: { appName: rebranding().appName } }}</h2>
+        <p>{{ 'about.line.2' | translate }}</p>
+        <p>{{ 'about.line.3' | translate: { versionNumber: version } }}</p>
+        <a [href]="rebranding().vendorLink" target="_blank" rel="noopener noreferrer">{{ rebranding().vendorName }}</a>
+      </div>
     </div>
 
     @if (plugins && plugins.length > 0) {

@@ -11,6 +11,7 @@ import { DatetimeCell, PageEvent, Table, TTableConfig } from 'hmdm-ui-kit';
 import { DynamicTableConfig } from '../../config/dynamic-table.config';
 import { DetailsFacadeService } from '../../services/details-facade.service';
 import { FieldsSelectionService } from '../../services/fields-selection.service';
+import { DynamicValueCell } from '../dynamic-value-cell/dynamic-value-cell';
 
 @Component({
   selector: 'di-dynamic-table',
@@ -50,6 +51,8 @@ export class DynamicTable {
             ...keys.map((key) => ({
               field: key,
               title: 'plugin.deviceinfo.title.group.' + key,
+              cellRenderer: DynamicValueCell,
+              cellRendererParams: { field: key },
             })),
           ],
           paginator: config.paginator,

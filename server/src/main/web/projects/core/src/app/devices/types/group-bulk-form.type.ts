@@ -1,4 +1,4 @@
-import { TToFormGroup } from '../../shared/types/to-form-group.type';
+import { TToFormGroup } from 'hmdm-ui-kit';
 
 export type TGroupBulkFormValue = {
   groups: number[];

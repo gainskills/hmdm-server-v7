@@ -27,7 +27,7 @@ for i in "${!files[@]}"; do
     name=${file##*/}
     case "$name" in
         activemq-artemis-*) ;;
-        activemq-*|org.eclipse.paho.*|jjwt-[0-9]*|reload4j-*|slf4j-log4j12-*|slf4j-reload4j-*|slf4j-simple-*|slf4j-jdk14-*|log4j-1.2.*|log4j-slf4j-impl-*|log4j-slf4j2-impl-*|javax.jms-api-*)
+        activemq-*|org.eclipse.paho.*|jjwt-[0-9]*|reload4j-*|slf4j-log4j12-*|slf4j-reload4j-*|slf4j-simple-*|slf4j-jdk14-*|log4j-1.2.*|log4j-slf4j-impl-*|log4j-slf4j2-impl-*|javax.jms-api-*|jakarta.mail-[0-9]*)
             echo "Obsolete shared library: $file" >&2
             status=1
             continue ;;

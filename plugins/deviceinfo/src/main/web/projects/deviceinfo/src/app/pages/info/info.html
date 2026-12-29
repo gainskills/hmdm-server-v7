@@ -1,8 +1,6 @@
 <div class="logs scroll-content">
   <mat-card class="card scroll-content" [hmdmLoader]="isLoadingDetails()">
     <mat-card-title class="card-title">
-      <h3>{{ 'plugin.deviceinfo.tab.title' | translate }}</h3>
-
       <hmdm-async-select-search
         class="card-select"
         [formControl]="deviceSearchControl"

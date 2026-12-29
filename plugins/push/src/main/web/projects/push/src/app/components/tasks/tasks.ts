@@ -47,7 +47,7 @@ export class Tasks extends BaseComponent implements OnInit {
     this.tableSearchControl.valueChanges
       .pipe(this.untilDestroyed(), debounceTime(300), distinctUntilChanged())
       .subscribe(() => {
-        this.table.resetPagination();
+        this.table?.resetPagination();
         this.tasksFacadeService.setSearchTerm(this.tableSearchControl.value);
       });
   }

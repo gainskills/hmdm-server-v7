@@ -17,7 +17,9 @@
         "build": {
           "builder": "@angular-architects/native-federation:build",
           "options": {
-            "entryPoints": ["projects/push/src/main.ts"],
+            "entryPoints": [
+              "projects/push/src/main.ts"
+            ],
             "projectName": "push",
             "tsConfig": "projects/push/tsconfig.federation.json"
           },
@@ -39,7 +41,9 @@
             "rebuildDelay": 0,
             "dev": true,
             "port": 0,
-            "entryPoints": ["projects/push/src/main.ts"],
+            "entryPoints": [
+              "projects/push/src/main.ts"
+            ],
             "projectName": "push",
             "tsConfig": "projects/push/tsconfig.federation.json"
           }
@@ -50,7 +54,10 @@
         "test": {
           "builder": "@angular/build:karma",
           "options": {
-            "polyfills": ["zone.js", "zone.js/testing"],
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ],
             "tsConfig": "projects/push/tsconfig.spec.json",
             "inlineStyleLanguage": "scss",
             "assets": [
@@ -59,14 +66,19 @@
                 "input": "projects/push/public"
               }
             ],
-            "styles": ["projects/push/src/styles.scss"]
+            "styles": [
+              "projects/push/src/styles.scss"
+            ]
           }
         },
         "esbuild": {
           "builder": "@angular/build:application",
           "options": {
             "browser": "projects/push/src/main.ts",
-            "polyfills": ["zone.js", "es-module-shims"],
+            "polyfills": [
+              "zone.js",
+              "es-module-shims"
+            ],
             "tsConfig": "projects/push/tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "assets": [
@@ -75,7 +87,9 @@
                 "input": "projects/push/public"
               }
             ],
-            "styles": ["projects/push/src/styles.scss"]
+            "styles": [
+              "projects/push/src/styles.scss"
+            ]
           },
           "configurations": {
             "production": {
@@ -97,7 +111,15 @@
                   "replace": "tsconfig.json",
                   "with": "tsconfig.prod.json"
                 }
-              ]
+              ],
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": true
+                },
+                "fonts": false
+              }
             },
             "development": {
               "optimization": false,

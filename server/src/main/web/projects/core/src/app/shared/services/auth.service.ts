@@ -1,19 +1,34 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal, WritableSignal } from '@angular/core';
-import {catchError, EMPTY, filter, from, map, Observable, of, switchMap, take, tap} from 'rxjs';
+import {
+  catchError,
+  EMPTY,
+  filter,
+  finalize,
+  from,
+  map,
+  Observable,
+  of,
+  switchMap,
+  take,
+  tap,
+} from 'rxjs';
 import { TUserDTO } from '../../entity/user/types/user-dto.type';
 import { TAuthConfig } from '../types/auth-config.type';
-import { THttpResponse } from '../types/http-response.type';
 import { TSignInRequest } from '../types/sign-in-request.type';
 import { extractData } from '../utils/extract-data';
 import { AuthStateService } from './auth-state.service';
 import { Router } from '@angular/router';
-import { SnackBarService } from './snack-bar.service';
+import {
+  ConfigurationsOptionsService,
+  GroupsOptionsService,
+  SnackBarService,
+  THttpResponse,
+} from 'hmdm-ui-kit';
 import { PluginsStateService } from './plugins-state.service';
 import { UserStateService } from './user-state.service';
-import {TAuthFlow} from '../../auth/types/auth-flow.type';
+import { TAuthFlow } from '../../auth/types/auth-flow.type';
 import { LicenseService } from '../../auth/services/license.service';
-import { ConfigurationsOptionsService, GroupsOptionsService } from 'hmdm-ui-kit';
 
 @Injectable({
   providedIn: 'root',
@@ -211,9 +226,12 @@ export class AuthService {
   logout(): Observable<void> {
     this.plugins.reset();
     this.licenseService.reset();
+    this.pendingUserId.set(null);
+    this.isTwoFactorPending.set(false);
     return this.http.post<void>('rest/public/auth/logout', {}).pipe(
       take(1),
-      tap(() => {
+      catchError(() => of(void 0)),
+      finalize(() => {
         this.authStateService.isAuthenticated.next(false);
         this.router.navigate(['/auth/sign-in']);
       }),

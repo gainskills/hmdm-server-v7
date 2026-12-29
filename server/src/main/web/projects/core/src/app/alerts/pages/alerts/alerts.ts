@@ -11,7 +11,6 @@ import { FormControl } from '@angular/forms';
 import { AlertsConfigFacadeService } from '../../services/alerts-config-facade.service';
 import { MatCard, MatCardContent, MatCardTitle } from '@angular/material/card';
 import { MatDivider } from '@angular/material/divider';
-import { TranslatePipe } from '@ngx-translate/core';
 import { AlertsTable } from '../../components/alerts-table/alerts-table';
 import { AlertsForm } from '../../components/alerts-form/alerts-form';
 import { AlertsFormConfig } from '../../configuration/alerts-form.config';
@@ -26,7 +25,6 @@ import { PageEvent } from '@angular/material/paginator';
     MatCardTitle,
     SearchContainer,
     MatCardContent,
-    TranslatePipe,
     LoaderDirective,
     MatDivider,
     AlertsTable,
@@ -50,18 +48,10 @@ export class Alerts extends BaseComponent implements OnInit {
     this.alertsService.clearState();
     this.searchAlerts();
 
-    this.activeFiltersCnt.set(
-      Object.values(this.alertsFormGroup.getRawValue()).filter(
-        (value) => Boolean(value) || value === 0,
-      ).length,
-    );
+    this.activeFiltersCnt.set(this.countActiveFilters());
 
     this.alertsFormGroup.valueChanges.pipe(this.untilDestroyed()).subscribe(() => {
-      this.activeFiltersCnt.set(
-        Object.values(this.alertsFormGroup.getRawValue()).filter(
-          (value) => Boolean(value) || value === 0,
-        ).length,
-      );
+      this.activeFiltersCnt.set(this.countActiveFilters());
     });
 
     this.alertSearchControl.valueChanges
@@ -69,6 +59,21 @@ export class Alerts extends BaseComponent implements OnInit {
       .subscribe(() => {
         this.searchAlerts();
       });
+  }
+
+  private countActiveFilters(): number {
+    const value = this.alertsFormGroup.getRawValue();
+    let count = 0;
+    if (value.deviceFilter) {
+      count++;
+    }
+    if (value.date?.start || value.date?.end) {
+      count++;
+    }
+    if (value.severity != null && value.severity !== 10) {
+      count++;
+    }
+    return count;
   }
 
   pageChanged(e: PageEvent) {

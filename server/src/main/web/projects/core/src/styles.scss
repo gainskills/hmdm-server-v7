@@ -2,6 +2,9 @@
 
 html {
   box-sizing: border-box;
+  height: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 *,
@@ -11,17 +14,21 @@ html {
 }
 
 body {
-  height: calc(100vh - 64px);
+  height: 100%;
+  margin: 0;
+  line-height: 1.5;
 
   &.global-loading {
     pointer-events: none;
+    cursor: progress;
   }
 }
 
 core-root {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100%;
+  min-height: 100vh;
 }
 
 h1,
@@ -31,7 +38,36 @@ h4,
 h5,
 h6 {
   margin: 0;
-  font-weight: 400;
+  color: var(--hmdm-ink);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  font-size: var(--hmdm-text-xl, 1.25rem);
+}
+
+h2 {
+  font-size: var(--hmdm-text-lg, 1.0625rem);
+}
+
+h3 {
+  font-size: var(--hmdm-text-md, 0.9375rem);
+}
+
+h4 {
+  font-size: var(--hmdm-text-base, 0.875rem);
+}
+
+p {
+  line-height: 1.55;
+}
+
+code,
+pre,
+.hmdm-mono {
+  font-family: var(--hmdm-font-mono);
 }
 
 fieldset {
@@ -43,27 +79,28 @@ fieldset {
 // Loader directive styles
 .hmdm-loader-overlay {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgba(255, 255, 255, 0.8);
-  z-index: 1000;
+  background-color: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(1px);
+  border-radius: inherit;
+  z-index: 900;
 }
 
 .scroll-wrap {
   display: flex !important;
   flex-direction: column !important;
   height: 100% !important;
+  min-height: 0 !important;
 }
 
 .scroll-content {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -73,35 +110,49 @@ fieldset {
 
 .scroll-scrollable {
   overflow: auto;
+  min-height: 0;
 }
 
-// Global scrollbar styles for all browsers
-
-// Webkit browsers (Chrome, Safari, Edge)
-// * prefix ensures the rules apply to all scrollable overflow containers,
-// not just the viewport scrollbar
+// Refined scrollbars across all browsers
 *::-webkit-scrollbar {
-  width: 12px;
+  width: 8px;
+  height: 8px;
 }
 
 *::-webkit-scrollbar-track {
-  background: #f1f1f1;
-  border-radius: 6px;
+  background: transparent;
 }
 
 *::-webkit-scrollbar-thumb {
-  background: #888;
-  border-radius: 6px;
+  background-color: var(--hmdm-scrollbar-thumb);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: #555;
+  background-color: var(--hmdm-scrollbar-thumb-hover);
 }
 
-// Firefox
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 * {
   scrollbar-width: thin;
-  scrollbar-color: #888 #f1f1f1;
+  scrollbar-color: var(--hmdm-scrollbar-thumb) transparent;
+}
+
+// Respect reduced motion while keeping indeterminate progress indicators visible
+@media (prefers-reduced-motion: reduce) {
+  *:not(.mat-mdc-progress-spinner):not(.mat-mdc-progress-spinner *):not(.app-boot-loader__spinner),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 // Allow newlines in Material tooltips

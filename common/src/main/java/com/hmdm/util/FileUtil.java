@@ -128,18 +128,8 @@ public final class FileUtil {
         return moveFile(customer, filesDirectory, localPath, tmpFilePath, null);
     }
 
-    /**
-     * <p>Moves the specified uploaded file to desired location related to specified customer account.
-     * The target file name is explicitly specified</p>
-     *
-     * @param customer a customer account which the file belongs to.
-     * @param filesDirectory a directory which holds all the files maintained by the application.
-     * @param localPath an optional local path to move file to.
-     * @param tmpFilePath a path to a temorary file to be moved.
-     * @return a file referencing the moved file if operation was successful; <code>null</code> otherwise.
-     * @throws FileExistsException if file already exists in
-     */
-    private static File resolveCustomerFile(Customer customer, String baseDirectory, String relativePath) {
+    /** Resolves a tenant-relative path, rejecting symbolic links within the tenant's storage directory. */
+    public static File resolveCustomerFile(Customer customer, String baseDirectory, String relativePath) {
         if (customer == null || baseDirectory == null || relativePath == null || relativePath.trim().isEmpty()) {
             return null;
         }
@@ -181,12 +171,11 @@ public final class FileUtil {
                     if (!real.startsWith(customerRoot)) {
                         return null;
                     }
-                    break;
                 }
                 check = check.getParent();
             }
             return target.toFile();
-        } catch (IOException e) {
+        } catch (IOException | InvalidPathException e) {
             return null;
         }
     }

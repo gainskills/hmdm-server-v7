@@ -61,6 +61,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.StreamingOutput;
+import jakarta.ws.rs.WebApplicationException;
 import java.util.Date;
 import java.util.LinkedList;
 import java.util.List;
@@ -313,7 +314,7 @@ public class DeviceInfoResource {
                     this.deviceInfoExportService.exportDeviceDynamicInfo(request, output);
                     output.flush();
                 } catch ( Exception e ) {
-                    logger.error("Unexpected error when exporting the device dynamic info to CSV format", e);
+                    throw new WebApplicationException("Failed to export device info records", e);
                 }
             } ).header( "Content-Disposition", contentDisposition ).build();
         } catch (Exception e) {

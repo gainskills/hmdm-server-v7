@@ -20,8 +20,6 @@ export class ProfilePassword {
   formGroup = this.profilePasswordFormConfig.getFormGroup();
 
   onSave(): void {
-    console.log('onSave called');
-
     if (this.formGroup.invalid) {
       this.formGroup.markAllAsTouched();
       return;

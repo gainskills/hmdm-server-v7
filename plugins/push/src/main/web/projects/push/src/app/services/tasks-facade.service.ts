@@ -1,9 +1,6 @@
 import { inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
 import { PageEvent } from 'hmdm-ui-kit';
 import { finalize, Observable, take } from 'rxjs';
-import { TMessageDTO } from '../types/message-dto.type';
-import { TSearchMessageRequest } from '../types/search-message-request.type';
-import { TSearchMessagesFormValue } from '../types/search-messages-form.type';
 import { TTaskFormValue } from '../types/task-form.type';
 import { TasksService } from './tasks.service';
 import { TSearchTasksRequest } from '../types/search-tasks-request.type';
@@ -58,17 +55,17 @@ export class TasksFacadeService {
 
   createTask(body: TTaskFormValue): Observable<void> {
     this.isLoadingTasks.set(true);
-    return this.taskService.create(body);
+    return this.taskService.create(body).pipe(finalize(() => this.isLoadingTasks.set(false)));
   }
 
   deleteTask(taskId: number): Observable<void> {
     this.isLoadingTasks.set(true);
-    return this.taskService.delete(taskId);
+    return this.taskService.delete(taskId).pipe(finalize(() => this.isLoadingTasks.set(false)));
   }
 
   updateTask(task: TTaskDTO): Observable<void> {
     this.isLoadingTasks.set(true);
-    return this.taskService.update(task);
+    return this.taskService.update(task).pipe(finalize(() => this.isLoadingTasks.set(false)));
   }
 
   updatePage($event: PageEvent): void {

@@ -1,27 +1,67 @@
 :host {
   display: block;
-  width: 100%;
+  flex: 1 1 260px;
+  min-width: 0;
 }
 
 .table-search {
   flex-grow: 1;
+  min-width: 0;
   position: relative;
-  border: 1px solid var(--mat-sys-on-surface-variant);
-  border-radius: 8px;
-  padding: 0 8px;
+  background-color: var(--hmdm-surface, #ffffff);
+  border: 1px solid var(--hmdm-border-strong, #bccad1);
+  border-radius: var(--hmdm-radius-sm, 6px);
+  padding: 0 8px 0 12px;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    border-color: var(--hmdm-primary, #2b6777);
+  }
+
+  &:focus-within {
+    border-color: var(--hmdm-primary, #2b6777);
+    box-shadow: 0 0 0 2px rgba(43, 103, 119, 0.16);
+  }
 }
 
 .table-input {
   display: flex;
-  gap: 16px;
+  gap: 8px;
   align-items: center;
+  min-width: 0;
+
+  > mat-icon {
+    color: var(--hmdm-ink-muted, #5a6f7b);
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+
+  .filter-btn {
+    flex-shrink: 0;
+
+    &.mat-badge ::ng-deep .mat-badge-content {
+      top: 2px !important;
+      right: 2px !important;
+    }
+  }
 }
 
 .table-control {
-  flex-grow: 1;
+  flex: 1;
+  min-width: 0;
   border: none;
   background-color: transparent;
-  height: 40px;
+  color: var(--hmdm-ink, #172730);
+  font-size: 0.875rem;
+  height: 38px;
+
+  &::placeholder {
+    color: var(--hmdm-ink-muted, #5a6f7b);
+  }
 
   &:focus {
     outline: none;
@@ -30,40 +70,42 @@
 
 .search-menu-container {
   position: absolute;
-  top: 105%;
+  top: calc(100% + 4px);
   left: 0;
   right: 0;
-  background: white;
-  border-radius: 0 0 8px 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  z-index: 1000;
+  background: var(--hmdm-surface, #ffffff);
+  border: 1px solid transparent;
+  border-radius: var(--hmdm-radius-md, 10px);
+  box-shadow: var(--hmdm-shadow-md, 0 4px 12px rgba(23, 39, 48, 0.08));
+  z-index: 950;
   max-height: 0;
   overflow: hidden;
   transition:
-    max-height 0.3s ease-in-out,
-    padding 0.3s ease-in-out;
+    max-height 0.2s ease,
+    padding 0.2s ease,
+    border-color 0.2s ease;
   padding: 0;
 
   &.open {
     max-height: 70vh;
     overflow: auto;
     padding: 16px;
+    border-color: var(--hmdm-border, #d8e2e6);
   }
 
   .search-menu-content {
     opacity: 0;
-    transition: opacity 0.2s ease-in-out;
+    transition: opacity 0.15s ease;
   }
 
   &.open .search-menu-content {
     opacity: 1;
-    transition-delay: 0.1s;
   }
 }
 
 .search-actions-menu {
   display: flex;
-  gap: 16px;
+  gap: 12px;
   justify-content: flex-end;
-  margin-top: 16px;
+  margin-top: 12px;
 }

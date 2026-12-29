@@ -6,9 +6,10 @@ mat-card {
     padding: 0 !important;
 
     .title {
-      margin-bottom: 16px;
-      font-size: 25px;
-      line-height: 40px;
+      margin-bottom: 12px;
+      font-size: var(--hmdm-text-xl, 1.25rem);
+      font-weight: 600;
+      line-height: 1.35;
     }
   }
 
@@ -33,18 +34,18 @@ mat-card {
         }
 
         span {
-          font-size: 16px;
+          font-size: var(--hmdm-text-base, 0.875rem);
         }
       }
     }
 
     .description {
-      font-size: 14px;
-      margin-top: 32px;
+      font-size: var(--hmdm-text-base, 0.875rem);
+      margin-top: 20px;
     }
 
     .button {
-      margin-top: 24px;
+      margin-top: 16px;
     }
   }
 }

@@ -2,7 +2,8 @@
   position: relative;
 
   &-message {
-    padding: 16px;
+    padding: 14px 16px 14px 20px;
+    line-height: 1.45;
   }
 
   &.error::before {
@@ -18,14 +19,16 @@
   }
 
   &.warning::before {
-    background-color: #FFBF00;
+    background-color: var(--hmdm-warning, #b4690e);
   }
 
   &::before {
     content: '';
     position: absolute;
+    top: 0;
+    left: 0;
     border-radius: 4px 0 0 4px;
-    width: 8px;
+    width: 6px;
     height: 100%;
   }
 }

@@ -5,17 +5,16 @@
 } @else {
   <mat-drawer-container class="container" autosize>
     <mat-drawer
-      #drawer
       class="container-side"
-      mode="side"
-      [opened]="drawerOpened"
+      [mode]="narrowLayout() ? 'over' : 'side'"
+      [opened]="narrowLayout() ? overlayOpened() : drawerOpened()"
       (openedChange)="onDrawerToggle($event)"
     >
       <core-side-menu></core-side-menu>
     </mat-drawer>
 
     <mat-drawer-content class="container-content">
-      <core-header (toggleMenu)="drawer.toggle()"></core-header>
+      <core-header (toggleMenu)="toggleMenu()"></core-header>
 
       <div class="container-main">
         <router-outlet></router-outlet>

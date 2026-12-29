@@ -108,7 +108,7 @@ export class Main extends BaseComponent implements OnInit {
     this.tableSearchControl.valueChanges
       .pipe(this.untilDestroyed(), debounceTime(300), distinctUntilChanged())
       .subscribe(() => {
-        this.table.resetPagination();
+        this.table?.resetPagination();
         this.logsFacadeService.setSearchTerm(this.tableSearchControl.value);
       });
   }

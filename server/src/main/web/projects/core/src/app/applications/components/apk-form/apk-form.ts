@@ -30,7 +30,7 @@ import { TApplicationDTO } from '../../../entity/application/types/application-d
 import { ApplicationService } from '../../../entity/application/services/application.service';
 import { TFileUploadResult } from '../../../entity/application/types/file-upload-result.type';
 import { SettingsFacadeService } from '../../../shared/services/settings-facade.service';
-import { SnackBarService } from '../../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 // Upload progress UI and state handling shared with AddVersionForm
 import { UploadStatusComponent } from '../../../shared/components/upload-status/upload-status';
 import { TUploadStatus } from '../../../shared/types/upload-status.type';

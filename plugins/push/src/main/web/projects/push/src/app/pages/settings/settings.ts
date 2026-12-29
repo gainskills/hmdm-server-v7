@@ -1,6 +1,13 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
-import { ReactiveFormsModule, FormControl } from '@angular/forms';
-import { MatCardModule, TextInputComponent, TranslatePipe, MatButtonModule } from 'hmdm-ui-kit';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { ReactiveFormsModule, FormControl, Validators } from '@angular/forms';
+import {
+  MatCardModule,
+  TextInputComponent,
+  TranslatePipe,
+  MatButtonModule,
+  SnackBarService,
+} from 'hmdm-ui-kit';
+import { finalize, take } from 'rxjs';
 import { SettingsFacadeService } from '../../services/settings-facade.service';
 
 @Component({
@@ -12,11 +19,32 @@ import { SettingsFacadeService } from '../../services/settings-facade.service';
 })
 export class Settings {
   private readonly settingsFacadeService: SettingsFacadeService = inject(SettingsFacadeService);
+  private readonly snackBarService: SnackBarService = inject(SnackBarService);
 
-  purgeControl = new FormControl(7, { nonNullable: true });
+  purgeControl = new FormControl(7, {
+    nonNullable: true,
+    validators: [Validators.required, Validators.min(1)],
+  });
+  isSaving = signal(false);
 
   onPurge(): void {
-    const days = this.purgeControl.value;
-    this.settingsFacadeService.purgeMessages(days).subscribe();
+    this.purgeControl.markAsTouched();
+    if (this.purgeControl.invalid || this.isSaving()) {
+      return;
+    }
+
+    const days = Number(this.purgeControl.value);
+    this.isSaving.set(true);
+    this.settingsFacadeService
+      .purgeMessages(days)
+      .pipe(
+        take(1),
+        finalize(() => this.isSaving.set(false)),
+      )
+      .subscribe((ok) => {
+        if (ok) {
+          this.snackBarService.success('success.operation.completed');
+        }
+      });
   }
 }

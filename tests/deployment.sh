@@ -15,7 +15,10 @@ touch lib/example-1.jar
 python3 - <<'PYTHON'
 from zipfile import ZipFile
 with ZipFile("server/target/launcher.war", "w") as war:
-    war.writestr("WEB-INF/web.xml", "<web-app/>")
+    war.writestr("WEB-INF/web.xml", """<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee">
+        <listener><listener-class>com.hmdm.guice.Initializer</listener-class></listener>
+    </web-app>""")
+    war.writestr("WEB-INF/classes/com/hmdm/guice/Initializer.class", b"fixture")
 PYTHON
 echo '<Context/>' > install/context_template.xml
 echo 'SELECT 1; SELECT invalid_statement;' > install/sql/hmdm_init.en.sql
@@ -156,7 +159,7 @@ python3 - "$candidate" <<'PYTHON'
 from zipfile import ZipFile
 import sys
 with ZipFile(sys.argv[1], "w") as war:
-    war.writestr("index.html", "missing descriptor")
+    war.writestr("WEB-INF/web.xml", "<web-app/>")
 PYTHON
 expect_failure scripts/update-web-app.sh 'Invalid Headwind MDM WAR' < answers
 [[ ! -s events && $(cat "$live") == previous ]] || exit 1

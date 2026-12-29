@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { THttpResponse } from 'hmdm-ui-kit';
 import { map, Observable, tap } from 'rxjs';
 import { TConfigurationCopyFormValue } from '../../../configurations/types/configuration-copy-form.type';
-import { SnackBarService } from '../../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 import { TApplicationDTO } from '../../application/types/application-dto.type';
 import { TAppConfigurationDTO } from '../types/app-configuration-dto.type';
 import { TConfigurationDTO } from '../types/configuration-dto.type';

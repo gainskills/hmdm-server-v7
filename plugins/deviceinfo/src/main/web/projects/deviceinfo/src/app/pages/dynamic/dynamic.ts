@@ -44,11 +44,15 @@ export class Dynamic extends BaseComponent implements OnInit {
   private readonly searchFormConfig = inject(SearchFormConfig);
 
   formGroup = this.searchFormConfig.getFormGroup();
-  isLoadingDetails = this.detailsFacadeService.isLoadingDetails;
+  isLoadingDetails = this.detailsFacadeService.isLoadingDynamic;
+  deviceName = '';
 
   ngOnInit(): void {
-    const deviceName = this.activatedRoute.snapshot.paramMap.get('deviceName');
-    deviceName && this.detailsFacadeService.setDeviceNumber(deviceName);
+    const deviceName = this.activatedRoute.snapshot.paramMap.get('deviceName') ?? '';
+    this.deviceName = deviceName;
+    if (deviceName) {
+      this.detailsFacadeService.setDeviceNumber(deviceName, this.formGroup.getRawValue());
+    }
 
     this.formGroup.valueChanges.pipe(this.untilDestroyed()).subscribe(() => {
       this.detailsFacadeService.setForm(this.formGroup.getRawValue());

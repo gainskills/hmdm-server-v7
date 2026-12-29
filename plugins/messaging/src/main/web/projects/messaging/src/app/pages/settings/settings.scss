@@ -1,12 +1,15 @@
 .card {
   &-content {
     display: flex;
-    gap: 16px;
-    margin: 16px auto 0;
-    width: 400px;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 12px auto 0;
+    width: 100%;
+    max-width: 440px;
   }
 
   &-input {
-    flex: 1;
+    flex: 1 1 220px;
+    min-width: 0;
   }
 }

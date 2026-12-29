@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { computed, effect, inject, linkedSignal, untracked } from '@angular/core';
 import { TOption } from 'hmdm-ui-kit';
 import { catchError, of } from 'rxjs';
-import { THttpResponse } from '../types/http-response.type';
+import { THttpResponse } from 'hmdm-ui-kit';
 import { UserStateService } from './user-state.service';
 
 export abstract class SessionList<T extends { id: number; name: string }> {

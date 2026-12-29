@@ -8,7 +8,9 @@
           class="dashboard-doughnut"
           chartType="doughnut"
           [data]="dashboardFacadeService.enrollmentCircleData()"
+          [options]="doughnutOptions"
           [showLegend]="false"
+          height="156px"
         >
         </hmdm-chart>
 
@@ -36,7 +38,9 @@
           class="dashboard-bar"
           chartType="line"
           [data]="dashboardFacadeService.enrollmentChartData()"
+          [options]="lineOptions"
           [showLegend]="false"
+          height="208px"
         >
         </hmdm-chart>
       </div>
@@ -50,7 +54,9 @@
           class="dashboard-doughnut"
           chartType="doughnut"
           [data]="dashboardFacadeService.deviceCircleData()"
+          [options]="doughnutOptions"
           [showLegend]="false"
+          height="156px"
         >
         </hmdm-chart>
 
@@ -59,21 +65,36 @@
             <tr>
               <td>{{ 'summary.devices.active' | translate }}:</td>
               <td class="blue-value">
-                {{ dashboardFacadeService.summary()!.statusOnlineByConfig | arraySum }}
+                {{
+                  dashboardFacadeService.getSummaryCount(
+                    dashboardFacadeService.summary()?.statusSummary,
+                    'green'
+                  )
+                }}
               </td>
             </tr>
 
             <tr>
               <td>{{ 'summary.devices.offline' | translate }}:</td>
               <td class="red-value">
-                {{ dashboardFacadeService.summary()!.statusOfflineByConfig | arraySum }}
+                {{
+                  dashboardFacadeService.getSummaryCount(
+                    dashboardFacadeService.summary()?.statusSummary,
+                    'red'
+                  )
+                }}
               </td>
             </tr>
 
             <tr>
               <td>{{ 'summary.devices.idle' | translate }}:</td>
               <td class="yellow-value">
-                {{ dashboardFacadeService.summary()!.statusIdleByConfig | arraySum }}
+                {{
+                  dashboardFacadeService.getSummaryCount(
+                    dashboardFacadeService.summary()?.statusSummary,
+                    'yellow'
+                  )
+                }}
               </td>
             </tr>
           </table>
@@ -87,6 +108,7 @@
           [data]="dashboardFacadeService.deviceChartData()"
           [options]="options"
           [showLegend]="false"
+          height="220px"
         >
         </hmdm-chart>
       </div>
@@ -100,7 +122,9 @@
           class="dashboard-doughnut"
           chartType="doughnut"
           [data]="dashboardFacadeService.applicationCircleData()"
+          [options]="doughnutOptions"
           [showLegend]="false"
+          height="156px"
         >
         </hmdm-chart>
 
@@ -109,21 +133,36 @@
             <tr>
               <td>{{ 'summary.devices.installation.failed' | translate }}:</td>
               <td class="red-value">
-                {{ dashboardFacadeService.summary()!.appFailureByConfig | arraySum }}
+                {{
+                  dashboardFacadeService.getSummaryCount(
+                    dashboardFacadeService.summary()?.installSummary,
+                    'FAILURE'
+                  )
+                }}
               </td>
             </tr>
 
             <tr>
               <td>{{ 'summary.devices.version.mismatch' | translate }}:</td>
               <td class="yellow-value">
-                {{ dashboardFacadeService.summary()!.appMismatchByConfig | arraySum }}
+                {{
+                  dashboardFacadeService.getSummaryCount(
+                    dashboardFacadeService.summary()?.installSummary,
+                    'VERSION_MISMATCH'
+                  )
+                }}
               </td>
             </tr>
 
             <tr>
               <td>{{ 'summary.devices.installation.completed' | translate }}:</td>
               <td class="blue-value">
-                {{ dashboardFacadeService.summary()!.appSuccessByConfig | arraySum }}
+                {{
+                  dashboardFacadeService.getSummaryCount(
+                    dashboardFacadeService.summary()?.installSummary,
+                    'SUCCESS'
+                  )
+                }}
               </td>
             </tr>
           </table>
@@ -137,6 +176,7 @@
           [data]="dashboardFacadeService.applicationChartData()"
           [options]="options"
           [showLegend]="false"
+          height="220px"
         ></hmdm-chart>
       </div>
     </section>

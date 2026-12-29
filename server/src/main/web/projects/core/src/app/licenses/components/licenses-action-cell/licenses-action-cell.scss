@@ -8,7 +8,7 @@
 
   @include mat.icon-button-overrides(
       (
-        icon-color: var(--mat-sys-on-primary),
+        icon-color: var(--hmdm-ink-secondary, #435763),
         disabled-icon-color: var(--mat-sys-outline),
       )
   );

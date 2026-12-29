@@ -28,6 +28,7 @@ import com.hmdm.plugins.deviceinfo.rest.json.DeviceDynamicInfoRecord;
 import com.hmdm.plugins.deviceinfo.rest.json.DynamicInfoExportFilter;
 import com.hmdm.security.SecurityContext;
 import com.hmdm.util.ResourceBundleUTF8Control;
+import com.hmdm.util.CsvUtil;
 import com.opencsv.CSVWriter;
 import org.apache.ibatis.cursor.Cursor;
 import org.mybatis.guice.transactional.Transactional;
@@ -108,28 +109,34 @@ public class DeviceInfoExportService {
                         try {
                             headers[i + 1] = translations.getString("plugin.deviceinfo.title.group." + fieldName);
                         } catch (Exception e) {
-                            headers[i + 1] = fieldName;
+                            headers[i + 1] = CsvUtil.sanitizeFormula(fieldName);
                         }
                     }
                     writer.writeNext(headers);
+                    if (writer.getException() != null) {
+                        throw writer.getException();
+                    }
 
                     // add data to csv
                     DateFormat dateFormat = new SimpleDateFormat("dd.MM.yyyy HH:mm:ss");
-                    records.forEach(record -> {
+                    for (DeviceDynamicInfoRecord record : records) {
                         final String[] recordLine = new String[fieldsCount + 1];
                         recordLine[0] = dateFormat.format(new Date(record.getLatestUpdateTime()));
                         for (int i = 0; i < fieldsCount; i++) {
                             String fieldName = fieldNames[i];
                             final BiFunction<DeviceDynamicInfoRecord, ResourceBundle, String> valueExtractor = valueExtractors.get(fieldName);
                             if (valueExtractor != null) {
-                                recordLine[i + 1] = sanitizeCsvFormula(valueExtractor.apply(record, translations));
+                                recordLine[i + 1] = CsvUtil.sanitizeFormula(valueExtractor.apply(record, translations));
                             } else {
                                 logger.warn("No value extractor for field: {}", fieldName);
                             }
                         }
 
                         writer.writeNext(recordLine, false);
-                    });
+                        if (writer.getException() != null) {
+                            throw writer.getException();
+                        }
+                    }
                     writer.flush();
                 }
             } catch (IOException e) {
@@ -138,17 +145,6 @@ public class DeviceInfoExportService {
                 logger.debug("Finished device info export for request: {}", request);
             }
         });
-    }
-
-    private static String sanitizeCsvFormula(String value) {
-        if (value == null || value.isEmpty()) {
-            return value;
-        }
-        char first = value.charAt(0);
-        if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
-            return "'" + value;
-        }
-        return value;
     }
 
     private static final Function<Function<DeviceDynamicInfoRecord, Integer>, BiFunction<DeviceDynamicInfoRecord, ResourceBundle, String>> integerValueExtractorFactory

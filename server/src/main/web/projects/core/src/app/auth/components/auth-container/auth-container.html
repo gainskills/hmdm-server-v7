@@ -14,6 +14,7 @@
       <a
         [href]="rebranding().legacyUrl"
         target="_blank"
+        rel="noopener noreferrer"
         matButton
         class="button"
       >{{'legacy.url.button' | translate}}</a>
@@ -23,7 +24,7 @@
   <div class="container-footer">
     <p>
       {{ rebranding().appName }} {{ 'app.description' | translate }}. &copy; {{ currentYear }}
-      <a [href]="rebranding().vendorLink" target="_blank">{{ rebranding().vendorName }}</a>
+      <a [href]="rebranding().vendorLink" target="_blank" rel="noopener noreferrer">{{ rebranding().vendorName }}</a>
     </p>
     <p>
       @if (rebranding().termsLink) {

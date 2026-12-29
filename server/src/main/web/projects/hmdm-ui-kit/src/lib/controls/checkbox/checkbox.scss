@@ -6,5 +6,5 @@
 
 .checkbox {
   display: block;
-  margin: 8px 0;
+  margin: var(--hmdm-checkbox-margin, 2px 0);
 }

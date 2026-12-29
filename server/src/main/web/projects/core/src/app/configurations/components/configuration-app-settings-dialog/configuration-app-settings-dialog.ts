@@ -3,7 +3,7 @@ import { DialogBase, DialogCommonButtons, DialogTemplate, MAT_DIALOG_DATA } from
 import { ConfigurationAppSettingsForm } from '../configuration-app-settings-form/configuration-app-settings-form';
 import { ConfigurationAppSettingsFormConfig } from '../../configs/configuration-app-settings-form.config';
 import { ConfigurationDetailsFacadeService } from '../../services/configuration-details-facade.service';
-import { SnackBarService } from '../../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 import { TConfigurationAppSettingsFormValue } from '../../types/configuration-app-settings-form.type';
 
 @Component({

@@ -18,20 +18,24 @@ export class ApplicationFacadeService {
   private searchTerm: string = '';
   private reloadRequired: boolean = false;
 
-  formData: TApplicationsSearchFormValue | null = null;
+  private readonly _formData = signal<TApplicationsSearchFormValue | null>(null);
+  get formData(): TApplicationsSearchFormValue | null {
+    return this._formData();
+  }
   isLoadingApplications: WritableSignal<boolean> = signal(false);
   applications: Signal<TApplicationDTO[]> = this._applications.asReadonly();
   hasCommonApps: Signal<boolean> = computed(() => this._applications().some((app) => app.common));
   applicationsTable: Signal<TApplicationDTO[]> = computed(() => {
     const applications = this._applications();
+    const formData = this._formData();
     const currentCustomerId = this.userStateService.currentUser()?.customerId;
 
     return applications.filter((app) => {
-      if (!this.formData?.showSystem && app.system) {
+      if (!formData?.showSystem && app.system) {
         return false;
       }
 
-      if (this.formData?.showMy && app.common && app.customerId !== currentCustomerId) {
+      if (formData?.showMy && app.common && app.customerId !== currentCustomerId) {
         return false;
       }
 
@@ -54,27 +58,25 @@ export class ApplicationFacadeService {
   }
 
   onFormValueChanges(value: TApplicationsSearchFormValue): void {
-    this.formData = value;
+    this._formData.set(value);
     this.pageData.pageIndex = 0;
-    this.searchApplications();
   }
 
   updatePage($event: PageEvent): void {
     this.pageData = $event;
-    this.searchApplications();
   }
 
   clearFilters(): void {
-    if (this.formData?.showMy === false && this.formData.showSystem === false) {
+    const current = this._formData();
+    if (current?.showMy === false && current.showSystem === false) {
       return;
     }
 
-    this.formData = {
+    this._formData.set({
       showMy: false,
       showSystem: false,
-    };
+    });
     this.pageData.pageIndex = 0;
-    this.searchApplications();
   }
 
   /** Marks the applications list as outdated (e.g. app sizes changed after a version update). */

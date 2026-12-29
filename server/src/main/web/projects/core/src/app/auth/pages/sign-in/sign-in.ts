@@ -62,7 +62,9 @@ export class SignIn extends BaseComponent implements OnInit {
   private navigateToHome() {
     const returnUrl = this.route.snapshot.queryParams['returnUrl'];
     const safeReturnUrl =
-      returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//') ? returnUrl : '/home';
+      typeof returnUrl === 'string' && returnUrl.startsWith('/') && !returnUrl.startsWith('//')
+        ? returnUrl
+        : '/home';
     this.router.navigateByUrl(safeReturnUrl);
   }
 }

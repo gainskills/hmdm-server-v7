@@ -15,7 +15,6 @@ import {
   MatCardModule,
   MatDividerModule,
   SearchContainer,
-  TranslatePipe,
 } from 'hmdm-ui-kit';
 import { AuditForm } from '../../components/audit-form/audit-form';
 import { AuditTable } from '../../components/audit-table/audit-table';
@@ -43,7 +42,6 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
     MatCardModule,
     LoaderDirective,
     SearchContainer,
-    TranslatePipe,
     MatDividerModule,
     MatButtonModule,
     AuditForm,

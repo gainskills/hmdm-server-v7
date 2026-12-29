@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, take } from 'rxjs';
-import { THttpResponse } from '../types/http-response.type';
+import { THttpResponse } from 'hmdm-ui-kit';
 
 export type TSignupEmailRequest = {
   email: string;

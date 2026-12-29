@@ -1,22 +1,74 @@
-// Include theming for Angular Material with `mat.theme()`.
-// This Sass mixin will define CSS variables that are used for styling Angular Material
-// components according to the Material 3 design spec.
-// Learn more about theming and how to use it for your application's
-// custom components at https://material.angular.dev/guide/theming
+// Angular Material 3 theme & Headwind MDM v7 design tokens
 @use '@angular/material' as mat;
 
-$primary: #7a9ab9;
-$accent: #4c788c;
+$primary: #235c6b;
+$primary-hover: #1a4754;
+$accent: #2c6278;
+$danger: #c93b3b;
+$warning: #b4690e;
+$success: #237a4b;
+$info: #235c6b;
 
 @include mat.form-field-density(-4);
 
 :root {
-  --mat-sys-primary: #7a9ab9;
-  --mat-sidenav-content-background-color: #e9eaf4;
-  --mat-ripple-color: #7a9ab9;
-  --mat-sys-success: #2e7d32;
-  --mat-sys-info: #4c788c;
-  --mat-dialog-container-max-width: 980px;
+  // Brand & surface tokens
+  --hmdm-rail-bg: #223844;
+  --hmdm-rail-active-bg: #d8efeb;
+  --hmdm-rail-active-ink: #15423c;
+  --hmdm-canvas: #f2f6f6;
+  --hmdm-surface: #ffffff;
+  --hmdm-surface-subtle: #f5f8f9;
+  --hmdm-surface-hover: #edf3f5;
+  --hmdm-border: #d8e2e6;
+  --hmdm-border-strong: #bccad1;
+
+  // Typography & ink tokens
+  --hmdm-ink: #172730;
+  --hmdm-ink-secondary: #435763;
+  --hmdm-ink-muted: #5a6f7b;
+  --hmdm-font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', sans-serif;
+  --hmdm-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --hmdm-text-xs: 0.75rem;
+  --hmdm-text-sm: 0.8125rem;
+  --hmdm-text-base: 0.875rem;
+  --hmdm-text-md: 0.9375rem;
+  --hmdm-text-lg: 1.0625rem;
+  --hmdm-text-xl: 1.25rem;
+
+  // Semantic tokens
+  --hmdm-primary: #{$primary};
+  --hmdm-primary-hover: #{$primary-hover};
+  --hmdm-primary-soft: #e3f0f2;
+  --hmdm-success: #{$success};
+  --hmdm-warning: #{$warning};
+  --hmdm-danger: #{$danger};
+  --hmdm-info: #{$info};
+
+  // Scrollbar & elevation tokens
+  --hmdm-scrollbar-thumb: #bccad1;
+  --hmdm-scrollbar-thumb-hover: #8ea2ad;
+  --hmdm-shadow-sm: 0 1px 2px rgba(23, 39, 48, 0.05);
+  --hmdm-shadow-md: 0 4px 12px rgba(23, 39, 48, 0.08);
+  --hmdm-radius-sm: 6px;
+  --hmdm-radius-md: 10px;
+
+  // Angular Material system variable overrides
+  --mat-sys-primary: #{$primary};
+  --mat-sys-on-primary: #ffffff;
+  --mat-sys-surface: var(--hmdm-surface);
+  --mat-sys-on-surface: var(--hmdm-ink);
+  --mat-sys-on-surface-variant: var(--hmdm-ink-muted);
+  --mat-sys-outline: var(--hmdm-border-strong);
+  --mat-sys-outline-variant: var(--hmdm-border);
+  --mat-sys-error: #{$danger};
+  --mat-sys-success: #{$success};
+  --mat-sys-warning: #{$warning};
+  --mat-sys-info: #{$info};
+  --mat-sidenav-content-background-color: var(--hmdm-canvas);
+  --mat-ripple-color: rgba(43, 103, 119, 0.14);
+  --mat-dialog-container-max-width: min(980px, 95vw);
 }
 
 .mat-mdc-snack-bar-label.mdc-snackbar__label {
@@ -27,102 +79,218 @@ html {
   @include mat.theme(
     (
       color: (
-        primary: mat.$azure-palette,
+        primary: mat.$cyan-palette,
         tertiary: mat.$blue-palette,
       ),
-      typography: Roboto,
+      typography: (
+        plain-family: var(--hmdm-font-sans),
+        brand-family: var(--hmdm-font-sans),
+      ),
       density: 0,
     )
   );
 
   @include mat.sidenav-overrides(
     (
-      container-background-color: '#353a40',
-      container-text-color: var(--mat-sys-on-primary),
+      container-background-color: var(--hmdm-rail-bg),
+      container-text-color: #ffffff,
       container-shape: 0px,
-      container-width: 280px,
+      container-width: min(208px, 75vw),
     )
   );
 
   @include mat.tree-overrides(
     (
-      container-background-color: '#353a40',
-      node-text-color: var(--mat-sys-on-primary),
-      node-text-size: '1rem',
+      container-background-color: var(--hmdm-rail-bg),
+      node-text-color: #e6eff2,
+      node-text-size: 0.8125rem,
+      node-min-height: 36px,
     )
   );
 
   @include mat.table-overrides(
     (
-      background-color: transparent,
-      header-headline-color: white,
+      background-color: var(--hmdm-surface),
+      header-headline-color: var(--hmdm-ink),
+      header-headline-size: 0.8125rem,
+      header-headline-weight: 600,
+      header-container-height: 40px,
+      row-item-container-height: 40px,
+      row-item-label-text-color: var(--hmdm-ink),
+      row-item-label-text-size: 0.8125rem,
+      row-item-outline-color: var(--hmdm-border),
     )
   );
 
   @include mat.card-overrides(
     (
-      elevated-container-color: #f6f8fc,
+      elevated-container-color: var(--hmdm-surface),
+      elevated-container-shape: 10px,
+      elevated-container-elevation: var(--hmdm-shadow-sm),
     )
   );
 
   @include mat.toolbar-overrides(
     (
-      container-background-color: var(--mat-sys-primary),
-      container-text-color: white,
+      container-background-color: var(--hmdm-surface),
+      container-text-color: var(--hmdm-ink),
+      standard-height: 56px,
+      mobile-height: 56px,
     )
   );
 
   @include mat.form-field-overrides(
     (
-      outlined-hover-outline-color: $accent,
+      outlined-outline-color: var(--hmdm-border-strong),
+      outlined-hover-outline-color: $primary,
+      outlined-focus-outline-color: $primary,
+      outlined-container-shape: 6px,
+      outlined-label-text-color: var(--hmdm-ink-muted),
+      outlined-input-text-color: var(--hmdm-ink),
     )
   );
 
   @include mat.menu-overrides(
     (
       container-shape: 8px,
-      item-hover-state-layer-color: #7a9ab9,
-      item-focus-state-layer-color: #7a9ab9,
+      container-color: var(--hmdm-surface),
+      item-hover-state-layer-color: var(--hmdm-surface-hover),
+      item-focus-state-layer-color: var(--hmdm-surface-hover),
+      item-label-text-color: var(--hmdm-ink),
+      item-icon-color: var(--hmdm-ink-secondary),
     )
   );
 
   @include mat.tabs-overrides(
     (
-      background-color: rgb(246, 248, 252),
+      background-color: var(--hmdm-surface),
+      active-indicator-color: $primary,
+      active-label-text-color: $primary,
+      active-focus-label-text-color: $primary,
+      active-hover-label-text-color: $primary,
+      inactive-label-text-color: var(--hmdm-ink-muted),
+    )
+  );
+
+  @include mat.dialog-overrides(
+    (
+      container-color: var(--hmdm-surface),
+      container-shape: 10px,
+    )
+  );
+
+  @include mat.divider-overrides(
+    (
+      color: var(--hmdm-border),
+    )
+  );
+
+  @include mat.paginator-overrides(
+    (
+      container-background-color: var(--hmdm-surface),
+      container-text-color: var(--hmdm-ink-secondary),
+      container-text-size: 0.8125rem,
     )
   );
 }
 
+// Cards: crisp bordered panels for forms/multi-card pages;
+// flush borderless wrappers for full-page data tables (avoiding double padding/borders).
+mat-card.mat-mdc-card {
+  padding: 14px 16px;
+  border: 1px solid var(--hmdm-border);
+  box-shadow: var(--hmdm-shadow-sm);
+
+  &.table,
+  &.cp-table,
+  &.card:has(hmdm-table) {
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    background-color: transparent;
+
+    > mat-divider {
+      display: none;
+    }
+
+    > mat-card-title.card-title,
+    > mat-card-title.table-header,
+    > mat-card-title.cp-table-header {
+      margin-bottom: 6px;
+      padding: 0;
+    }
+
+    > mat-card-content.card-content,
+    > mat-card-content.table-content,
+    > mat-card-content.cp-table-content {
+      margin-top: 0;
+    }
+  }
+}
+
+mat-card-title {
+  margin-bottom: 8px;
+  font-size: var(--hmdm-text-md);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--hmdm-ink);
+}
+
+mat-card-header {
+  padding: 0 0 10px 0 !important;
+
+  mat-card-title {
+    margin-bottom: 0;
+  }
+}
+
+mat-card-content {
+  padding: 0 !important;
+}
+
+// Table action column buttons
 .table-action-cells {
   width: 100%;
   display: flex;
-  gap: 8px;
+  gap: 2px;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: nowrap;
 
   @include mat.icon-button-overrides(
     (
-      icon-color: var(--mat-sys-on-primary),
-      disabled-icon-color: var(--mat-sys-outline),
+      icon-color: #2d4350,
+      disabled-icon-color: #9aaab3,
+      state-layer-color: $primary,
     )
   );
+
+  button:not(:disabled):hover {
+    color: $primary-hover;
+  }
 }
 
-$danger: #d32f2f;
-$info: #9167a1;
-$success: #2e7d32;
-
+// Tabs
 .mat-mdc-tab-group {
-  background-color: #f6f8fc;
-  border-radius: 10px;
+  background-color: var(--hmdm-surface);
+  border: 1px solid var(--hmdm-border);
+  border-radius: var(--hmdm-radius-md);
+  overflow: hidden;
+}
+
+.mat-mdc-tab-header {
+  border-bottom: 1px solid var(--hmdm-border);
+  background-color: var(--hmdm-surface-subtle);
 }
 
 .mat-mdc-tab-body {
-  padding: 16px;
+  padding: 12px 16px;
 }
 
+// Buttons: high-contrast, legible across filled, outlined, protected, text & disabled states
 .mdc-button {
+  letter-spacing: 0.01em;
+
   &.cdk-focused:not(:hover) {
     .mdc-button__ripple {
       display: none;
@@ -131,22 +299,46 @@ $success: #2e7d32;
 
   @include mat.button-overrides(
     (
-      text-container-shape: 8px,
-      filled-container-shape: 8px,
-      outlined-container-shape: 8px,
+      text-container-shape: 6px,
+      filled-container-shape: 6px,
+      outlined-container-shape: 6px,
+      protected-container-shape: 6px,
+      text-label-text-size: 0.8125rem,
+      filled-label-text-size: 0.8125rem,
+      outlined-label-text-size: 0.8125rem,
+      protected-label-text-size: 0.8125rem,
+      text-label-text-weight: 500,
+      filled-label-text-weight: 500,
+      outlined-label-text-weight: 500,
+      protected-label-text-weight: 500,
+      text-label-text-color: $primary,
+      filled-container-color: $primary,
+      filled-label-text-color: #ffffff,
+      filled-disabled-container-color: #d6e0e4,
+      filled-disabled-label-text-color: #5f7480,
+      outlined-outline-color: $primary,
+      outlined-label-text-color: $primary-hover,
+      outlined-disabled-outline-color: #c5d2d8,
+      outlined-disabled-label-text-color: #6c808c,
+      protected-container-color: var(--hmdm-surface),
+      protected-label-text-color: $primary-hover,
     )
   );
+
+  &.mat-mdc-outlined-button:not(:disabled) {
+    background-color: var(--hmdm-surface);
+  }
 
   &.primary {
     @include mat.button-overrides(
       (
-        text-container-shape: 8px,
-
-        filled-container-shape: 8px,
-
-        protected-container-color: var(--mat-sys-on-primary),
-        protected-label-text-color: var(--mat-sys-primary),
+        filled-container-color: $primary,
+        filled-label-text-color: #ffffff,
+        protected-container-color: var(--hmdm-surface),
+        protected-label-text-color: $primary-hover,
         outlined-outline-color: $primary,
+        outlined-label-text-color: $primary-hover,
+        text-label-text-color: $primary-hover,
       )
     );
   }
@@ -154,12 +346,10 @@ $success: #2e7d32;
   &.info {
     @include mat.button-overrides(
       (
-        filled-container-shape: 8px,
         filled-container-color: $accent,
-
-        outlined-container-shape: 8px,
+        filled-label-text-color: #ffffff,
         outlined-outline-color: $accent,
-        outlined-label-text-color: $accent,
+        outlined-label-text-color: $primary-hover,
       )
     );
   }
@@ -167,155 +357,147 @@ $success: #2e7d32;
   &.danger {
     @include mat.button-overrides(
       (
-        filled-container-shape: 8px,
         filled-container-color: $danger,
-
-        outlined-container-shape: 8px,
+        filled-label-text-color: #ffffff,
         outlined-outline-color: $danger,
-        outlined-label-text-color: $danger,
+        outlined-label-text-color: #b52e2e,
       )
     );
   }
 }
 
 .cdk-no-data-row {
-  min-height: 300px;
+  min-height: 200px;
 }
 
+// Tables: crisp operational typography, subtle header surface, tabular numerals
 .mat-mdc-table {
+  font-variant-numeric: tabular-nums;
+
   .mat-mdc-header-cell {
-    padding: 0 8px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--hmdm-border);
+  }
+
+  .mat-mdc-cell {
+    padding: 6px 12px;
+    border-bottom-color: var(--hmdm-border);
+    background-color: var(--hmdm-surface);
+    line-height: 1.45;
+  }
+
+  .mat-mdc-row {
+    transition: background-color 0.12s ease;
+
+    &:hover .mat-mdc-cell,
+    &:hover td.mat-mdc-table-sticky {
+      background-color: var(--hmdm-surface-subtle);
+    }
   }
 
   .mat-mdc-table-sticky-border-elem-right {
-    box-shadow: -2px 0 6px rgba(0, 0, 0, 0.336);
+    border-left: 1px solid var(--hmdm-border);
+    box-shadow: -4px 0 8px -4px rgba(23, 39, 48, 0.12);
   }
 
   .mat-mdc-header-row {
-    background-color: var(--mat-sys-primary);
-
-    .mdc-checkbox__background {
-      background-color: white;
-    }
-
-    .mdc-checkbox:hover > .mdc-checkbox__native-control:not(:checked) ~ .mdc-checkbox__background,
-    .mdc-checkbox:hover
-      > .mdc-checkbox__native-control:not(:indeterminate)
-      ~ .mdc-checkbox__background {
-      background-color: white;
-    }
-
-    --mat-checkbox-unselected-icon-color: white;
-
-    @include mat.checkbox-overrides(
-      (
-        selected-icon-color: white,
-        selected-focus-icon-color: white,
-        selected-hover-icon-color: white,
-        selected-checkmark-color: var(--mat-sys-primary),
-        unselected-focus-icon-color: white,
-        unselected-hover-icon-color: white,
-        unselected-hover-state-layer-color: white,
-      )
-    );
+    background-color: var(--hmdm-surface-subtle);
   }
+}
+
+td.mat-mdc-table-sticky {
+  background-color: var(--hmdm-surface);
+}
+
+th.mat-mdc-table-sticky {
+  background-color: var(--hmdm-surface-subtle);
+}
+
+.mat-mdc-paginator {
+  border-top: 1px solid var(--hmdm-border);
 }
 
 .mat-mdc-paginator-container {
   justify-content: flex-start !important;
+  min-height: 36px !important;
 }
 
 div.mat-mdc-menu-content {
-  padding: 0;
+  padding: 4px 0;
 }
 
 div.mat-mdc-autocomplete-panel.mdc-menu-surface,
 div.mat-mdc-select-panel.mdc-menu-surface {
-  padding: 0;
+  padding: 4px 0;
   border-radius: 8px;
+  border: 1px solid var(--hmdm-border);
+  box-shadow: var(--hmdm-shadow-md);
 }
 
 button.mat-mdc-menu-item {
-  transition: all 0.3s;
+  transition: background-color 0.15s ease, color 0.15s ease;
 
   &:hover {
-    color: var(--mat-sys-on-primary);
+    background-color: var(--hmdm-surface-hover);
+    color: var(--hmdm-primary);
 
     @include mat.icon-overrides(
       (
-        color: var(--mat-sys-on-primary),
+        color: var(--hmdm-primary),
       )
     );
   }
 }
 
+// Keep subscript hidden for compact hmdm-ui-kit fields (which render hmdm-error-message below),
+// while preserving native mat-hint / mat-error when explicitly used.
 .mat-mdc-form-field-subscript-wrapper {
   display: none;
 }
 
-td.mat-mdc-cell {
-  background-color: var(--mat-card-elevated-container-color);
-}
-
-td.mat-mdc-table-sticky {
-  background-color: var(--mat-sys-primary);
+.mat-mdc-form-field:has(mat-hint),
+.mat-mdc-form-field:has(mat-error) {
+  .mat-mdc-form-field-subscript-wrapper {
+    display: block;
+  }
 }
 
 svg.mdc-checkbox__checkmark {
   padding: 1px;
 }
 
-mat-card {
-  padding: 16px;
-}
-
-mat-card-title {
-  margin-bottom: 16px;
-}
-
 .field-notice {
-  color: #888;
-  font-size: 14px;
-  margin-top: -20px;
-  margin-bottom: 25px;
-  margin-left: 10px;
+  color: var(--hmdm-ink-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  margin-top: -12px;
+  margin-bottom: 16px;
+  margin-left: 2px;
 }
 
 a {
-  color: var(--mat-sys-primary);
+  color: var(--hmdm-primary);
   text-decoration: none;
+  transition: color 0.15s ease;
 
   &:hover {
-    color: color-mix(
-      in srgb,
-      var(--mat-sys-on-primary) calc(var(--mat-sys-hover-state-layer-opacity) * 100%),
-      var(--mat-sys-primary)
-    );
+    color: var(--hmdm-primary-hover);
+    text-decoration: underline;
   }
 }
 
+// Accessible keyboard focus indicator
+:focus-visible {
+  outline: 2px solid var(--hmdm-primary);
+  outline-offset: 2px;
+}
+
 body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
   color-scheme: light;
-
-  // Set a default background, font and text colors for the application using
-  // Angular Material's system-level CSS variables. Learn more about these
-  // variables at https://material.angular.dev/guide/system-variables
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  font: var(--mat-sys-body-medium);
-
-  // Reset the user agent margin.
+  background-color: var(--hmdm-canvas);
+  color: var(--hmdm-ink);
+  font-family: var(--hmdm-font-sans);
+  font-size: 0.875rem;
+  line-height: 1.5;
   margin: 0;
-}
-
-html,
-body {
-  height: 100%;
-}
-body {
-  margin: 0;
-  font-family: Roboto, 'Helvetica Neue', sans-serif;
 }

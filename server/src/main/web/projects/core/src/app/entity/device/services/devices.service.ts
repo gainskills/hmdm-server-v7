@@ -2,7 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { THttpPageableResponse } from 'hmdm-ui-kit';
 import { map, Observable } from 'rxjs';
-import { THttpResponse } from '../../../shared/types/http-response.type';
+import { TDeviceInfo } from '../../../devices/types/device-info.type';
+import { THttpResponse } from 'hmdm-ui-kit';
 import { TAppSettingsDTO } from '../../configuration/types/app-settings-dto.type';
 import { TConfigurationBulkRequest } from '../types/configuration-bulk-request.type';
 import { TDeviceDTO } from '../types/device-dto.type';
@@ -20,6 +21,12 @@ export class DevicesService {
           data: {
             items: response.data.devices.items.map((device: any) => ({
               ...device,
+              requiredLauncherVersion: device.launcherVersion,
+              launcherVersion: device.launcherPkg
+                ? (device.info as TDeviceInfo | undefined)?.applications?.find(
+                    (app) => app?.pkg === device.launcherPkg,
+                  )?.version
+                : undefined,
               configuration: response.data.configurations[device.configurationId],
             })),
             totalItemsCount: response.data.devices.totalItemsCount,

@@ -36,9 +36,9 @@
   "format.date.plugin.audit.createTime": "dd/MM/yyyy HH:mm:ss",
   "format.date.plugin.audit.datePicker": "dd-MM-yyyy",
   "error.plugin.audit.date.range.invalid": "Invalid date interval",
-  "table.heading.plugin.audit.dateTime": "Date and Time",
-  "table.heading.plugin.audit.user": "User login",
-  "table.heading.plugin.audit.ipAddress": "IP-address",
+  "table.heading.plugin.audit.dateTime": "Time",
+  "table.heading.plugin.audit.user": "User",
+  "table.heading.plugin.audit.ipAddress": "IP",
   "table.heading.plugin.audit.action": "Action",
   "table.heading.plugin.audit.payload": "Payload",
   "notfound.common.plugin.audit.logs": "No audit log records found. Try a different query."

@@ -39,7 +39,7 @@ export class FilesForm extends BaseComponent implements OnInit {
   private readonly filesFormConfig = inject(FilesFormConfig);
   private readonly settingsFacadeService = inject(SettingsFacadeService);
 
-  formGroup = this.filesFormConfig.getFormGroup();
+  formGroup = this.filesFormConfig.getFormGroup(() => this.initialData()?.filePath);
   isExternal: WritableSignal<boolean> = signal(false);
   isEdit: WritableSignal<boolean> = signal(false);
 

@@ -17,9 +17,7 @@ export class ConfigurationAppSettingsActionCell extends BaseCellRenderer<TAppSet
   private readonly configurationDetailsFacadeService = inject(ConfigurationDetailsFacadeService);
 
   onDeleteClick(): void {
-    const id = this.params().data.id;
-
-    id && this.configurationDetailsFacadeService.deleteAppSetting(id);
+    this.configurationDetailsFacadeService.deleteAppSetting(this.params().data);
   }
 
   onEditClick(): void {

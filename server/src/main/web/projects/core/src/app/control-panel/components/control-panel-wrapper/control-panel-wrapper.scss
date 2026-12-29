@@ -13,10 +13,11 @@
   display: flex;
   justify-content: flex-start;
   gap: 8px;
+  border-bottom: 1px solid var(--hmdm-border, #d8e2e6);
 
   @include mat.icon-overrides(
     (
-      color: var(--mat-sys-on-primary),
+      color: var(--hmdm-ink-secondary, #435763),
     )
   );
 }

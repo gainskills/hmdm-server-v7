@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { filter, map, Observable, switchMap, tap } from 'rxjs';
 import { AuthService } from '../../shared/services/auth.service';
 import { SignupService } from '../../shared/services/signup.service';
-import { SnackBarService } from '../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 
 @Injectable({
   providedIn: 'root',

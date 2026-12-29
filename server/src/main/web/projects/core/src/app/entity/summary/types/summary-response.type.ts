@@ -4,7 +4,7 @@ export type TSummaryResponse = {
   devicesEnrolledLastMonth: number;
   statusSummary: TSummary[];
   installSummary: TSummary[];
-  deviceEnrolledMonthly: TSummary[];
+  devicesEnrolledMonthly: TSummary[];
   topConfigs: string[];
   statusOfflineByConfig: number[];
   statusOnlineByConfig: number[];

@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Selector, TextAreaInputComponent, TextInputComponent } from 'hmdm-ui-kit';
+import { BaseComponent, Selector, TextAreaInputComponent, TextInputComponent } from 'hmdm-ui-kit';
 import { MASKS } from '../../../shared/const/masks.const';
 import { SettingsFacadeService } from '../../../shared/services/settings-facade.service';
 import { DeviceFormConfig } from '../../configuration/device-form.config';
@@ -30,7 +30,7 @@ import { TDevice } from '../../types/device.type';
     TranslatePipe,
   ],
 })
-export class DeviceForm {
+export class DeviceForm extends BaseComponent {
   initialData: InputSignal<TDevice | null> = input<TDevice | null>(null);
 
   formChange: OutputEmitterRef<TDeviceFormValue> = output();
@@ -69,7 +69,7 @@ export class DeviceForm {
       }
     }
 
-    this.formGroup.valueChanges.subscribe(() => {
+    this.formGroup.valueChanges.pipe(this.untilDestroyed()).subscribe(() => {
       this.formChange.emit(this.formGroup.getRawValue());
     });
   }

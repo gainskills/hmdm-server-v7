@@ -29,6 +29,7 @@ import com.hmdm.rest.json.AlertFilter;
 import com.hmdm.rest.json.PaginatedData;
 import com.hmdm.rest.json.Response;
 import com.hmdm.security.SecurityContext;
+import com.hmdm.util.CsvUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -165,10 +166,10 @@ public class AlertResource {
         return jakarta.ws.rs.core.Response.ok((StreamingOutput) output -> {
             DateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss.SSS");
             this.alertDAO.export(filter, alert -> {
-                String row = escapeCsvCell(dateFormat.format(new Date(alert.getCreateTime()))) + ","
-                        + escapeCsvCell(alert.getDeviceNumber()) + ","
-                        + escapeCsvCell(String.valueOf(alert.getLevel())) + ","
-                        + escapeCsvCell(alert.getMessage()) + '\n';
+                String row = CsvUtil.escapeCell(dateFormat.format(new Date(alert.getCreateTime()))) + ","
+                        + CsvUtil.escapeCell(alert.getDeviceNumber()) + ","
+                        + CsvUtil.escapeCell(String.valueOf(alert.getLevel())) + ","
+                        + CsvUtil.escapeCell(alert.getMessage()) + '\n';
                 output.write(row.getBytes(StandardCharsets.UTF_8));
             });
             output.flush();
@@ -179,21 +180,4 @@ public class AlertResource {
                 .build();
     }
 
-    private static String escapeCsvCell(String value) {
-        if (value == null) {
-            return "";
-        }
-        String sanitized = value;
-        if (!sanitized.isEmpty()) {
-            char first = sanitized.charAt(0);
-            if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
-                sanitized = "'" + sanitized;
-            }
-        }
-        if (sanitized.indexOf(',') >= 0 || sanitized.indexOf('"') >= 0
-                || sanitized.indexOf('\n') >= 0 || sanitized.indexOf('\r') >= 0) {
-            return "\"" + sanitized.replace("\"", "\"\"") + "\"";
-        }
-        return sanitized;
-    }
 }

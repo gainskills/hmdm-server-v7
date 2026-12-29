@@ -1,16 +1,18 @@
 .cp-page {
   height: 100%;
+  min-height: 0;
 }
 
 .cp-table {
-  margin: 16px 0;
+  margin: 0;
 
   &-header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
+    gap: 10px;
+    padding: 0;
+    margin-bottom: 10px;
   }
 
   &-title {
@@ -29,4 +31,5 @@
 
 .cp-search {
   flex: 1;
+  min-width: 200px;
 }

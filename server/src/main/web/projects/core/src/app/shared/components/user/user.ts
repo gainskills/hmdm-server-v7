@@ -1,13 +1,15 @@
 import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslatePipe } from '@ngx-translate/core';
+import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { IdleService } from '../../services/idle.service';
 import { AboutDialog } from '../about-dialog/about-dialog';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 
 @Component({
   selector: 'core-user',
@@ -29,7 +31,15 @@ export class User {
       !!this.currentUser()?.superAdmin ||
       !!(this.currentUser()?.singleCustomer && this.authService.hasPermission('settings')),
   );
-  isOnControlPanel = computed(() => this.router.url.startsWith('/control-panel'));
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+      startWith(this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+  isOnControlPanel = computed(() => this.currentUrl().startsWith('/control-panel'));
 
   onLogOut(): void {
     this.authService.logout().subscribe(() => {

@@ -59,8 +59,8 @@ export class GeneralSettings extends BaseComponent {
       if (settings) {
         this.formGroup.patchValue({
           ...settings,
-          newDeviceConfigurationId: 0,
-          newDeviceGroupId: 0,
+          newDeviceConfigurationId: settings.newDeviceConfigurationId ?? 0,
+          newDeviceGroupId: settings.newDeviceGroupId ?? 0,
         });
       }
     });
@@ -68,6 +68,7 @@ export class GeneralSettings extends BaseComponent {
 
   onSave(): void {
     if (this.formGroup.invalid) {
+      this.formGroup.markAllAsTouched();
       return;
     }
 

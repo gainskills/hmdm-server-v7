@@ -22,7 +22,7 @@ import { HelpTooltip } from '../help-tooltip/help-tooltip.component';
 @Component({
   selector: 'hmdm-select-search',
   templateUrl: './select-search.html',
-  styleUrl: './select-search.scss',
+  styleUrls: ['../controls-style.scss', './select-search.scss'],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
@@ -94,6 +94,12 @@ export class SelectSearch extends BaseControlValueAccessor<unknown> implements O
   override writeValue(value: unknown): void {
     super.writeValue(value);
 
+    if (value == null || value === '') {
+      this.searchTerm = '';
+      this.searchControl.setValue('', { emitEvent: false });
+      return;
+    }
+
     const option = this.options().find((opt) => opt.value === value);
 
     if (!option) {
@@ -101,6 +107,13 @@ export class SelectSearch extends BaseControlValueAccessor<unknown> implements O
     }
 
     this.searchControl.setValue(this.getDisplayValue(option.viewValue), { emitEvent: false });
+  }
+
+  protected override onDisabled(isDisabled: boolean): void {
+    super.onDisabled(isDisabled);
+    isDisabled
+      ? this.searchControl.disable({ emitEvent: false })
+      : this.searchControl.enable({ emitEvent: false });
   }
 
   private getFilteredOptions(): TOption<unknown>[] {

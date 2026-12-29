@@ -1,49 +1,64 @@
 .settings {
   display: flex;
-  gap: 16px;
+  gap: 10px;
   flex-direction: column;
+
+  &-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+  }
 
   &-header {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
+    margin-bottom: 0;
   }
 
   &-form {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 10px;
   }
 
   &-title {
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
 
   &-property {
     display: flex;
     flex-direction: row;
-    gap: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
   }
 
   &-content {
-    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
   }
 
   &-line {
     display: flex;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 12px 16px;
   }
 
   &-double {
     display: grid;
     column-gap: 16px;
-    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
     max-width: 100%;
   }
 
   @media (min-width: 816px) {
     &-double {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 }

@@ -13,6 +13,7 @@ bash install/check-shared-libs.sh target/shared-libs target/shared-libs
 "$JAVA_HOME/bin/java" -cp 'target/shared-libs/*' tests/SharedLibraries.java
 
 python3 -I - <<'PY'
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree
@@ -22,6 +23,7 @@ version = ElementTree.parse('server/pom.xml').findtext('{*}version')
 if not version or not version[0].isdigit() or '/' in version:
     raise SystemExit('Expected a literal server version')
 output = Path(f'target/hmdm-{version}.zip')
+checksum_output = Path(f'{output}.sha256')
 files = {
     f'hmdm-{version}-os.war': Path('server/target/launcher.war'),
     'README.md': Path('install/README.md'),
@@ -53,6 +55,16 @@ with TemporaryDirectory(dir='target') as stage:
     with ZipFile(archive) as release:
         if release.testzip():
             raise SystemExit('Release ZIP failed integrity check')
+    digest = sha256()
+    with archive.open('rb') as data:
+        for chunk in iter(lambda: data.read(1 << 20), b''):
+            digest.update(chunk)
+    checksum_line = f'{digest.hexdigest()}  {output.name}\n'
+    checksum = Path(stage) / checksum_output.name
+    checksum.write_text(checksum_line, encoding='ascii')
     archive.replace(output)
+    checksum.replace(checksum_output)
 print(output)
+print(checksum_output)
+print(checksum_line, end='')
 PY

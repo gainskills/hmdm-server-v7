@@ -2,6 +2,8 @@ import { Component, effect, inject, OnInit, ChangeDetectionStrategy } from '@ang
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { BaseComponent, Checkbox, Selector, TOption } from 'hmdm-ui-kit';
 import { take } from 'rxjs';
@@ -18,7 +20,16 @@ import { RoleFacadeService } from '../../services/role-facade.service';
   templateUrl: './devices-table.html',
   styleUrl: './devices-table.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MatCardModule, MatButtonModule, TranslatePipe, Selector, ReactiveFormsModule, Checkbox],
+  imports: [
+    MatCardModule,
+    MatButtonModule,
+    MatDividerModule,
+    MatIconModule,
+    TranslatePipe,
+    Selector,
+    ReactiveFormsModule,
+    Checkbox,
+  ],
 })
 export class DevicesTable extends BaseComponent implements OnInit {
   private readonly devicesSettingsFormConfig = inject(DevicesSettingsFormConfig);
@@ -28,6 +39,7 @@ export class DevicesTable extends BaseComponent implements OnInit {
   private readonly devicesFacadeService = inject(DevicesFacadeService);
 
   private settingsData: TDevicesSettingsDTO | null = null;
+  private initialized = false;
 
   settings = this.settingsFacadeService.settings;
   formGroup = this.devicesSettingsFormConfig.getFormGroup();
@@ -40,17 +52,14 @@ export class DevicesTable extends BaseComponent implements OnInit {
     effect(() => {
       const roles = this.roleOptions();
 
-      if (roles.length > 0) {
+      if (roles.length > 0 && !this.initialized) {
+        this.initialized = true;
         this.initRole(roles);
       }
     });
   }
 
   ngOnInit(): void {
-    if (this.roleOptions().length > 0) {
-      this.initRole(this.roleOptions());
-    }
-
     this.formGroup.controls.roleId.valueChanges.pipe(this.untilDestroyed()).subscribe(() => {
       const roleId = this.formGroup.controls.roleId.value;
 
@@ -68,8 +77,10 @@ export class DevicesTable extends BaseComponent implements OnInit {
         ...formValue,
       })
       .pipe(take(1))
-      .subscribe(() => {
-        this.devicesFacadeService.fetchDeviceSettings();
+      .subscribe((ok) => {
+        if (ok) {
+          this.devicesFacadeService.fetchDeviceSettings();
+        }
       });
   }
 
@@ -85,7 +96,7 @@ export class DevicesTable extends BaseComponent implements OnInit {
 
   private initRole(roles: TOption<number>[]) {
     const firstRoleId = roles[0].value;
-    this.formGroup.patchValue({ roleId: firstRoleId });
+    this.formGroup.patchValue({ roleId: firstRoleId }, { emitEvent: false });
     this.loadSettingsByRole(firstRoleId);
   }
 }

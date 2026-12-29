@@ -17,6 +17,9 @@ export type TDevice = {
   groups: { id: number; name: string }[];
   phone: string;
   info?: TDeviceInfo;
+  launcherPkg?: string;
+  launcherVersion?: string;
+  requiredLauncherVersion?: string;
   custom1?: string;
   custom2?: string;
   custom3?: string;

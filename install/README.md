@@ -20,10 +20,17 @@ copies for local branding. Keep `_LANGUAGE_` in all six `email.*` paths.
 
 For upgrades, check `bash install/check-shared-libs.sh lib "$CATALINA_BASE/lib"`,
 resolve conflicts and replace the matching libraries and WAR with Tomcat stopped.
+Remove any old bundled `jakarta.mail-<version>.jar`; the release supplies
+`jakarta.mail-api` and `angus-mail` instead.
 Keep the existing context name and configuration. Review new templates against
 your custom copies. `migrate.sh` is for Tomcat 9 migration. It installs the Java
 25 package if `JAVA_HOME` is unset. If the package is unavailable, install Java
 25 separately and pass its absolute path as `JAVA_HOME` when running migration.
+If Tomcat terminates HTTPS, plan the cutover before running migration: the old
+connector is saved in `server.xml.tomcat9.bak`, and the Tomcat 11 connector needs
+its own PEM configuration. Replace legacy certificate-renewal and CPU monitor
+scripts from the release, carrying over site settings. Verify HTTPS from a
+client and test certificate renewal before retiring the old setup.
 The installed WAR updater requires Python 3 and a running Tomcat 11 service on
 Java 25 or later. It checks the configured service and Tomcat installation before
 stopping the service. Use the full release when shared libraries need updating.
@@ -41,6 +48,12 @@ Supply a rendered Tomcat context in `conf/Catalina/localhost/` matching the WAR
 name. Use `install/context_template.xml` as a reference, supplying real database,
 URL, MQTT, storage and logging settings at deployment time. Keep credentials out
 of the image. Persist uploads and database data separately from the image.
+
+For `mqtt.server.uri`, `mqtt://` and `tcp://` both select plain TCP, while
+`mqtts://` and `ssl://` both select TLS. An explicit scheme can also supply the
+device endpoint when `mqtt.device.uri` is unset. A bare `host:port` is accepted
+for the server connection and is not advertised to devices; set
+`mqtt.device.uri` explicitly if the server connects using an internal Docker hostname.
 
 Point the six `email.*` parameters to `/opt/hmdm/defaults/emails/_LANGUAGE_/`
 with the filenames in the template. To override an individual file, bind mount
@@ -68,6 +81,15 @@ verify that `settings` has rows and startup logs show no seed failure. The start
 task runs asynchronously when `settings` is empty. Remove the
 parameter after provisioning. Leave it unset on upgrades; Liquibase handles schema
 changes. Replace the image and retain only your overrides and persistent data.
+
+On upgrades, Liquibase can log `Continuing past` for an index changeset whose
+precondition says there is nothing to do: the index already exists, or there
+is no invalid index to clean up. Check the final update result and any
+`Unexpected index definitions` warning. The Guice 7 `sun.misc.Unsafe` warning
+comes from the JVM and does not indicate a failed migration.
+To print each Liquibase summary only once in Docker logs, add
+`-Dliquibase.command.update.showSummaryOutput=CONSOLE` to `CATALINA_OPTS`.
+Each module still reports its own update result.
 
 Keep a single active replica when using scheduled push. Each replica runs its own
 scheduler against the shared database, so multiple active replicas can send the

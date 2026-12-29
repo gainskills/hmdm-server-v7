@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { catchError, EMPTY, take } from 'rxjs';
 import { SnackBarService, TextAreaInputComponent } from 'hmdm-ui-kit';
 import { LicenseService } from '../../services/license.service';
 import { Router } from '@angular/router';
@@ -29,18 +30,21 @@ export class LicenseDialog implements OnInit {
   }
 
   submit() {
-    this.licenseService.putPluginLicenseKey(this.licenseKeyControl.value).subscribe({
-      next: (value) => {
-        if (value.valid) {
-          this.router.navigate(['/auth']);
-        } else {
-          this.snackbar.error('missing.license.alert');
-        }
-      },
-      error: (error) => {
-        this.snackbar.error('missing.license.alert');
-      },
-    });
+    this.licenseService
+      .putPluginLicenseKey(this.licenseKeyControl.value)
+      .pipe(
+        take(1),
+        catchError(() => EMPTY),
+      )
+      .subscribe({
+        next: (value) => {
+          if (value?.valid) {
+            this.router.navigate(['/auth']);
+          } else {
+            this.snackbar.error('missing.license.alert');
+          }
+        },
+      });
   }
 
   cancel() {

@@ -1,15 +1,23 @@
-.settings {
-  &-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-    margin-bottom: 16px;
-  }
+@use '@angular/material' as mat;
 
+.settings {
   &-card {
     display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  &-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
     align-items: center;
+    gap: 12px;
+  }
+
+  &-role {
+    flex: 0 1 320px;
+    min-width: 220px;
   }
 
   &-content {
@@ -17,9 +25,17 @@
   }
 
   &-form {
-    max-width: 500px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
+    width: 100%;
+  }
+
+  &-columns {
+    @include mat.checkbox-density(-2);
+
+    --hmdm-checkbox-margin: 2px 0;
+
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 2px 16px;
+    padding-top: 4px;
   }
 }

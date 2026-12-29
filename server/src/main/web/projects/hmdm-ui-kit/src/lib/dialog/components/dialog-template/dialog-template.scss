@@ -1,11 +1,34 @@
 .dialog {
-  padding: 24px;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   overflow: hidden;
 
+  &-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  &-title {
+    margin: 0;
+    font-size: var(--hmdm-text-lg, 1.0625rem);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--hmdm-ink);
+  }
+
   &-content {
-    max-height: 75vh;
+    max-height: 72vh;
     overflow: auto;
-    width: calc(100% + 50px);
-    padding-right: 50px;
+    padding-right: 4px;
+  }
+
+  &-actions {
+    &:empty {
+      display: none;
+    }
   }
 }

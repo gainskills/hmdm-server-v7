@@ -3,12 +3,13 @@ import {HttpClient, HttpHeaders} from '@angular/common/http';
 import {TLicensesRestAPI, TLicensesRestDTO} from '../types/licenses-rest-dto.type';
 import {finalize, map, take} from 'rxjs';
 import {LicenseService} from '../../auth/services/license.service';
-import {THttpResponse} from 'hmdm-ui-kit';
+import {SnackBarService, THttpResponse} from 'hmdm-ui-kit';
 
 @Injectable({providedIn: 'root'})
 export class LicensesRestService {
   private readonly http = inject(HttpClient);
   private readonly licenseService = inject(LicenseService);
+  private readonly snackBarService = inject(SnackBarService);
   private readonly licensesRestUrl = 'rest/private/plugin/license';
 
   private _licensesData: WritableSignal<TLicensesRestDTO[]> = signal<TLicensesRestDTO[]>([]);
@@ -33,10 +34,16 @@ export class LicensesRestService {
   }
 
   deleteLicense(licenseId: number) {
+    this._licensesLoading.set(true);
     this.http.delete<THttpResponse<any>>(`${this.licensesRestUrl}/${licenseId}`)
+    .pipe(
+      take(1),
+      finalize(() => this._licensesLoading.set(false)),
+    )
     .subscribe({
       next: (value) => {
-        if (value.status !== "ERROR") {
+        if (value?.status !== 'ERROR') {
+          this.snackBarService.success('success.operation.completed');
           this.getLicensesData();
           this.licenseService.refreshLicenses();
         }
@@ -46,10 +53,16 @@ export class LicensesRestService {
 
   addLicense(key: string) {
     const headers = new HttpHeaders({ 'Content-Type': 'text/plain' });
+    this._licensesLoading.set(true);
     this.http.put<TLicensesRestAPI>(this.licensesRestUrl, key, {headers})
+    .pipe(
+      take(1),
+      finalize(() => this._licensesLoading.set(false)),
+    )
     .subscribe({
       next: (value) => {
-        if (value.status !== "ERROR") {
+        if (value?.status !== 'ERROR') {
+          this.snackBarService.success('success.operation.completed');
           this.getLicensesData();
           this.licenseService.refreshLicenses();
         }

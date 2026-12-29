@@ -190,14 +190,17 @@ public class FilesResource {
                 File root = subdir == null || subdir.isEmpty() ? baseDirectory : new File(baseDirectory, subdir);
 
                 try {
-                    String relativeStoredPath = storedPath != null ? storedPath.replaceFirst("^/+", "") : null;
-                    File resolved = (relativeStoredPath != null && !relativeStoredPath.isEmpty())
-                            ? FileUtil.resolveDownloadFile(root.getPath(), relativeStoredPath)
-                            : null;
+                    File resolved = FileUtil.resolveCustomerFile(customer, filesDirectory, storedPath);
                     logger.info("File {} is removed by user {}", storedPath, SecurityContext.get().getCurrentUserName());
                     uploadedFileDAO.remove(dbFile.getId());
-                    if (resolved != null && resolved.exists() &&
-                            uploadedFileDAO.getByPath(customer.getId(), storedPath) == null) {
+                    if (resolved != null && resolved.isFile()) {
+                        for (UploadedFile other : uploadedFileDAO.getAll()) {
+                            if (!other.isExternal() && other.getFilePath() != null && resolved.equals(
+                                    FileUtil.resolveDownloadFile(root.getPath(), other.getFilePath()
+                                            .replace('\\', '/').replaceFirst("^/+", "")))) {
+                                return Response.OK();
+                            }
+                        }
                         Files.delete(resolved.toPath());
                     }
                     return Response.OK();

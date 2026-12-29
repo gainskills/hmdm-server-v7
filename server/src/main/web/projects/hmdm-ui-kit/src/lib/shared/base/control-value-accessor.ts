@@ -53,6 +53,15 @@ export abstract class BaseControlValueAccessor<T>
       this.onChange(this.formControl.value);
       this.onTouched();
     });
+
+    queueMicrotask(() => {
+      if (this.$destroyRef.closed) {
+        return;
+      }
+      this.control?.control?.events?.pipe(this.untilDestroyed()).subscribe(() => {
+        this.cdr.markForCheck();
+      });
+    });
   }
 
   writeValue(value: T): void {
@@ -75,7 +84,7 @@ export abstract class BaseControlValueAccessor<T>
   }
 
   registerOnTouched(fn: () => void): void {
-    this.onTouched = fn;
+    this.onTouchedCallback = fn;
   }
 
   setDisabledState?(isDisabled: boolean): void {
@@ -86,6 +95,8 @@ export abstract class BaseControlValueAccessor<T>
     this.formControl.markAsTouched();
     this.control?.control?.markAsTouched();
     this.isTouched = true;
+    this.onTouchedCallback();
+    this.cdr.markForCheck();
   }
 
   protected onDisabled(isDisabled: boolean): void {
@@ -93,7 +104,9 @@ export abstract class BaseControlValueAccessor<T>
     isDisabled
       ? this.formControl.disable({ emitEvent: false })
       : this.formControl.enable({ emitEvent: false });
+    this.cdr.markForCheck();
   }
 
   private onChange: (value: T | null) => void = () => {};
+  private onTouchedCallback: () => void = () => {};
 }

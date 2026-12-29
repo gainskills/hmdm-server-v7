@@ -1,9 +1,9 @@
 import { inject, Injectable, signal, WritableSignal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { ChartConfiguration } from 'chart.js';
+import { take } from 'rxjs';
 import { SummaryService } from '../../entity/summary/services/summary.service';
 import { TSummaryResponse } from '../../entity/summary/types/summary-response.type';
-import { arraySum } from '../../shared/utils/array-sum';
 
 @Injectable({ providedIn: 'root' })
 export class DashboardFacadeService {
@@ -34,28 +34,39 @@ export class DashboardFacadeService {
   applicationChartData = this._applicationChartData.asReadonly();
   summary = this._summary.asReadonly();
 
+  getSummaryCount(items: { stringAttr: string; number: number }[] | undefined, key: string): number {
+    return items?.find((item) => item.stringAttr === key)?.number ?? 0;
+  }
+
   constructor() {
-    this.summaryService.getSummary().subscribe((summary) => {
-      this.initEnrollmentCircleData(summary);
-      this.initEnrollmentChartData(summary);
-      this.initDeviceCircleData(summary);
-      this.initDeviceChartData(summary);
-      this.initApplicationCircleData(summary);
-      this.initApplicationChartData(summary);
-      this._summary.set(summary);
-    });
+    this.summaryService
+      .getSummary()
+      .pipe(take(1))
+      .subscribe((summary) => {
+        if (!summary) {
+          return;
+        }
+        this.initEnrollmentCircleData(summary);
+        this.initEnrollmentChartData(summary);
+        this.initDeviceCircleData(summary);
+        this.initDeviceChartData(summary);
+        this.initApplicationCircleData(summary);
+        this.initApplicationChartData(summary);
+        this._summary.set(summary);
+      });
   }
 
   private initEnrollmentCircleData(summary: TSummaryResponse): void {
+    const enrolledEarlier = Math.max(0, summary.devicesEnrolled - summary.devicesEnrolledLastMonth);
     this._enrollmentCircleData.set({
       labels: [
-        this.translateService.instant('summary.devices.enrolled.total'),
         this.translateService.instant('summary.devices.enrolled.earlier'),
+        this.translateService.instant('summary.devices.enrolled.monthly'),
       ],
       datasets: [
         {
-          data: [summary.devicesEnrolled, summary.devicesEnrolledLastMonth],
-          backgroundColor: ['#3b82f6', '#93c5fd'],
+          data: [enrolledEarlier, summary.devicesEnrolledLastMonth],
+          backgroundColor: ['#9ec4cc', '#2b6777'],
         },
       ],
     });
@@ -63,11 +74,12 @@ export class DashboardFacadeService {
 
   private initEnrollmentChartData(summary: TSummaryResponse): void {
     this._enrollmentChartData.set({
-      labels: summary.deviceEnrolledMonthly?.map((item) => item.stringAttr),
+      labels: summary.devicesEnrolledMonthly?.map((item) => item.stringAttr),
       datasets: [
         {
-          data: summary.deviceEnrolledMonthly?.map((item) => item.intAttr),
-          backgroundColor: '#3b82f6',
+          data: summary.devicesEnrolledMonthly?.map((item) => item.number),
+          backgroundColor: '#2b6777',
+          borderColor: '#2b6777',
         },
       ],
     });
@@ -83,11 +95,11 @@ export class DashboardFacadeService {
       datasets: [
         {
           data: [
-            arraySum(summary.statusOnlineByConfig),
-            arraySum(summary.statusOfflineByConfig),
-            arraySum(summary.statusIdleByConfig),
+            this.getSummaryCount(summary.statusSummary, 'green'),
+            this.getSummaryCount(summary.statusSummary, 'red'),
+            this.getSummaryCount(summary.statusSummary, 'yellow'),
           ],
-          backgroundColor: ['#3b82f6', '#ff6363', '#eab308'],
+          backgroundColor: ['#2b6777', '#c93b3b', '#d98a1f'],
         },
       ],
     });
@@ -98,17 +110,17 @@ export class DashboardFacadeService {
       {
         label: this.translateService.instant('summary.devices.active'),
         data: summary.statusOnlineByConfig,
-        backgroundColor: '#3b82f6',
+        backgroundColor: '#2b6777',
       },
       {
         label: this.translateService.instant('summary.devices.offline'),
         data: summary.statusOfflineByConfig,
-        backgroundColor: '#ff6363',
+        backgroundColor: '#c93b3b',
       },
       {
         label: this.translateService.instant('summary.devices.idle'),
         data: summary.statusIdleByConfig,
-        backgroundColor: '#eab308',
+        backgroundColor: '#d98a1f',
       },
     ];
 
@@ -122,17 +134,17 @@ export class DashboardFacadeService {
     this._applicationCircleData.set({
       labels: [
         this.translateService.instant('summary.devices.installation.failed'),
-        this.translateService.instant('summary.devices.installation.mismatch'),
+        this.translateService.instant('summary.devices.version.mismatch'),
         this.translateService.instant('summary.devices.installation.completed'),
       ],
       datasets: [
         {
           data: [
-            arraySum(summary.appFailureByConfig),
-            arraySum(summary.appMismatchByConfig),
-            arraySum(summary.appSuccessByConfig),
+            this.getSummaryCount(summary.installSummary, 'FAILURE'),
+            this.getSummaryCount(summary.installSummary, 'VERSION_MISMATCH'),
+            this.getSummaryCount(summary.installSummary, 'SUCCESS'),
           ],
-          backgroundColor: ['#ff6363', '#eab308', '#3b82f6'],
+          backgroundColor: ['#c93b3b', '#d98a1f', '#2b6777'],
         },
       ],
     });
@@ -143,17 +155,17 @@ export class DashboardFacadeService {
       {
         label: this.translateService.instant('summary.devices.installation.failed'),
         data: summary.appFailureByConfig,
-        backgroundColor: '#ff6363',
+        backgroundColor: '#c93b3b',
       },
       {
-        label: this.translateService.instant('summary.devices.installation.mismatch'),
+        label: this.translateService.instant('summary.devices.version.mismatch'),
         data: summary.appMismatchByConfig,
-        backgroundColor: '#eab308',
+        backgroundColor: '#d98a1f',
       },
       {
         label: this.translateService.instant('summary.devices.installation.completed'),
         data: summary.appSuccessByConfig,
-        backgroundColor: '#3b82f6',
+        backgroundColor: '#2b6777',
       },
     ];
 

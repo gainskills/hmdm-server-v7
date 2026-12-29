@@ -13,6 +13,7 @@ export class FilesConfigFacadeService {
   configurations = this._configurations.asReadonly();
 
   initFileId(id: number): void {
+    this._configurations.set([]);
     this.fileService
       .getFileConfigurations(id)
       .pipe(take(1))

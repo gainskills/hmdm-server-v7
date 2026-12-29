@@ -1,97 +1,80 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
 .search {
   display: flex;
   flex-direction: column;
-  gap: 32px;
-  padding: 16px;
   height: 100%;
-
-  &-header {
-    margin-bottom: 16px;
-  }
-
-  &-content {
-    padding: 16px;
-  }
-
-  &-actions {
-    display: flex;
-    gap: 16px;
-  }
+  min-height: 0;
 }
 
 .table {
-  flex-grow: 1;
-  overflow: hidden;
-  padding: 16px;
+  @include mat.table-overrides(
+    (
+      header-container-height: 44px,
+      row-item-container-height: 40px,
+    )
+  );
+
+  flex: 1;
+  min-height: 0;
+  padding: 0;
 
   &-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 16px;
-    gap: 16px;
+    margin-bottom: 6px;
+    gap: 10px;
+  }
+
+  &-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.35;
   }
 
   &-content {
-    display: contents;
-    gap: 16px;
-    padding: 10px;
-    flex-wrap: wrap;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
   }
 
   &-inner {
     position: relative;
-    display: contents;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
   }
 
   &-actions {
     display: flex;
-    gap: 16px;
+    gap: 8px;
+    flex-wrap: wrap;
     justify-content: flex-end;
 
     &-btn {
       flex-wrap: nowrap;
-      text-wrap: nowrap;
-    }
-  }
-}
-
-.search {
-  &-params {
-    display: flex;
-    gap: 16px;
-  }
-
-  &-block {
-    display: flex;
-    gap: 4px;
-    flex-wrap: wrap;
-    justify-content: space-between;
-
-    &-grow {
-      flex: 1;
-    }
-  }
-
-  .full-width {
-    width: 100%;
-  }
-
-  &-device {
-    width: 100%;
-    display: flex;
-    gap: 16px;
-
-    hmdm-text-input {
-      flex: 1;
+      white-space: nowrap;
     }
   }
 }
 
 .update-spinner {
   position: absolute;
-  top: 18px;
-  right: 8px;
+  top: 10px;
+  right: 12px;
+  z-index: 20;
 }
 
 @media screen and (max-width: 1200px) {
@@ -101,7 +84,7 @@
     }
 
     &-search {
-      justify-self: flex-end;
+      width: 100%;
       order: 3;
     }
   }

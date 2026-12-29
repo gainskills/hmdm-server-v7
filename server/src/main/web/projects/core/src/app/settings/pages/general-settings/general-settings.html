@@ -1,14 +1,10 @@
 <div class="settings">
-  <mat-card>
-    <mat-card-title class="settings-header">
-      <h3>{{ 'tab.language' | translate }}</h3>
-
-      <button matButton="filled" class="primary" (click)="onSave()">
-        <mat-icon>check</mat-icon>
-        {{ 'button.save' | translate }}
-      </button>
-    </mat-card-title>
-  </mat-card>
+  <div class="settings-toolbar">
+    <button matButton="filled" class="primary" (click)="onSave()">
+      <mat-icon>check</mat-icon>
+      {{ 'button.save' | translate }}
+    </button>
+  </div>
 
   <form class="settings-form" [formGroup]="formGroup">
     <mat-card>

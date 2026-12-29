@@ -29,7 +29,7 @@ import { TFileDTO } from '../../../entity/file/types/file-dto.type';
 import { TFilesFormValue } from '../../../files/types/files-form.type';
 import { FilesOptionsService } from '../../../shared/services/files-options.service';
 import { SettingsFacadeService } from '../../../shared/services/settings-facade.service';
-import { SnackBarService } from '../../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 
 @Component({
   selector: 'core-configuration-file-dialog',
@@ -227,7 +227,8 @@ export class ConfigurationFileDialog extends DialogBase implements OnInit {
     const file = this.filesOptionsService.getFileById(fileId);
     if (!file) return;
     const overridePath = this.overridePathControl.value;
-    this.dialogRef.close(this.buildConfigFileDTO(file, overridePath));
+    const customPath = overridePath ? this.devicePathControl.getRawValue() : undefined;
+    this.dialogRef.close(this.buildConfigFileDTO(file, overridePath, customPath));
   }
 
   private saveUpload(): void {
@@ -275,7 +276,9 @@ export class ConfigurationFileDialog extends DialogBase implements OnInit {
             this.filesOptionsService.searchFiles();
             this.dialogRef.close(this.buildConfigFileDTO(newFile, false));
           },
-          error: () => {},
+          error: (err) => {
+            this.snackBarService.error(err?.message || 'error.request.failure');
+          },
         });
     }
   }
@@ -292,7 +295,11 @@ export class ConfigurationFileDialog extends DialogBase implements OnInit {
     };
   }
 
-  private buildConfigFileDTO(file: TFileDTO, overridePath: boolean): TConfigurationFileDTO {
+  private buildConfigFileDTO(
+    file: TFileDTO,
+    overridePath: boolean,
+    customPath?: string,
+  ): TConfigurationFileDTO {
     return {
       lastUpdate: Date.now(),
       description: file.description,
@@ -303,7 +310,7 @@ export class ConfigurationFileDialog extends DialogBase implements OnInit {
       fileId: file.id,
       url: file.url,
       replaceVariables: file.replaceVariables,
-      path: file.devicePath,
+      path: overridePath && customPath ? customPath : file.devicePath,
       overridePath: overridePath,
     };
   }

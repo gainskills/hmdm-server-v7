@@ -2,24 +2,28 @@
   &-description {
     text-align: center;
     margin-bottom: 16px;
-    color: var(--mat-sys-on-surface-variant);
+    color: var(--hmdm-ink-muted, #5a6f7b);
+    font-size: 0.875rem;
+    line-height: 1.5;
   }
 
   &-form {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    width: 400px;
+    gap: 12px;
+    width: 100%;
   }
 
   &-title {
     text-align: center;
     margin-bottom: 8px;
+    font-size: 1.25rem;
   }
 
   &-link {
     margin-top: 8px;
     text-decoration: none;
     color: var(--mat-sys-primary);
+    font-size: 0.875rem;
   }
 }

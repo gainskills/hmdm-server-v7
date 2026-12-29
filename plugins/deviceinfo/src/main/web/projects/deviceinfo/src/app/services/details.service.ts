@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { THttpPageableResponse, THttpResponse } from 'hmdm-ui-kit';
 import { TDetailsDTO } from '../types/details-dto.type';
-import { filter, map, Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import { TDynamicRequest } from '../types/dynamic-request.type';
 import { TDynamicDTO } from '../types/dynamic-dto.type';
 import { TExportRequest } from '../types/export-request.type';
@@ -17,7 +17,7 @@ export class DetailsService {
     return this.http
       .get<
         THttpResponse<TDetailsDTO>
-      >(`rest/private/plugin-deviceinfo/info/device/${deviceNumber}`)
+      >(`rest/private/plugin-deviceinfo/info/device/${encodeURIComponent(deviceNumber)}`)
       .pipe(map((response) => response.data));
   }
 

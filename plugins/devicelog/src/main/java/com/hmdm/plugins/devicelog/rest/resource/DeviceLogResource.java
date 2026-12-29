@@ -40,6 +40,7 @@ import com.hmdm.plugins.devicelog.rest.json.DeviceLogFilter;
 import com.hmdm.rest.json.PaginatedData;
 import com.hmdm.rest.json.Response;
 import com.hmdm.security.SecurityContext;
+import com.hmdm.util.CsvUtil;
 import org.glassfish.jersey.media.multipart.ContentDisposition;
 
 import org.slf4j.Logger;
@@ -186,15 +187,15 @@ public class DeviceLogResource {
         return jakarta.ws.rs.core.Response.ok((StreamingOutput) output -> {
             deviceLogDAO.export(filter, log -> {
                 StringBuilder b = new StringBuilder();
-                b.append(escapeCsvCell(log.getDeviceNumber()));
+                b.append(CsvUtil.escapeCell(log.getDeviceNumber()));
                 b.append(",");
-                b.append(escapeCsvCell(dateFormat.format(java.time.Instant.ofEpochMilli(log.getCreateTime()))));
+                b.append(CsvUtil.escapeCell(dateFormat.format(java.time.Instant.ofEpochMilli(log.getCreateTime()))));
                 b.append(",");
-                b.append(escapeCsvCell(log.getApplicationPkg()));
+                b.append(CsvUtil.escapeCell(log.getApplicationPkg()));
                 b.append(",");
-                b.append(escapeCsvCell(log.getSeverity() != null ? log.getSeverity().toString() : ""));
+                b.append(CsvUtil.escapeCell(log.getSeverity() != null ? log.getSeverity().toString() : ""));
                 b.append(",");
-                b.append(escapeCsvCell(log.getMessage()));
+                b.append(CsvUtil.escapeCell(log.getMessage()));
                 b.append('\n');
 
                 output.write(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -232,24 +233,6 @@ public class DeviceLogResource {
     @Produces(MediaType.APPLICATION_JSON)
     public Response license() {
         return Response.OK(LicenseResponse.genericValidResponse());
-    }
-
-    static String escapeCsvCell(String value) {
-        if (value == null) {
-            return "";
-        }
-        String sanitized = value;
-        if (!sanitized.isEmpty()) {
-            char first = sanitized.charAt(0);
-            if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
-                sanitized = "'" + sanitized;
-            }
-        }
-        if (sanitized.indexOf(',') >= 0 || sanitized.indexOf('"') >= 0
-                || sanitized.indexOf('\n') >= 0 || sanitized.indexOf('\r') >= 0) {
-            return "\"" + sanitized.replace("\"", "\"\"") + "\"";
-        }
-        return sanitized;
     }
 
 }

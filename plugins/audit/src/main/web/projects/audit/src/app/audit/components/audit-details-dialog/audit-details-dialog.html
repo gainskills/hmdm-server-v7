@@ -2,29 +2,34 @@
   <h3 class="dialog-title" dialog-title>{{ 'plugin.audit.button.details' | translate }}</h3>
 
   <div class="dialog-content">
-    <table class="dialog-table">
-      <tr class="dialog-row">
-        <td class="dialog-term">{{ 'table.heading.plugin.audit.dateTime' | translate }}:</td>
-        <td class="dialog-value">{{ date() | date: 'short' }}</td>
-      </tr>
+    <dl class="audit-meta">
+      <div class="audit-meta-row">
+        <dt class="audit-meta-term">{{ 'table.heading.plugin.audit.dateTime' | translate }}</dt>
+        <dd class="audit-meta-value audit-meta-tabular">{{ date() | date: 'medium' }}</dd>
+      </div>
 
-      <tr class="dialog-row">
-        <td class="dialog-term">{{ 'table.heading.plugin.audit.user' | translate }}:</td>
-        <td class="dialog-value">{{ data.login }}</td>
-      </tr>
+      <div class="audit-meta-row">
+        <dt class="audit-meta-term">{{ 'table.heading.plugin.audit.user' | translate }}</dt>
+        <dd class="audit-meta-value">{{ data.login }}</dd>
+      </div>
 
-      <tr class="dialog-row">
-        <td class="dialog-term">{{ 'table.heading.plugin.audit.ipAddress' | translate }}:</td>
-        <td class="dialog-value">{{ data.ipAddress }}</td>
-      </tr>
+      <div class="audit-meta-row">
+        <dt class="audit-meta-term">{{ 'table.heading.plugin.audit.ipAddress' | translate }}</dt>
+        <dd class="audit-meta-value audit-meta-mono">{{ data.ipAddress }}</dd>
+      </div>
 
-      <tr class="dialog-row">
-        <td class="dialog-term">{{ 'table.heading.plugin.audit.action' | translate }}:</td>
-        <td class="dialog-value">{{ data.action | translate }}</td>
-      </tr>
-    </table>
+      <div class="audit-meta-row">
+        <dt class="audit-meta-term">{{ 'table.heading.plugin.audit.action' | translate }}</dt>
+        <dd class="audit-meta-value">{{ data.action | translate }}</dd>
+      </div>
+    </dl>
 
-    <p class="dialog-payload">{{ data.payload }}</p>
+    @if (formattedPayload) {
+      <div class="audit-payload-section">
+        <div class="audit-payload-label">{{ 'table.heading.plugin.audit.payload' | translate }}</div>
+        <pre class="audit-payload">{{ formattedPayload }}</pre>
+      </div>
+    }
   </div>
 
   <div class="dialog-actions" dialog-actions>

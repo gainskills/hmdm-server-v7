@@ -88,7 +88,7 @@ export class ConfigurationCommon extends BaseComponent implements OnInit {
           {
             ...currentConfig,
             usbStorage: currentConfig.usbStorage ?? false,
-            passwordMode: currentConfig.passwordMode ?? '',
+            passwordMode: currentConfig.passwordMode || 'any',
             runDefaultLauncher: currentConfig.runDefaultLauncher ?? false,
           },
           { emitEvent: false },

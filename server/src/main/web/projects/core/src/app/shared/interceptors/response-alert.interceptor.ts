@@ -3,7 +3,7 @@ import { inject } from '@angular/core';
 import { throwError } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 import { ALERT_STATUS_MESSAGE_MAPPER } from '../const/alert-status-mapper.const';
-import { SnackBarService } from '../services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 import { SKIP_ALERT } from 'hmdm-ui-kit';
 
 const UNKNOWN_ERROR_MESSAGE = 'alerts.unknown.error';

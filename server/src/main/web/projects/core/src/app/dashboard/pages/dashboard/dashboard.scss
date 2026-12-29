@@ -1,73 +1,101 @@
 :host {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  min-height: 100%;
 }
 
 .dashboard {
   display: flex;
   flex-direction: column;
-  gap: 80px;
+  gap: 12px;
 
   &-title {
-    font-size: 24px;
-    line-height: 32px;
+    margin: 0 0 8px 0;
+    font-size: var(--hmdm-text-md, 0.9375rem);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--hmdm-ink, #172730);
   }
 
   &-section {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
+    grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
     gap: 16px;
-    margin-bottom: 32px;
+    padding: 14px 16px;
+    align-items: stretch;
+    background-color: var(--hmdm-surface, #ffffff);
+    border: 1px solid var(--hmdm-border, #d8e2e6);
+    border-radius: var(--hmdm-radius-md, 10px);
+    box-shadow: var(--hmdm-shadow-sm);
+  }
+
+  &-circle {
+    display: flex;
+    flex-direction: column;
   }
 
   &-chart {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     width: 100%;
-    height: 400px;
+    min-width: 0;
   }
 
   &-doughnut {
     display: block;
     width: 100%;
-    height: 200px;
-    margin-bottom: 16px;
+    max-width: 168px;
+    margin: 0 auto 10px;
   }
 
   &-bar {
     display: block;
     width: 100%;
-    height: 350px;
   }
 
   &-summary {
     table {
-      width: 80%;
+      width: 100%;
       border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+
+      tr + tr {
+        border-top: 1px solid var(--hmdm-border, #d8e2e6);
+      }
 
       td {
-        padding: 8px 0;
+        padding: 5px 0;
+        font-size: var(--hmdm-text-sm, 0.8125rem);
 
         &:first-child {
-          padding-right: 16px;
-          color: var(--mat-sys-on-surface);
+          padding-right: 12px;
+          color: var(--hmdm-ink-secondary, #435763);
         }
 
         &:last-child {
-          font-weight: 500;
+          font-weight: 600;
+          text-align: right;
         }
       }
 
       .blue-value {
-        color: #3b82f6 !important;
+        color: var(--hmdm-primary, #2b6777) !important;
       }
 
       .red-value {
-        color: #ff6363 !important;
+        color: var(--hmdm-danger, #c93b3b) !important;
       }
 
       .yellow-value {
-        color: #eab308 !important;
+        color: var(--hmdm-warning, #b4690e) !important;
       }
     }
+  }
+}
+
+@media (max-width: 960px) {
+  .dashboard-section {
+    grid-template-columns: 1fr;
   }
 }

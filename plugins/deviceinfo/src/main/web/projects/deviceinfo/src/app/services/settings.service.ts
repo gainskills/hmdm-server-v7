@@ -10,8 +10,10 @@ import { TSettingsDTO } from '../types/settings-dto.type';
 export class SettingsService {
   private readonly http: HttpClient = inject(HttpClient);
 
-  saveSettings(body: TSettingsDTO): Observable<void> {
-    return this.http.put<void>('rest/private/plugin-deviceinfo/settings', body);
+  saveSettings(body: TSettingsDTO): Observable<boolean> {
+    return this.http
+      .put<THttpResponse<void>>('rest/private/plugin-deviceinfo/settings', body)
+      .pipe(map((res) => res?.status === 'OK'));
   }
 
   fetchSettings(): Observable<TSettingsDTO> {

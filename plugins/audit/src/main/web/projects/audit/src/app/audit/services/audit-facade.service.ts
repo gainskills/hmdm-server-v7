@@ -55,6 +55,7 @@ export class AuditFacadeService {
         },
         error: (error) => {
           console.error('Error fetching audits:', error);
+          this.lastRequestBody = null;
           this._tableData.set([]);
         },
       });
@@ -62,6 +63,7 @@ export class AuditFacadeService {
 
   updateFormValue(formValue: TAuditFormValue) {
     this.formData = formValue;
+    this.pageData = { ...this.pageData, pageIndex: 0 };
     if (this.isInitialized) {
       this.search();
     }
@@ -69,6 +71,7 @@ export class AuditFacadeService {
 
   setUserFilter(value: string): void {
     this.userFilter = value;
+    this.pageData = { ...this.pageData, pageIndex: 0 };
     if (this.isInitialized) {
       this.search();
     }

@@ -38,7 +38,7 @@ export class ConfigurationCommonFormConfig {
       appUpdateFrom: this.fb.control(null),
       appUpdateTo: this.fb.control(null),
       downloadUpdates: this.fb.control(''),
-      passwordMode: this.fb.control(''),
+      passwordMode: this.fb.control('any'),
       showWifi: this.fb.control(false),
       runDefaultLauncher: this.fb.control(false),
       disableScreenshots: this.fb.control(false),

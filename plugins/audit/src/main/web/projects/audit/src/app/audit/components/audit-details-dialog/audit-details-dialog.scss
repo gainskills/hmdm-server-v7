@@ -1,26 +1,96 @@
 .dialog {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 
-  &-table {
-    width: 100%;
-    gap: 8px;
-    border-spacing: 8px;
-  }
-
-  &-term {
-    font-weight: 600;
+  &-content {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
 
   &-actions {
     display: flex;
-    justify-content: center;
+    justify-content: flex-end;
     align-items: center;
   }
+}
 
-  &-payload {
-    max-height: 400px;
-    overflow-y: auto;
+.audit-meta {
+  margin: 0;
+  border: 1px solid var(--hmdm-border, #d8e2e6);
+  border-radius: var(--hmdm-radius-sm, 6px);
+  background-color: var(--hmdm-surface, #ffffff);
+  overflow: hidden;
+
+  &-row {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 12px;
+    padding: 8px 12px;
+    align-items: baseline;
+
+    & + & {
+      border-top: 1px solid var(--hmdm-border, #d8e2e6);
+    }
+  }
+
+  &-term {
+    margin: 0;
+    font-size: var(--hmdm-text-sm, 0.8125rem);
+    font-weight: 500;
+    color: var(--hmdm-ink-muted, #5a6f7b);
+  }
+
+  &-value {
+    margin: 0;
+    font-size: var(--hmdm-text-base, 0.875rem);
+    font-weight: 500;
+    color: var(--hmdm-ink, #172730);
+    overflow-wrap: anywhere;
+  }
+
+  &-tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  &-mono {
+    font-family: var(--hmdm-font-mono);
+    font-size: var(--hmdm-text-sm, 0.8125rem);
+  }
+}
+
+.audit-payload-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.audit-payload-label {
+  font-size: var(--hmdm-text-xs, 0.75rem);
+  font-weight: 600;
+  color: var(--hmdm-ink-secondary, #435763);
+}
+
+.audit-payload {
+  margin: 0;
+  padding: 12px 14px;
+  max-height: 360px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--hmdm-font-mono);
+  font-size: 0.78125rem;
+  line-height: 1.5;
+  color: var(--hmdm-ink, #172730);
+  background-color: var(--hmdm-surface-subtle, #f5f8f9);
+  border: 1px solid var(--hmdm-border, #d8e2e6);
+  border-radius: var(--hmdm-radius-sm, 6px);
+}
+
+@media (max-width: 520px) {
+  .audit-meta-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
   }
 }

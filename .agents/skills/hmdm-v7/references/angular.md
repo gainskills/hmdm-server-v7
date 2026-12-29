@@ -31,6 +31,16 @@ Check numeric status codes (`event instanceof HttpResponse && (event.status < 20
 - `PluginsStateService` owns per-customer active/available plugin state (with request coalescing, generation counter, and automatic reset on logout / 403 / save).
 - Keep `ActionsCell` plugin filtering aligned with `isPluginValidGuard`.
 - `settings/plugins` and `updates/` are supported; legacy `settings/design` is intentionally omitted in v7.
+- Plugin settings forms (e.g., `devicelog` log retention days) must validate positive inputs (`Validators.min(1)`), check `res?.status === 'OK'`, and emit user feedback via `SnackBarService` from `hmdm-ui-kit`.
+
+## UI layout & data-display contracts
+
+- Always import `SnackBarService`, `THttpResponse`, `THttpPageableRequest`, `THttpSortableRequest`, and `TToFormGroup` from `hmdm-ui-kit` (never duplicate them in `core`).
+- Maintain the full-height flex chain (`display: flex; flex-direction: column; flex: 1; min-height: 0; height: 100%`) across `core-index-main`, `core-wrapper`, `mat-tab-group` wrappers, and every plugin root `app.scss` + table page `:host` so data tables scroll inside `hmdm-table > .table-container` rather than clipping or collapsing viewport height.
+- In `hmdm-table`, use nullish coalescing (`?? ''`) rather than `|| ''` so `0` and `false` values never render blank; guard `SizeCell` against `null`/`undefined`.
+- Preserve backend-supplied configuration/device metadata before UI normalization (e.g., keep `requiredLauncherVersion` alongside installed `launcherVersion`, map `passwordMode: null <-> 'any'`, and preserve `newDeviceConfigurationId` / `newDeviceGroupId` when saving General Settings).
+- Keep navigation context in `core-header` breadcrumbs (including dynamic entity names such as `Configurations / Details / <name>` and `Devices / Detailed Information / <deviceName>`) instead of duplicating in-page heading bars.
+- Set `optimization.fonts: false` in production `esbuild` configs across `core` and all 6 plugins so offline production builds succeed without fetching Google Fonts.
 
 ## Frontend build dependencies
 

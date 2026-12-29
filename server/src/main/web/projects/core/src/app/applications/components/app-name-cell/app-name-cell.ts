@@ -16,6 +16,6 @@ export class AppNameCell extends BaseCellRenderer<TApplicationDTO> {
       return '';
     }
 
-    return data.name;
+    return data.pkg;
   }
 }

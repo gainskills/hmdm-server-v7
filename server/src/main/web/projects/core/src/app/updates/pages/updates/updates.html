@@ -1,10 +1,4 @@
 <mat-card class="card scroll-wrap" [hmdmLoader]="isUpdating() || isChecking()">
-  <mat-card-title class="card-title">
-    <h3>{{ 'updates.title' | translate }}</h3>
-  </mat-card-title>
-
-  <mat-divider></mat-divider>
-
   <mat-card-content class="card-content scroll-wrap">
     <div class="updates-container">
       <form [formGroup]="updateForm" (submit)="$event.preventDefault()">
@@ -12,6 +6,12 @@
         @if (errorMessage()) {
           <div class="alert error-message">
             <span>{{ errorMessage() }}</span>
+          </div>
+        }
+
+        @if (completeMessage()) {
+          <div class="alert success-message">
+            <span>{{ completeMessage() }}</span>
           </div>
         }
 
@@ -49,10 +49,9 @@
             }
 
             <div class="options-container">
-              <label class="checkbox-label">
-                <mat-checkbox formControlName="update"/>
-                <span>{{ 'updates.auto.update' | translate }}</span>
-              </label>
+              <mat-checkbox formControlName="update">
+                {{ 'updates.auto.update' | translate }}
+              </mat-checkbox>
 
               <mat-checkbox formControlName="sendStats">
                 {{ 'updates.enable.stats' | translate }}

@@ -1,14 +1,15 @@
 :host {
   width: 100%;
   display: block;
-  padding: 0 16px;
 }
 
 .slider {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: 4px;
+  margin-bottom: 4px;
+  max-width: 100%;
+  box-sizing: border-box;
 
   &-label-row {
     display: flex;
@@ -17,18 +18,25 @@
   }
 
   &-label {
-    margin-left: 8px;
-    font-size: 16px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--hmdm-ink, #172730);
+    white-space: nowrap;
   }
 
   &.inline {
     flex-direction: row;
     align-items: center;
+    gap: 10px;
     margin-bottom: 0;
+    padding-right: 12px;
+    max-height: 36px;
+    overflow: hidden;
 
     mat-slider {
       flex: 1;
       min-width: 0;
+      margin: 0 8px;
     }
   }
 }

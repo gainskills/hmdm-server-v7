@@ -7,6 +7,7 @@ import { TOption } from '../types/option.type';
 export abstract class BaseAutocompleteService<R> {
   protected readonly http: HttpClient = inject(HttpClient);
   protected readonly _options: WritableSignal<TOption<unknown>[]> = signal([]);
+  private searchGeneration = 0;
 
   options: Signal<TOption<unknown>[]> = this._options.asReadonly();
 
@@ -19,18 +20,26 @@ export abstract class BaseAutocompleteService<R> {
   ) {}
 
   search(term: string): void {
+    const generation = ++this.searchGeneration;
+
     this.fetchOptions(term)
       .pipe(
         take(1),
         map((res) => this.mapOptions(res)),
       )
       .subscribe((response) => {
-        this._options.set(response);
+        if (generation === this.searchGeneration) {
+          this._options.set(response);
+        }
       });
   }
 
   //Can be overriden for custom behaviour
-  protected mapOptions(response: R[]): TOption<unknown>[] {
+  protected mapOptions(response: R[] | null | undefined): TOption<unknown>[] {
+    if (!Array.isArray(response)) {
+      return [];
+    }
+
     return response.map((obj) => ({
       value: this.opts.valueParam ? obj[this.opts.valueParam] : obj,
       viewValue: String(obj[this.opts.labelParam]),

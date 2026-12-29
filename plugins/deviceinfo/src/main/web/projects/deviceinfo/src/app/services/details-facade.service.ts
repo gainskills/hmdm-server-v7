@@ -41,8 +41,11 @@ export class DetailsFacadeService {
       .subscribe((details) => this._details.set(details));
   }
 
-  setDeviceNumber(deviceName: string): void {
+  setDeviceNumber(deviceName: string, initialForm?: TSearchFormValue): void {
     this.deviceNumber = deviceName;
+    if (initialForm) {
+      this.form = initialForm;
+    }
     this.searchDynamic();
   }
 
@@ -59,7 +62,7 @@ export class DetailsFacadeService {
   }
 
   exportLogs(): void {
-    this.isLoadingDetails.set(true);
+    this.isLoadingDynamic.set(true);
 
     const body = this.getBody();
 
@@ -69,7 +72,7 @@ export class DetailsFacadeService {
       .export({ ...body, fields, locale: this.translateService.getCurrentLang() })
       .pipe(
         take(1),
-        finalize(() => this.isLoadingDetails.set(false)),
+        finalize(() => this.isLoadingDynamic.set(false)),
       )
       .subscribe((content) => {
         this.fileDownloadService.downloadArrayBuffer(`${body.deviceNumber}.csv`, content);
@@ -103,34 +106,37 @@ export class DetailsFacadeService {
   }
 
   private getBody(): TDynamicRequest {
-    const dateTo: Date | undefined = this.form?.dateRange?.end;
-    if (dateTo instanceof Date && this.form?.timeTo) {
-      this.form.dateRange.to = new Date(dateTo);
-      const time = this.form?.timeTo;
-      const hour = time instanceof Date ? time.getHours().toString() : '0';
-      const minute = time instanceof Date ? time.getMinutes().toString() : '0';
-      dateTo.setHours(Number(hour), Number(minute), 0, 0);
+    let dateTo: Date | undefined;
+    if (this.form?.dateRange?.end instanceof Date) {
+      dateTo = new Date(this.form.dateRange.end);
+      if (this.form.timeTo instanceof Date) {
+        dateTo.setHours(this.form.timeTo.getHours(), this.form.timeTo.getMinutes(), 59, 999);
+      } else {
+        dateTo.setHours(23, 59, 59, 999);
+      }
     }
 
-    const dateFrom = this.form?.dateRange?.start;
-    if (dateFrom instanceof Date && this.form?.timeFrom) {
-      this.form.dateRange.from = new Date(dateFrom);
-      const time = this.form?.timeFrom;
-      const hour = time instanceof Date ? time.getHours().toString() : '0';
-      const minute = time instanceof Date ? time.getMinutes().toString() : '0';
-      dateFrom.setHours(Number(hour), Number(minute), 0, 0);
+    let dateFrom: Date | undefined;
+    if (this.form?.dateRange?.start instanceof Date) {
+      dateFrom = new Date(this.form.dateRange.start);
+      if (this.form.timeFrom instanceof Date) {
+        dateFrom.setHours(this.form.timeFrom.getHours(), this.form.timeFrom.getMinutes(), 0, 0);
+      } else {
+        dateFrom.setHours(0, 0, 0, 0);
+      }
     }
 
-    const body = {
-      dateFrom: dateFrom instanceof Date ? dateFrom?.toISOString() : undefined,
-      dateTo: dateTo instanceof Date ? dateTo?.toISOString() : undefined,
+    const interval = this.form?.interval;
+    const useFixedInterval = interval != null && interval !== -1;
+
+    return {
+      dateFrom: dateFrom?.toISOString(),
+      dateTo: dateTo?.toISOString(),
       deviceNumber: this.deviceNumber,
-      fixedInterval: this.form?.interval || -1,
+      fixedInterval: useFixedInterval ? interval : -1,
       pageNum: this.pageData.pageIndex + 1,
       pageSize: this.pageData.pageSize,
-      useFixedInterval: this.form?.interval !== -1,
+      useFixedInterval,
     };
-
-    return body;
   }
 }

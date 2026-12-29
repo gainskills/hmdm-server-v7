@@ -67,7 +67,9 @@ export class MessagesFacadeService {
 
   sendMessage(body: TMessageFormValue): Observable<void> {
     this.isLoadingMessages.set(true);
-    return this.messagesService.sendMessage(body);
+    return this.messagesService
+      .sendMessage(body)
+      .pipe(finalize(() => this.isLoadingMessages.set(false)));
   }
 
   updatePage($event: PageEvent): void {

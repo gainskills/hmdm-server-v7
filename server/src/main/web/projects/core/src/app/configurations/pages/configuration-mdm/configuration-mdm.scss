@@ -6,32 +6,46 @@
 }
 
 .mdm {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 10px;
   overflow-y: auto;
-  padding-right: 8px;
+  overflow-x: hidden;
+  padding: 2px 4px 2px 0;
+
+  > * {
+    flex-shrink: 0;
+  }
+
+  &-kiosk {
+    gap: 4px 16px;
+  }
 
   &-double {
     display: grid;
-    gap: 16px;
-    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    gap: 10px 16px;
+    grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
     max-width: 100%;
   }
 
   @media (min-width: 816px) {
     &-double {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
   &-wifi {
     display: grid;
     gap: 16px;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
     max-width: 100%;
   }
 
   @media (min-width: 816px) {
     &-wifi {
-      grid-template-columns: 200px repeat(2, 1fr);
+      grid-template-columns: 200px repeat(2, minmax(0, 1fr));
     }
   }
 }

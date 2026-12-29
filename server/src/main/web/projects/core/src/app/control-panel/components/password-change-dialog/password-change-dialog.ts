@@ -14,7 +14,7 @@ import { finalize, switchMap, take } from 'rxjs';
 import { UserService } from '../../../entity/user/services/user.service';
 import { TUserDTO } from '../../../entity/user/types/user-dto.type';
 import { AuthService } from '../../../shared/services/auth.service';
-import { SnackBarService } from '../../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 
 @Component({
   selector: 'core-password-change-dialog',
@@ -96,9 +96,11 @@ export class PasswordChangeDialog extends DialogBase implements OnInit {
         finalize(() => this.isLoading.set(false)),
       )
       .subscribe({
-        next: () => {
-          this.snackBarService.success('success.operation.completed');
-          this.dialogRef.close();
+        next: (response) => {
+          if (response?.status === 'OK') {
+            this.snackBarService.success('success.operation.completed');
+            this.dialogRef.close();
+          }
         },
         error: () => {
           this.errorMessage.set('error.request.failure');

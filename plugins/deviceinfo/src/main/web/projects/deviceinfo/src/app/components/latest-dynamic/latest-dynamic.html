@@ -1,56 +1,72 @@
 @if (details(); as deviceInfo) {
   <div class="latest">
     <table class="table">
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.time' | translate }}</th>
-        <td>
-          {{ deviceInfo.latestUpdateTime | date: 'dd.MM.yy HH:mm:ss' }}
-          @if (deviceInfo.latestUpdateTime) {
+      @if (deviceInfo.latestUpdateTime) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.time' | translate }}</th>
+          <td>
+            {{ deviceInfo.latestUpdateTime | date: 'dd.MM.yy HH:mm:ss' }}
             <span>
               ({{ deviceInfo.latestUpdateInterval }}
               {{
                 'plugin.deviceinfo.enum.time.' + deviceInfo.latestUpdateIntervalType | translate
               }})
             </span>
-          }
-        </td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.deviceNumber' | translate }}</th>
-        <td>{{ deviceInfo.deviceNumber }}</td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.description' | translate }}</th>
-        <td [innerHTML]="formatMultiLine(deviceInfo.description)"></td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.groups' | translate }}</th>
-        <td>
-          @for (group of deviceInfo.groups; track group.id) {
-            <span> {{ group.name }}<br /> </span>
-          }
-        </td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.imei.required' | translate }}</th>
-        <td>{{ deviceInfo.imeiRequired }}</td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.imei' | translate }}</th>
-        <td>{{ deviceInfo.imeiActual }}</td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.phone.required' | translate }}</th>
-        <td>{{ deviceInfo.phoneNumberRequired }}</td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.phone' | translate }}</th>
-        <td>{{ deviceInfo.phoneNumberActual }}</td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.iccid' | translate }}</th>
-        <td>{{ deviceInfo.iccid }}</td>
-      </tr>
+          </td>
+        </tr>
+      }
+      @if (deviceInfo.deviceNumber) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.deviceNumber' | translate }}</th>
+          <td>{{ deviceInfo.deviceNumber }}</td>
+        </tr>
+      }
+      @if (deviceInfo.description) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.description' | translate }}</th>
+          <td class="multiline">{{ deviceInfo.description }}</td>
+        </tr>
+      }
+      @if (deviceInfo.groups?.length) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.groups' | translate }}</th>
+          <td>
+            @for (group of deviceInfo.groups; track group.id) {
+              <span> {{ group.name }}<br /> </span>
+            }
+          </td>
+        </tr>
+      }
+      @if (deviceInfo.imeiRequired) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.imei.required' | translate }}</th>
+          <td>{{ deviceInfo.imeiRequired }}</td>
+        </tr>
+      }
+      @if (deviceInfo.imeiActual) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.imei' | translate }}</th>
+          <td>{{ deviceInfo.imeiActual }}</td>
+        </tr>
+      }
+      @if (deviceInfo.phoneNumberRequired) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.phone.required' | translate }}</th>
+          <td>{{ deviceInfo.phoneNumberRequired }}</td>
+        </tr>
+      }
+      @if (deviceInfo.phoneNumberActual) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.phone' | translate }}</th>
+          <td>{{ deviceInfo.phoneNumberActual }}</td>
+        </tr>
+      }
+      @if (deviceInfo.iccid) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.iccid' | translate }}</th>
+          <td>{{ deviceInfo.iccid }}</td>
+        </tr>
+      }
       @if (deviceInfo.imsi) {
         <tr>
           <th>{{ 'plugin.deviceinfo.title.imsi' | translate }}</th>
@@ -81,97 +97,116 @@
           <td>{{ deviceInfo.imsi2 }}</td>
         </tr>
       }
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.serial' | translate }}</th>
-        <td>{{ deviceInfo.serial }}</td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.mac' | translate }}</th>
-        <td>{{ deviceInfo.mac }}</td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.cpu' | translate }}</th>
-        <td>{{ deviceInfo.cpu }}</td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.permission.1' | translate }}</th>
-        <td>
-          <span [ngClass]="{ 'device-data-mismatch': !deviceInfo.adminPermission }">
-            {{ 'plugin.deviceinfo.title.permission.' + deviceInfo.adminPermission | translate }}
-          </span>
-        </td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.permission.2' | translate }}</th>
-        <td>
-          <span [ngClass]="{ 'device-data-mismatch': !deviceInfo.overlapPermission }">
-            {{ 'plugin.deviceinfo.title.permission.' + deviceInfo.overlapPermission | translate }}
-          </span>
-        </td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.permission.3' | translate }}</th>
-        <td>
-          <span [ngClass]="{ 'device-data-mismatch': !deviceInfo.historyPermission }">
-            {{ 'plugin.deviceinfo.title.permission.' + deviceInfo.historyPermission | translate }}
-          </span>
-        </td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.permission.4' | translate }}</th>
-        <td>
-          <span>
-            {{
-              'plugin.deviceinfo.title.permission.' + !!deviceInfo.accessibilityPermission
-                | translate
-            }}
-          </span>
-        </td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.model' | translate }}</th>
-        <td>{{ deviceInfo.model }}</td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.os.version' | translate }}</th>
-        <td>{{ deviceInfo.osVersion }}</td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.battery.level' | translate }}</th>
-        <td [ngClass]="{ 'device-data-mismatch': deviceInfo.batteryLevel < 20 }">
-          {{ deviceInfo.batteryLevel ? deviceInfo.batteryLevel + '%' : undefined }}
-        </td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.mdm.mode' | translate }}</th>
-        <td>
-          @if (deviceInfo.mdmMode !== undefined) {
-            {{ 'plugin.deviceinfo.boolean.' + deviceInfo.mdmMode | translate }}
-          } @else {
-            &nbsp;
-          }
-        </td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.kiosk.mode' | translate }}</th>
-        <td>
-          @if (deviceInfo.kioskMode !== undefined) {
-            {{ 'plugin.deviceinfo.boolean.' + deviceInfo.kioskMode | translate }}
-          } @else {
-            &nbsp;
-          }
-        </td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.launcher.type' | translate }}</th>
-        <td>{{ deviceInfo.launcherType }}</td>
-      </tr>
-      <tr>
-        <th>{{ 'plugin.deviceinfo.title.default.launcher' | translate }}</th>
-        <td [ngClass]="{ 'device-data-mismatch': deviceInfo.defaultLauncher === false }">
-          {{ deviceInfo.launcherPackage }}
-        </td>
-      </tr>
+      @if (deviceInfo.serial) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.serial' | translate }}</th>
+          <td>{{ deviceInfo.serial }}</td>
+        </tr>
+      }
+      @if (deviceInfo.mac) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.mac' | translate }}</th>
+          <td>{{ deviceInfo.mac }}</td>
+        </tr>
+      }
+      @if (deviceInfo.cpu) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.cpu' | translate }}</th>
+          <td>{{ deviceInfo.cpu }}</td>
+        </tr>
+      }
+      @if (deviceInfo.adminPermission !== undefined && deviceInfo.adminPermission !== null) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.permission.1' | translate }}</th>
+          <td>
+            <span [ngClass]="{ 'device-data-mismatch': !deviceInfo.adminPermission }">
+              {{ 'plugin.deviceinfo.title.permission.' + deviceInfo.adminPermission | translate }}
+            </span>
+          </td>
+        </tr>
+      }
+      @if (deviceInfo.overlapPermission !== undefined && deviceInfo.overlapPermission !== null) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.permission.2' | translate }}</th>
+          <td>
+            <span [ngClass]="{ 'device-data-mismatch': !deviceInfo.overlapPermission }">
+              {{ 'plugin.deviceinfo.title.permission.' + deviceInfo.overlapPermission | translate }}
+            </span>
+          </td>
+        </tr>
+      }
+      @if (deviceInfo.historyPermission !== undefined && deviceInfo.historyPermission !== null) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.permission.3' | translate }}</th>
+          <td>
+            <span [ngClass]="{ 'device-data-mismatch': !deviceInfo.historyPermission }">
+              {{ 'plugin.deviceinfo.title.permission.' + deviceInfo.historyPermission | translate }}
+            </span>
+          </td>
+        </tr>
+      }
+      @if (
+        deviceInfo.accessibilityPermission !== undefined &&
+        deviceInfo.accessibilityPermission !== null
+      ) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.permission.4' | translate }}</th>
+          <td>
+            <span>
+              {{
+                'plugin.deviceinfo.title.permission.' + deviceInfo.accessibilityPermission
+                  | translate
+              }}
+            </span>
+          </td>
+        </tr>
+      }
+      @if (deviceInfo.model) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.model' | translate }}</th>
+          <td>{{ deviceInfo.model }}</td>
+        </tr>
+      }
+      @if (deviceInfo.osVersion) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.os.version' | translate }}</th>
+          <td>{{ deviceInfo.osVersion }}</td>
+        </tr>
+      }
+      @if (deviceInfo.batteryLevel !== undefined && deviceInfo.batteryLevel !== null) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.battery.level' | translate }}</th>
+          <td [ngClass]="{ 'device-data-mismatch': deviceInfo.batteryLevel < 20 }">
+            {{ deviceInfo.batteryLevel }}%
+          </td>
+        </tr>
+      }
+      @if (deviceInfo.mdmMode !== undefined && deviceInfo.mdmMode !== null) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.mdm.mode' | translate }}</th>
+          <td>{{ 'plugin.deviceinfo.boolean.' + deviceInfo.mdmMode | translate }}</td>
+        </tr>
+      }
+      @if (deviceInfo.kioskMode !== undefined && deviceInfo.kioskMode !== null) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.kiosk.mode' | translate }}</th>
+          <td>{{ 'plugin.deviceinfo.boolean.' + deviceInfo.kioskMode | translate }}</td>
+        </tr>
+      }
+      @if (deviceInfo.launcherType) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.launcher.type' | translate }}</th>
+          <td>{{ deviceInfo.launcherType }}</td>
+        </tr>
+      }
+      @if (deviceInfo.launcherPackage) {
+        <tr>
+          <th>{{ 'plugin.deviceinfo.title.default.launcher' | translate }}</th>
+          <td [ngClass]="{ 'device-data-mismatch': deviceInfo.defaultLauncher === false }">
+            {{ deviceInfo.launcherPackage }}
+          </td>
+        </tr>
+      }
     </table>
   </div>
 }

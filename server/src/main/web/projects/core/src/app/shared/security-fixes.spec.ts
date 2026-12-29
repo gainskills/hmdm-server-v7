@@ -32,14 +32,13 @@ import { UserStateService } from './services/user-state.service';
 import { IdleService } from './services/idle.service';
 import { PushMessagesService } from './services/push-messages.service';
 import { SettingsFacadeService } from './services/settings-facade.service';
-import { SnackBarService } from './services/snack-bar.service';
 import { Users } from '../settings/pages/users/users';
 import { UsersFacadeService } from '../settings/services/users-facade.service';
 import { LicenseService } from '../auth/services/license.service';
 import {
   ConfigurationsOptionsService,
   GroupsOptionsService,
-  SnackBarService as UiKitSnackBarService,
+  SnackBarService,
 } from 'hmdm-ui-kit';
 
 @Component({
@@ -133,14 +132,14 @@ describe('Frontend security & stability fixes', () => {
   });
 
   it('resolves PushMessagesService WebSocket URL against document.baseURI', () => {
-    const uiSnack = jasmine.createSpyObj<UiKitSnackBarService>('SnackBarService', [
+    const uiSnack = jasmine.createSpyObj<SnackBarService>('SnackBarService', [
       'success',
       'warning',
       'error',
       'info',
     ]);
     TestBed.configureTestingModule({
-      providers: [{ provide: UiKitSnackBarService, useValue: uiSnack }],
+      providers: [{ provide: SnackBarService, useValue: uiSnack }],
     });
 
     const service = TestBed.inject(PushMessagesService);

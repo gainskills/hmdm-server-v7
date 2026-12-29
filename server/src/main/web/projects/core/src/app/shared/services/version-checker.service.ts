@@ -6,7 +6,7 @@ import { ConfirmDialog } from 'hmdm-ui-kit';
 import { EMPTY, interval, Observable } from 'rxjs';
 import { catchError, filter, map, switchMap, take, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
-import { THttpResponse } from '../types/http-response.type';
+import { THttpResponse } from 'hmdm-ui-kit';
 
 const VERSION_CHECK_INTERVAL: number = 90000; // 1.5 min;
 

@@ -1,7 +1,13 @@
 .settings {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+
+  &-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+  }
 
   &-header {
     display: flex;
@@ -14,12 +20,11 @@
   &-list {
     display: flex;
     flex-direction: column;
-    padding-top: 8px;
-    padding-bottom: 8px;
+    padding: 0;
   }
 
   &-item {
-    padding: 8px 0;
+    padding: 6px 0;
   }
 
   &-empty {

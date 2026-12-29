@@ -1,5 +1,5 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
-import { DialogBase, DialogTemplate, MatButtonModule, TranslatePipe } from 'hmdm-ui-kit';
+import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
+import { DialogBase, DialogTemplate, MatButtonModule, RebrandingService, TranslatePipe } from 'hmdm-ui-kit';
 import { environment } from '../../../../environments/environment';
 import { MatDivider } from '@angular/material/divider';
 
@@ -11,6 +11,8 @@ import { MatDivider } from '@angular/material/divider';
   imports: [DialogTemplate, TranslatePipe, MatButtonModule, MatDivider],
 })
 export class AboutDialog extends DialogBase {
+  readonly rebranding = inject(RebrandingService).rebranding;
+  readonly logoUrl = `${environment.baseApiUrl}rest/public/brand/logo`;
   plugins = (window as any)['__DYNPLUGINS__'];
   version = environment.version;
 

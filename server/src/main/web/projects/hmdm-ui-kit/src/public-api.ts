@@ -2,8 +2,6 @@
  * Public API Surface of hmdm-ui-kit
  */
 
-import { provideEnvironmentNgxMask } from 'ngx-mask';
-
 export * from './lib/hmdm-ui-kit';
 export * from './lib/controls/selector/selector';
 export * from './lib/controls/date-range/date-range';

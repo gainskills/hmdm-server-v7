@@ -8,7 +8,7 @@ import { TConfigurationCommonFormValue } from '../types/configuration-common-for
 import { TConfigurationDesignFormValue } from '../types/configuration-design-form.type';
 import { TConfigurationMDMFormValue } from '../types/configuration-mdm-form.type';
 import { ConfigurationService as SharedConfigurationService } from '../../shared/services/configuration.service';
-import { SnackBarService } from '../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 
 @Injectable({
   providedIn: 'root',
@@ -167,7 +167,7 @@ export class ConfigurationDetailsFacadeService {
     });
   }
 
-  deleteAppSetting(id: number): void {
+  deleteAppSetting(target: TAppSettingsDTO): void {
     this.markUnsavedChanges();
 
     this._currentConfiguration.update((config) => {
@@ -176,7 +176,9 @@ export class ConfigurationDetailsFacadeService {
       }
 
       const settings = config.applicationSettings || [];
-      const updatedSettings = settings.filter((s) => s.id !== id);
+      const updatedSettings = settings.filter(
+        (s) => s !== target && (!target.id || s.id !== target.id),
+      );
 
       return {
         ...config,
@@ -199,10 +201,10 @@ export class ConfigurationDetailsFacadeService {
       const files = [...(config.files || []), file];
 
       return {
+        ...config,
         ...this.configurationCommonValue,
         ...this.configurationDesignValue,
         ...this.configurationMDMValue,
-        ...config,
         files,
       };
     });
@@ -236,12 +238,18 @@ export class ConfigurationDetailsFacadeService {
       return null;
     }
 
-    return {
+    const merged = {
       ...currentConfig,
       ...this.configurationCommonValue,
       ...this.configurationDesignValue,
       ...this.configurationMDMValue,
     };
+
+    if (merged.passwordMode === 'any') {
+      merged.passwordMode = null as any;
+    }
+
+    return merged;
   }
 
   getNewConfiguration(): any {
@@ -259,6 +267,10 @@ export class ConfigurationDetailsFacadeService {
       applicationSettings: [],
       files: [],
     };
+
+    if (newApp.passwordMode === 'any') {
+      newApp.passwordMode = '' as any;
+    }
 
     // Remove empty string values from newApp
     Object.keys(newApp).forEach((key) => {

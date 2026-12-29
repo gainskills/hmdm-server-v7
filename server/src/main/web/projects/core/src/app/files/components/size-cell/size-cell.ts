@@ -20,8 +20,8 @@ export class SizeCell extends BaseCellRenderer {
       return 'DELETED';
     }
 
-    if (size === 0) {
-      return this.params().provided?.['showZero']?.(this.params().data) ? '0' : '';
+    if (size == null || size === 0) {
+      return size === 0 && this.params().provided?.['showZero']?.(this.params().data) ? '0' : '—';
     }
 
     if (size < 1024) {

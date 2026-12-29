@@ -73,11 +73,11 @@ class DeviceLogExportTest {
 
     @Test
     void escapesCsvCommasQuotesNewlinesAndFormulaPrefixes() {
-        org.junit.jupiter.api.Assertions.assertEquals("", DeviceLogResource.escapeCsvCell(null));
-        org.junit.jupiter.api.Assertions.assertEquals("plain", DeviceLogResource.escapeCsvCell("plain"));
-        org.junit.jupiter.api.Assertions.assertEquals("\"a,b\"", DeviceLogResource.escapeCsvCell("a,b"));
-        org.junit.jupiter.api.Assertions.assertEquals("\"a\"\"b\"", DeviceLogResource.escapeCsvCell("a\"b"));
-        org.junit.jupiter.api.Assertions.assertEquals("'=CMD('calc')", DeviceLogResource.escapeCsvCell("=CMD('calc')"));
-        org.junit.jupiter.api.Assertions.assertEquals("\"'=1+1,2\"", DeviceLogResource.escapeCsvCell("=1+1,2"));
+        org.junit.jupiter.api.Assertions.assertEquals("", com.hmdm.util.CsvUtil.escapeCell(null));
+        org.junit.jupiter.api.Assertions.assertEquals("plain", com.hmdm.util.CsvUtil.escapeCell("plain"));
+        org.junit.jupiter.api.Assertions.assertEquals("\"a,b\"", com.hmdm.util.CsvUtil.escapeCell("a,b"));
+        org.junit.jupiter.api.Assertions.assertEquals("\"a\"\"b\"", com.hmdm.util.CsvUtil.escapeCell("a\"b"));
+        org.junit.jupiter.api.Assertions.assertEquals("'=CMD('calc')", com.hmdm.util.CsvUtil.escapeCell("=CMD('calc')"));
+        org.junit.jupiter.api.Assertions.assertEquals("\"'=1+1,2\"", com.hmdm.util.CsvUtil.escapeCell("=1+1,2"));
     }
 }

@@ -5,7 +5,6 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
 import { BaseComponent, LoaderDirective, SearchContainer } from 'hmdm-ui-kit';
 import { ConfigurationsTable } from '../../components/configurations-table/configurations-table';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
@@ -20,7 +19,6 @@ import { ConfigurationsDialogService } from '../../services/configurations-dialo
   imports: [
     MatCardModule,
     MatButtonModule,
-    TranslatePipe,
     LoaderDirective,
     SearchContainer,
     MatIconModule,

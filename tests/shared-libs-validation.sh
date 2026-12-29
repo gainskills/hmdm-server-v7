@@ -14,12 +14,12 @@ expect_rejection() {
     count=$(grep -Fc "$file" <<< "$output" || true)
     [[ "$count" == "$expected" ]] || fail "Expected $expected reports for $file, got $count in $output"
 }
-touch "$tmp/staged"/{jjwt-api-0.13.0,activemq-artemis-native-2.0.0,logback-classic-1.6.3}.jar
+touch "$tmp/staged"/{jjwt-api-0.13.0,activemq-artemis-native-2.0.0,logback-classic-1.6.3,jakarta.mail-api-2.1.3,angus-mail-2.0.3}.jar
 touch "$tmp/tomcat"/{custom,logback-classic-1.6.3}.jar
 check
 rm "$tmp/tomcat/logback-classic-1.6.3.jar"
 for dir in "$tmp/staged" "$tmp/tomcat"; do
-    for jar in jjwt-0.9.1 slf4j-reload4j-2.0.16 reload4j-1.2.25 activemq-broker-5.18.4 org.eclipse.paho.client.mqttv3-1.2.5; do
+    for jar in jjwt-0.9.1 slf4j-reload4j-2.0.16 reload4j-1.2.25 activemq-broker-5.18.4 org.eclipse.paho.client.mqttv3-1.2.5 jakarta.mail-2.0.1; do
         file="$dir/$jar.jar"
         touch "$file"
         expect_rejection "$file" 1

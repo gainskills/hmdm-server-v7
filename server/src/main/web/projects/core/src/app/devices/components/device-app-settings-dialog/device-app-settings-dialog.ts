@@ -25,7 +25,7 @@ import { ConfigurationAppsFacadeService } from '../../../configurations/services
 import { TConfigurationAppSettingsFormValue } from '../../../configurations/types/configuration-app-settings-form.type';
 import { TAppSettingsDTO } from '../../../entity/configuration/types/app-settings-dto.type';
 import { DevicesService } from '../../../entity/device/services/devices.service';
-import { SnackBarService } from '../../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 import { DeviceAppSettingsTableConfig } from '../../configuration/device-app-settings-table.config';
 import { TDevice } from '../../types/device.type';
 import {

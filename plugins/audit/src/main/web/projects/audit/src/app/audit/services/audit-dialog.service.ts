@@ -10,6 +10,8 @@ export class AuditDialogService {
   openDetailsDialog(audit: TAuditDTO): void {
     this.dialog.open(AuditDetailsDialog, {
       data: audit,
+      width: '640px',
+      maxWidth: '92vw',
     });
   }
 }

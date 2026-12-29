@@ -1,5 +1,5 @@
-import { THttpPageableRequest } from '../../../shared/types/http-pageable-request.type';
-import { THttpSortableRequest } from '../../../shared/types/http-sortable-request.type';
+import { THttpPageableRequest } from 'hmdm-ui-kit';
+import { THttpSortableRequest } from 'hmdm-ui-kit';
 
 export type TSearchDevicesRequest = THttpPageableRequest &
   THttpSortableRequest & {

@@ -9,11 +9,11 @@ import { map, Observable } from 'rxjs';
 export class SettingsService {
   private readonly http: HttpClient = inject(HttpClient);
 
-  preserveMessages(days: number): Observable<void> {
+  preserveMessages(days: number): Observable<boolean> {
     return this.http
       .put<
         THttpResponse<void>
       >(`rest/private/plugin-devicelog/settings`, { logsPreservePeriod: days })
-      .pipe(map((res) => res.data));
+      .pipe(map((res) => res?.status === 'OK'));
   }
 }

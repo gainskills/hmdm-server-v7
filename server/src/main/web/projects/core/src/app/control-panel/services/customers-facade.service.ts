@@ -8,7 +8,8 @@ import { CustomerService } from '../../entity/customer/services/customer.service
 import { TCustomerDTO } from '../../entity/customer/types/customer-dto.type';
 import { TCustomerSearchRequest } from '../../entity/customer/types/customer-search-request.type';
 import { AuthService } from '../../shared/services/auth.service';
-import { SnackBarService } from '../../shared/services/snack-bar.service';
+import { AuthStateService } from '../../shared/services/auth-state.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 import { AdminCredentialsDialog } from '../components/admin-credentials-dialog/admin-credentials-dialog';
 import { CustomerFormDialog } from '../components/customer-form-dialog/customer-form-dialog';
 import { OrphanedFilesDialog } from '../components/orphaned-files-dialog/orphaned-files-dialog';
@@ -21,6 +22,7 @@ export class CustomersFacadeService {
   private readonly customerService = inject(CustomerService);
   private readonly dialog = inject(MatDialog);
   private readonly authService = inject(AuthService);
+  private readonly authStateService = inject(AuthStateService);
   private readonly router = inject(Router);
   private readonly snackBarService = inject(SnackBarService);
 
@@ -36,6 +38,20 @@ export class CustomersFacadeService {
   data = this._data.asReadonly();
   totalItems = this._totalItems.asReadonly();
   isLoading: WritableSignal<boolean> = signal(false);
+
+  constructor() {
+    this.authStateService.isAuthenticated.subscribe((authenticated) => {
+      if (!authenticated) {
+        this._data.set([]);
+        this._totalItems.set(0);
+        this.searchTerm = '';
+        this.accountType = undefined;
+        this.customerStatus = undefined;
+        this.sortData = null;
+        this.pageData = { pageIndex: 0, pageSize: 50, length: 0 };
+      }
+    });
+  }
 
   searchCustomers(): void {
     const body = this.buildRequest();

@@ -1,7 +1,42 @@
 <mat-toolbar class="header">
-  <button class="header-menu" matIconButton (click)="onMenuButtonClick()">
-    <mat-icon>menu</mat-icon>
-  </button>
+  <div class="header-left">
+    <button
+      class="header-menu"
+      matIconButton
+      type="button"
+      aria-label="Toggle navigation menu"
+      (click)="onMenuButtonClick()"
+    >
+      <mat-icon>menu</mat-icon>
+    </button>
+
+    @if (breadcrumbs().length) {
+      <nav class="header-breadcrumb" aria-label="Breadcrumb">
+        @for (crumb of breadcrumbs(); track $index; let last = $last) {
+          @if (!$first) {
+            <mat-icon class="header-breadcrumb-sep" aria-hidden="true">chevron_right</mat-icon>
+          }
+          @if (!last && crumb.route) {
+            <a
+              class="header-breadcrumb-link"
+              [routerLink]="crumb.route"
+              [queryParams]="crumb.queryParams || null"
+            >
+              {{ crumb.raw ? crumb.label : (crumb.label | translate) }}
+            </a>
+          } @else {
+            <span
+              class="header-breadcrumb-item"
+              [class.header-breadcrumb-current]="last"
+              [attr.aria-current]="last ? 'page' : null"
+            >
+              {{ crumb.raw ? crumb.label : (crumb.label | translate) }}
+            </span>
+          }
+        }
+      </nav>
+    }
+  </div>
 
   <div class="header-right">
     <core-user></core-user>

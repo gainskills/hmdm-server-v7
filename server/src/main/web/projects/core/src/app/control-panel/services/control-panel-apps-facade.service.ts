@@ -1,23 +1,28 @@
 import { inject, Injectable, signal, WritableSignal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { ConfirmDialog } from 'hmdm-ui-kit';
+import { ConfirmDialog, SnackBarService } from 'hmdm-ui-kit';
 import {
+  catchError,
   debounceTime,
-  distinctUntilChanged,
   filter,
   finalize,
+  of,
   Subject,
   switchMap,
   take,
+  tap,
 } from 'rxjs';
 import { ApplicationService } from '../../entity/application/services/application.service';
 import { TApplicationDTO } from '../../entity/application/types/application-dto.type';
 import { ApplicationDialogService } from '../../applications/services/application-dialog.service';
+import { AuthStateService } from '../../shared/services/auth-state.service';
 
 @Injectable({ providedIn: 'root' })
 export class ControlPanelAppsFacadeService {
   private readonly applicationService = inject(ApplicationService);
   private readonly applicationDialogService = inject(ApplicationDialogService);
+  private readonly authStateService = inject(AuthStateService);
+  private readonly snackBarService = inject(SnackBarService);
   private readonly dialog = inject(MatDialog);
 
   private readonly _data: WritableSignal<TApplicationDTO[]> = signal([]);
@@ -27,9 +32,24 @@ export class ControlPanelAppsFacadeService {
   isLoading: WritableSignal<boolean> = signal(false);
 
   constructor() {
+    this.authStateService.isAuthenticated.subscribe((authenticated) => {
+      if (!authenticated) {
+        this._data.set([]);
+      }
+    });
+
     this.searchSubject
-      .pipe(debounceTime(300), distinctUntilChanged())
-      .subscribe((term) => this.fetchApplications(term));
+      .pipe(
+        debounceTime(300),
+        tap(() => this.isLoading.set(true)),
+        switchMap((term) =>
+          this.applicationService.getAdminApplications(term || undefined).pipe(
+            catchError(() => of([])),
+            finalize(() => this.isLoading.set(false)),
+          ),
+        ),
+      )
+      .subscribe((apps) => this._data.set(apps || []));
   }
 
   searchApplications(value?: string): void {
@@ -59,7 +79,10 @@ export class ControlPanelAppsFacadeService {
         switchMap(() => this.applicationService.turnIntoCommonApplication(application.id)),
         take(1),
       )
-      .subscribe(() => this.fetchApplications());
+      .subscribe(() => {
+        this.snackBarService.success('success.operation.completed');
+        this.fetchApplications();
+      });
   }
 
   openDeleteConfirmDialog(application: TApplicationDTO): void {
@@ -81,7 +104,10 @@ export class ControlPanelAppsFacadeService {
         switchMap(() => this.applicationService.deleteApplication(application.id)),
         take(1),
       )
-      .subscribe(() => this.fetchApplications());
+      .subscribe(() => {
+        this.snackBarService.success('success.operation.completed');
+        this.fetchApplications();
+      });
   }
 
   private fetchApplications(value?: string): void {

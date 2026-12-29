@@ -21,7 +21,7 @@ import { isPluginValidGuard } from '../../../shared/guards/is-plugin-valid.guard
 import { AuthStateService } from '../../../shared/services/auth-state.service';
 import { AuthService } from '../../../shared/services/auth.service';
 import { PluginsStateService } from '../../../shared/services/plugins-state.service';
-import { SnackBarService } from '../../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 import { PluginsSettings } from './plugins';
 
 describe('Plugin availability', () => {

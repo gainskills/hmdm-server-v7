@@ -4,16 +4,20 @@ import {
   DatetimeCell,
   EStatusColor,
   StatusCellRenderer,
+  TColumnConfig,
   TStatus,
   TStatusCellParams,
   TStatusColor,
   TTableConfig,
 } from 'hmdm-ui-kit';
 import { TranslateService } from '@ngx-translate/core';
-import { TColumnConfig } from '../../../../../hmdm-ui-kit/src/lib/table/types/column-config.type';
 import { SettingsFacadeService } from '../../shared/services/settings-facade.service';
 import { ActionsCell } from '../components/actions-cell/actions-cell';
 import { ConfigurationCell } from '../components/configuration-cell/configuration-cell';
+import {
+  DeviceValueCell,
+  TDeviceValueCellResult,
+} from '../components/device-value-cell/device-value-cell';
 import { GroupsCell } from '../components/groups-cell/groups-cell';
 import { STATUS_MAPPER } from '../const/status-mapper';
 import { DevicesFacadeService } from '../services/devices-facade.service';
@@ -34,6 +38,9 @@ export class DeviceTableConfig {
         {
           field: 'statusCode',
           title: 'table.heading.device.status',
+          width: '68px',
+          headerAlign: 'center',
+          sortable: true,
           cellRenderer: StatusCellRenderer,
           cellRendererParams: this.getStatusParams(),
         },
@@ -52,11 +59,19 @@ export class DeviceTableConfig {
           field: 'imei',
           title: 'table.heading.device.imei',
           sortable: true,
+          cellRenderer: DeviceValueCell,
+          cellRendererParams: {
+            resolve: (data: TDevice) => this.resolveDeviceField(data.imei, data.info?.imei),
+          },
         },
         {
           field: 'phone',
           title: 'table.heading.device.phone.number',
           sortable: true,
+          cellRenderer: DeviceValueCell,
+          cellRendererParams: {
+            resolve: (data: TDevice) => this.resolveDeviceField(data.phone, data.info?.phone),
+          },
         },
         {
           field: 'info.model',
@@ -66,6 +81,8 @@ export class DeviceTableConfig {
         {
           field: 'permissionStatus',
           title: 'table.heading.device.status.permissions',
+          width: '92px',
+          headerAlign: 'center',
           sortable: true,
           cellRenderer: StatusCellRenderer,
           cellRendererParams: this.getPermissionStatusParams(),
@@ -73,6 +90,8 @@ export class DeviceTableConfig {
         {
           field: 'installationStatus',
           title: 'table.heading.device.status.installation',
+          width: '98px',
+          headerAlign: 'center',
           sortable: true,
           cellRenderer: StatusCellRenderer,
           cellRendererParams: this.getInstallationStatusParams(),
@@ -80,6 +99,8 @@ export class DeviceTableConfig {
         {
           field: 'filesStatus',
           title: 'table.heading.device.status.files',
+          width: '64px',
+          headerAlign: 'center',
           sortable: true,
           cellRenderer: StatusCellRenderer,
           cellRendererParams: this.getFilesStatusParams(),
@@ -104,22 +125,48 @@ export class DeviceTableConfig {
           field: 'launcherVersion',
           title: 'table.heading.device.launcher.version',
           sortable: true,
+          cellRenderer: DeviceValueCell,
+          cellRendererParams: {
+            resolve: (data: TDevice) => this.resolveLauncherVersion(data),
+          },
         },
         {
           field: 'info.batteryLevel',
           title: 'table.heading.device.battery.level',
           sortable: true,
+          cellRenderer: DeviceValueCell,
+          cellRendererParams: {
+            resolve: (data: TDevice): TDeviceValueCellResult => ({
+              text:
+                data.info?.batteryLevel != null ? `${data.info.batteryLevel}%` : '',
+            }),
+          },
         },
         {
           field: 'mdmMode',
           title: 'table.heading.device.mdm.mode',
-          cellRenderer: BooleanCell,
           sortable: true,
+          cellRenderer: DeviceValueCell,
+          cellRendererParams: {
+            resolve: (data: TDevice): TDeviceValueCellResult => {
+              const mdm = data.info?.mdmMode ?? data.mdmMode;
+              if (mdm === true) {
+                return { text: this.translateService.instant('button.yes') };
+              }
+              if (mdm === false) {
+                return { text: this.translateService.instant('button.no'), tone: 'mismatch' };
+              }
+              return { text: '' };
+            },
+          },
         },
         {
           field: 'info.defaultLauncher',
           title: 'table.heading.device.default.launcher',
           cellRenderer: BooleanCell,
+          cellRendererParams: {
+            isShow: (data: TDevice) => data.info?.defaultLauncher === false,
+          },
           sortable: true,
         },
         {
@@ -286,11 +333,14 @@ export class DeviceTableConfig {
           return this.getStatusRed(this.translateService.instant('devices.unknown'));
         }
 
-        if (data.info.kioskMode) {
+        if (data.info.kioskMode || (data.configuration as any)?.permissive) {
           return this.getStatusGreen(this.translateService.instant('devices.permissions.all'));
         }
 
-        const sum = data.info.permissions.reduce((acc, perm) => acc + perm, 0);
+        const sum =
+          (data.info.permissions[0] || 0) +
+          (data.info.permissions[1] || 0) +
+          (data.info.permissions[2] || 0);
 
         if (sum === 3) {
           return this.getStatusGreen(this.translateService.instant('devices.permissions.all'));
@@ -380,7 +430,9 @@ export class DeviceTableConfig {
         const tooltip = tooltipLines.join('\n');
 
         if (correctCount === length) {
-          return this.getStatusGreen(this.translateService.instant('devices.permissions.all'));
+          return this.getStatusGreen(
+            this.translateService.instant('summary.devices.installation.completed'),
+          );
         } else if (notInstalledCount > 0) {
           return this.getStatusRed(tooltip);
         } else {
@@ -552,7 +604,9 @@ export class DeviceTableConfig {
         const tooltip = tooltipLines.join('\n');
 
         if (correctCount === length) {
-          return this.getStatusGreen(this.translateService.instant('devices.permissions.all'));
+          return this.getStatusGreen(
+            this.translateService.instant('summary.devices.installation.completed'),
+          );
         } else if (notInstalledCount > 0) {
           return this.getStatusRed(tooltip);
         } else {
@@ -560,6 +614,53 @@ export class DeviceTableConfig {
         }
       },
     };
+  }
+
+  private resolveLauncherVersion(data: TDevice): TDeviceValueCellResult {
+    const installed = data.launcherVersion;
+    if (!installed) {
+      return { text: '' };
+    }
+    const required = data.requiredLauncherVersion;
+    const isMismatch =
+      Boolean(data.launcherPkg) &&
+      Boolean(required) &&
+      required !== '0' &&
+      installed !== required;
+
+    return {
+      text: installed,
+      tone: isMismatch ? 'mismatch' : undefined,
+      tooltip: isMismatch ? `${installed} ≠ ${required}` : undefined,
+    };
+  }
+
+  private resolveDeviceField(
+    serverValue?: string | null,
+    deviceValue?: string | null,
+  ): TDeviceValueCellResult {
+    const server = serverValue?.trim() || '';
+    const device = deviceValue?.trim() || '';
+
+    if (device && server && device !== server) {
+      return {
+        text: device,
+        tone: 'mismatch',
+        tooltip: this.translateService.instant('devices.settings.conformance.broken', {
+          serverData: server,
+        }),
+      };
+    }
+
+    if (server && !device) {
+      return {
+        text: server,
+        tone: 'muted',
+        tooltip: this.translateService.instant('devices.no.data'),
+      };
+    }
+
+    return { text: device || server };
   }
 
   private getStatus(color: TStatusColor, tooltip: string): TStatus {

@@ -1,7 +1,8 @@
 import { inject, Injectable } from '@angular/core';
-import { switchMap, take } from 'rxjs';
+import { filter, switchMap, take, tap } from 'rxjs';
 import { SettingsService } from '../../entity/settings/services/settings.service';
 import { SettingsFacadeService } from '../../shared/services/settings-facade.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 import { TGeneralSettingsFormValue } from '../types/general-settings-form.type';
 
 @Injectable({
@@ -10,6 +11,7 @@ import { TGeneralSettingsFormValue } from '../types/general-settings-form.type';
 export class GeneralSettingsFacadeService {
   private readonly settingsService = inject(SettingsService);
   private readonly settingsFacadeService = inject(SettingsFacadeService);
+  private readonly snackBarService = inject(SnackBarService);
 
   updateSettings(settings: TGeneralSettingsFormValue): void {
     this.settingsService
@@ -18,6 +20,8 @@ export class GeneralSettingsFacadeService {
         ...settings,
       })
       .pipe(
+        filter((ok) => ok),
+        tap(() => this.snackBarService.success('success.settings.saved')),
         switchMap(() => this.settingsFacadeService.fetchSettings()),
         take(1),
       )

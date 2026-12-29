@@ -9,7 +9,7 @@ import { BaseComponent, LoaderDirective, TranslatePipe } from 'hmdm-ui-kit';
 import { forkJoin, map, of, switchMap, take } from 'rxjs';
 import { AuthService } from '../../../shared/services/auth.service';
 import { PluginsStateService, TPluginDTO } from '../../../shared/services/plugins-state.service';
-import { SnackBarService } from '../../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 
 type TPluginItem = {
   id: number;

@@ -11,7 +11,12 @@
       [label]="'plugin.devicelog.settings.log.preserve.period' | translate"
     ></hmdm-text-input>
 
-    <button matButton="filled" class="primary" (click)="onPreserve()">
+    <button
+      matButton="filled"
+      class="primary"
+      [disabled]="preserveControl.invalid || isSaving()"
+      (click)="onPreserve()"
+    >
       {{ 'button.save' | translate }}
     </button>
   </mat-card-content>

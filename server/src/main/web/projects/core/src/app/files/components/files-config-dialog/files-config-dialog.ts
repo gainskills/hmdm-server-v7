@@ -20,7 +20,7 @@ import { FilesConfigForm } from '../files-config-form/files-config-form';
 export class FilesConfigDialog extends DialogBase implements OnInit {
   private data = inject(MAT_DIALOG_DATA);
   private fileFacadeService = inject(FilesConfigFacadeService);
-  private configData: TFileConfigDTO[] = [];
+  private configData: TFileConfigDTO[] | null = null;
 
   configurations = this.fileFacadeService.configurations;
   fileDisplayName = this.data.fileName;

@@ -6,14 +6,15 @@
 
   &-line {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
   }
 }
 
 .storage-warning {
-  color: #c62828;
-  font-size: 13px;
+  color: var(--hmdm-danger, #c93b3b);
+  font-size: 0.8125rem;
+  line-height: 1.4;
   margin-top: 4px;
-  border-radius: 4px;
-  height: 14px;
+  min-height: 18px;
 }

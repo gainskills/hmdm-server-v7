@@ -15,7 +15,7 @@
       }
     </mat-form-field>
   </div>
-  <button class="date-btn" matIconButton (click)="onClear()">
+  <button class="date-btn" type="button" matIconButton [disabled]="isDisabled()" (click)="onClear()">
     <mat-icon>clear</mat-icon>
   </button>
 </div>

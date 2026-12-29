@@ -4,7 +4,6 @@ import {
   inject,
   signal,
   OnInit,
-  OnDestroy,
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -22,7 +21,7 @@ import { APPLICATION_ARCHITECTURE_OPTIONS } from '../../const/application-archit
 import { TVersionFormValue } from '../../types/version-form.type';
 import { ApplicationService } from '../../../entity/application/services/application.service';
 import { TFileUploadResult } from '../../../entity/application/types/file-upload-result.type';
-import { SnackBarService } from '../../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 // Upload progress UI and state handling shared with ApkForm
 import { UploadStatusComponent } from '../../../shared/components/upload-status/upload-status';
 import { TUploadStatus } from '../../../shared/types/upload-status.type';
@@ -48,7 +47,6 @@ export class AddVersionForm implements OnInit {
   private readonly applicationService = inject(ApplicationService);
   private readonly snackBarService = inject(SnackBarService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly destroy$ = new Subject<void>();
   // Cancels the running upload when the file is replaced or cleared
   private readonly uploadAbort$ = new Subject<void>();
 
@@ -66,7 +64,7 @@ export class AddVersionForm implements OnInit {
   ngOnInit(): void {
     this.formGroup
       .get('file')
-      ?.valueChanges.pipe(takeUntil(this.destroy$))
+      ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((file: File | null) => {
         if (file) {
           this.onFileSelected(file);

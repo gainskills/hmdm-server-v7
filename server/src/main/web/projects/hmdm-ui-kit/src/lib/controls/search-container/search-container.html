@@ -12,10 +12,13 @@
 
     @if (showFiltersButton()) {
       <button
+        class="filter-btn"
         mat-icon-button
+        type="button"
         (click)="onToggleFilters()"
         [matBadge]="activeFiltersCount()"
         [matBadgeHidden]="activeFiltersCount() === 0"
+        matBadgeSize="small"
       >
         <mat-icon>tune</mat-icon>
       </button>

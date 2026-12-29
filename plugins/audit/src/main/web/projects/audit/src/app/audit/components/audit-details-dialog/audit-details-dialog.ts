@@ -1,7 +1,6 @@
 import {
   Component,
   inject,
-  OnInit,
   signal,
   WritableSignal,
   ChangeDetectionStrategy,
@@ -26,6 +25,22 @@ import { DatePipe } from '@angular/common';
 export class AuditDetailsDialog extends DialogBase {
   data: TAuditDTO = inject(MAT_DIALOG_DATA);
   date: WritableSignal<Date> = signal(new Date(this.data.createTime));
+  readonly formattedPayload: string = this.formatPayload(this.data.payload);
+
+  private formatPayload(raw: string | null | undefined): string {
+    if (!raw) {
+      return '';
+    }
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      return '';
+    }
+    try {
+      return JSON.stringify(JSON.parse(trimmed), null, 2);
+    } catch {
+      return trimmed;
+    }
+  }
 
   override onSave(): void {
     // No save action needed for details dialog

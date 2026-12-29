@@ -2,7 +2,7 @@
   <div class="date-control">
     <mat-form-field appearance="outline">
       <mat-label>{{ label() }}</mat-label>
-      <input matInput [matDatepicker]="picker" [formControl]="formControl" />
+      <input matInput [matDatepicker]="picker" [formControl]="formControl" (blur)="onTouched()" />
       <mat-hint>MM/DD/YYYY</mat-hint>
       <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
       <mat-datepicker #picker></mat-datepicker>
@@ -20,7 +20,7 @@
       </div>
     }
   </div>
-  <button class="date-btn" matIconButton (click)="onClear()">
+  <button class="date-btn" type="button" matIconButton [disabled]="isDisabled()" (click)="onClear()">
     <mat-icon>clear</mat-icon>
   </button>
 </div>

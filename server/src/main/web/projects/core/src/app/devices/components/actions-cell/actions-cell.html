@@ -1,5 +1,12 @@
 <div class="cell">
-  <button *hmdmHasPermission="'edit_device_desc'" mat-icon-button (click)="onEditClick()">
+  <button
+    *hmdmHasPermission="'edit_device_desc'"
+    mat-icon-button
+    type="button"
+    [attr.aria-label]="'button.edit' | translate"
+    [matTooltip]="'button.edit' | translate"
+    (click)="onEditClick()"
+  >
     <mat-icon>edit</mat-icon>
   </button>
 
@@ -12,6 +19,8 @@
     <button
       *hmdmHasPermission="'enroll_devices'"
       mat-icon-button
+      type="button"
+      [attr.aria-label]="'button.qrcode' | translate"
       [disabled]="isQrCodeDisabled()"
       (click)="onQrCodeClick()"
     >
@@ -19,11 +28,23 @@
     </button>
   </div>
 
-  <button mat-icon-button (click)="onDeleteClick()" *hmdmHasPermission="'edit_devices'">
+  <button
+    mat-icon-button
+    type="button"
+    [attr.aria-label]="'button.delete' | translate"
+    [matTooltip]="'button.delete' | translate"
+    (click)="onDeleteClick()"
+    *hmdmHasPermission="'edit_devices'"
+  >
     <mat-icon>delete</mat-icon>
   </button>
 
-  <button matIconButton [matMenuTriggerFor]="menu" aria-label="Example icon-button with a menu">
+  <button
+    matIconButton
+    type="button"
+    [matMenuTriggerFor]="menu"
+    [attr.aria-label]="'button.more' | translate"
+  >
     <mat-icon>more_vert</mat-icon>
   </button>
 

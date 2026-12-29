@@ -18,14 +18,17 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 })
 export class LoaderDirective implements OnChanges, OnDestroy {
   @Input() hmdmLoader: boolean = false;
-  @Input() loaderSize: number = 80;
+  @Input() loaderSize: number = 44;
   @Input() loaderColor: string = 'primary';
-  @Input() minDisplayDuration: number = 300;
+  @Input() minDisplayDuration: number = 200;
+  @Input() showDelay: number = 120;
 
   private loaderElement: HTMLElement | null = null;
   private spinnerComponentRef: ComponentRef<MatProgressSpinner> | null = null;
   private showTimestamp: number | null = null;
-  private hideTimeout: any = null;
+  private showTimeout: ReturnType<typeof setTimeout> | null = null;
+  private hideTimeout: ReturnType<typeof setTimeout> | null = null;
+  private addedRelativePosition = false;
 
   constructor(
     private el: ElementRef,
@@ -41,8 +44,23 @@ export class LoaderDirective implements OnChanges, OnDestroy {
           clearTimeout(this.hideTimeout);
           this.hideTimeout = null;
         }
-        this.showLoader();
+        if (!this.loaderElement && !this.showTimeout) {
+          if (this.showDelay > 0) {
+            this.showTimeout = setTimeout(() => {
+              this.showTimeout = null;
+              if (this.hmdmLoader) {
+                this.showLoader();
+              }
+            }, this.showDelay);
+          } else {
+            this.showLoader();
+          }
+        }
       } else {
+        if (this.showTimeout) {
+          clearTimeout(this.showTimeout);
+          this.showTimeout = null;
+        }
         this.hideLoaderWithDelay();
       }
     }
@@ -60,6 +78,7 @@ export class LoaderDirective implements OnChanges, OnDestroy {
 
     if (position === 'static') {
       this.renderer.setStyle(hostElement, 'position', 'relative');
+      this.addedRelativePosition = true;
     }
 
     this.loaderElement = this.renderer.createElement('div');
@@ -101,6 +120,11 @@ export class LoaderDirective implements OnChanges, OnDestroy {
       this.loaderElement = null;
     }
 
+    if (this.addedRelativePosition) {
+      this.renderer.removeStyle(this.el.nativeElement, 'position');
+      this.addedRelativePosition = false;
+    }
+
     if (this.spinnerComponentRef) {
       this.appRef.detachView(this.spinnerComponentRef.hostView);
       this.spinnerComponentRef.destroy();
@@ -111,6 +135,10 @@ export class LoaderDirective implements OnChanges, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.showTimeout) {
+      clearTimeout(this.showTimeout);
+      this.showTimeout = null;
+    }
     if (this.hideTimeout) {
       clearTimeout(this.hideTimeout);
       this.hideTimeout = null;

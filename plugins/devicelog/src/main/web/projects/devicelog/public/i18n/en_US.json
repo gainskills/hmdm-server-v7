@@ -43,8 +43,8 @@
   "plugin.devicelog.settings.label.rule": "Rule",
   "plugin.devicelog.settings.form.rule.devices": "Devices",
 
-  "table.heading.plugin.devicelog.deviceNumber": "Device number",
-  "table.heading.plugin.devicelog.dateTime": "Date and Time",
+  "table.heading.plugin.devicelog.deviceNumber": "Device",
+  "table.heading.plugin.devicelog.dateTime": "Time",
   "table.heading.plugin.devicelog.app": "Application",
   "table.heading.plugin.devicelog.severity": "Severity",
   "table.heading.plugin.devicelog.message": "Message",

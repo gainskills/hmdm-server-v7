@@ -6,8 +6,18 @@
 }
 
 .common {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 10px;
   overflow-y: auto;
-  padding-right: 8px;
+  overflow-x: hidden;
+  padding: 2px 4px 2px 0;
+
+  > * {
+    flex-shrink: 0;
+  }
 
   &-radio {
     display: flex;
@@ -16,14 +26,16 @@
 
   &-double {
     display: grid;
-    gap: 16px;
-    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    gap: 10px 16px;
+    align-items: center;
+    grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
     max-width: 100%;
+    min-height: 36px;
   }
 
   @media (min-width: 816px) {
     &-double {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
@@ -35,12 +47,14 @@
 
   &-timepicker {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-start;
     gap: 8px;
   }
 
   &-expandable {
     flex: 1;
+    min-width: 0;
   }
 
   &-align-right {
@@ -52,6 +66,6 @@
   }
 
   &-system-update-time {
-    margin-top: 25px;
+    margin-top: 16px;
   }
 }

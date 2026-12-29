@@ -1,7 +1,6 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormField, MatSuffix } from '@angular/material/form-field';
@@ -14,7 +13,7 @@ import { HelpTooltip } from '../help-tooltip/help-tooltip.component';
 @Component({
   selector: 'hmdm-datepicker',
   templateUrl: './datepicker.html',
-  styleUrl: './datepicker.scss',
+  styleUrls: ['../controls-style.scss', './datepicker.scss'],
   providers: [provideNativeDateAdapter()],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
@@ -22,7 +21,6 @@ import { HelpTooltip } from '../help-tooltip/help-tooltip.component';
     MatFormField,
     MatSuffix,
     MatInputModule,
-    MatCheckboxModule,
     MatDatepickerModule,
     MatButtonModule,
     MatIconModule,

@@ -60,6 +60,11 @@ export class Info extends BaseComponent implements OnInit {
       const deviceName = this.deviceSearchControl.value;
 
       if (deviceName) {
+        this.router.navigate([], {
+          relativeTo: this.activatedRoute,
+          queryParams: { deviceNumber: deviceName },
+          replaceUrl: true,
+        });
         this.detailsFacadeService.getDetails(deviceName);
       }
     });

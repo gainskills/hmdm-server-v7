@@ -86,8 +86,8 @@ export class Messages extends BaseComponent implements OnInit {
           }
 
           this.activeFiltersCount.set(cnt);
-          debounceTime(300);
         }),
+        debounceTime(300),
       )
       .subscribe(() => {
         this.table?.resetPagination();
@@ -97,7 +97,7 @@ export class Messages extends BaseComponent implements OnInit {
     this.tableSearchControl.valueChanges
       .pipe(this.untilDestroyed(), debounceTime(300), distinctUntilChanged())
       .subscribe(() => {
-        this.table.resetPagination();
+        this.table?.resetPagination();
         this.pushFacadeService.setSearchTerm(this.tableSearchControl.value);
       });
   }

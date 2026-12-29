@@ -8,7 +8,7 @@ import { Observable } from 'rxjs';
 export class SettingsFacadeService {
   private readonly settingsService: SettingsService = inject(SettingsService);
 
-  purgeMessages(days: number): Observable<void> {
+  purgeMessages(days: number): Observable<boolean> {
     return this.settingsService.purgeMessages(days);
   }
 }

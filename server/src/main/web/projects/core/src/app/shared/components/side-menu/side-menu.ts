@@ -1,12 +1,13 @@
 import { Component, computed, effect, inject, ChangeDetectionStrategy } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTreeModule } from '@angular/material/tree';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { RebrandingService } from 'hmdm-ui-kit';
-import { take } from 'rxjs';
+import { filter, map, startWith, take } from 'rxjs';
 import { SIDE_MENU_TREE } from '../../const/side-menu-tree.const';
 import { AuthService } from '../../services/auth.service';
 import { PluginsStateService } from '../../services/plugins-state.service';
@@ -25,7 +26,6 @@ type TSideMenuNodeExtended = TSideMenuNode & {
     MatTreeModule,
     MatIconModule,
     MatButtonModule,
-    RouterLinkActive,
     RouterLink,
     MatDividerModule,
     TranslatePipe,
@@ -45,6 +45,14 @@ export class SideMenu {
   readonly logoUrl = `${environment.baseApiUrl}rest/public/brand/logo`;
   private readonly pluginLicenses = this.licenseService.pluginLicenses;
   private readonly availablePlugins = this.pluginsStateService.availablePluginIdentifiers;
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+      startWith(this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
 
   private readonly hasLicensePermission = computed(() => {
     const user = this.authService.currentUser();
@@ -85,7 +93,31 @@ export class SideMenu {
 
   childrenAccessor = (node: TSideMenuNode) => node.children ?? [];
 
+  readonly expansionKey = (node: TSideMenuNode) => node.route ?? node.name;
+
   hasChild = (_: number, node: TSideMenuNode) => !!node.children && node.children.length > 0;
+
+  isNodeActive(node: TSideMenuNodeExtended): boolean {
+    if (!node.route || node.isLocked) {
+      return false;
+    }
+
+    const url = this.currentUrl().split('?')[0].split('#')[0];
+    const fullRoute = node.route.startsWith('/') ? node.route : `/home/${node.route}`;
+
+    if (node.pluginName && !fullRoute.endsWith('/settings')) {
+      return (
+        url === fullRoute ||
+        (url.startsWith(`${fullRoute}/`) && !url.startsWith(`${fullRoute}/settings`))
+      );
+    }
+
+    if (node.opts?.['exact']) {
+      return url === fullRoute;
+    }
+
+    return url === fullRoute || url.startsWith(`${fullRoute}/`);
+  }
 
   private filterMenuTree(nodes: TSideMenuNodeExtended[]): TSideMenuNodeExtended[] {
     const licenses = this.pluginLicenses();

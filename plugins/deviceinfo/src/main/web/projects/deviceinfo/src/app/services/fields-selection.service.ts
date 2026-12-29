@@ -15,6 +15,15 @@ export type FieldMetadata = {
   selected: boolean;
 };
 
+const DEFAULT_SELECTED_FIELDS = new Set([
+  'deviceBatteryCharging',
+  'wifiSsid',
+  'wifiState',
+  'wifiRssi',
+  'mobile1State',
+  'mobile1Rssi',
+]);
+
 @Injectable({
   providedIn: 'root',
 })
@@ -88,7 +97,7 @@ export class FieldsSelectionService {
   resetToDefaults(): void {
     const selection: Record<string, boolean> = {};
     this.allFieldsList.forEach((field) => {
-      selection[field.name] = true;
+      selection[field.name] = DEFAULT_SELECTED_FIELDS.has(field.name);
     });
     this._fieldsSelection.set(selection);
     this.saveToLocalStorage(selection);
@@ -133,10 +142,10 @@ export class FieldsSelectionService {
       }
     }
 
-    // Default: all fields selected
+    // Default to the 6 primary diagnostic columns (matches legacy v5)
     const selection: Record<string, boolean> = {};
     this.allFieldsList.forEach((field) => {
-      selection[field.name] = true;
+      selection[field.name] = DEFAULT_SELECTED_FIELDS.has(field.name);
     });
     return selection;
   }

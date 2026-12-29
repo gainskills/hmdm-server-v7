@@ -9,9 +9,9 @@ import { map, Observable } from 'rxjs';
 export class SettingsService {
   private readonly http: HttpClient = inject(HttpClient);
 
-  purgeMessages(days: number): Observable<void> {
+  purgeMessages(days: number): Observable<boolean> {
     return this.http
       .get<THttpResponse<void>>(`rest/private/plugin-push/purge/${days}`)
-      .pipe(map((res) => res.data));
+      .pipe(map((res) => res?.status === 'OK'));
   }
 }

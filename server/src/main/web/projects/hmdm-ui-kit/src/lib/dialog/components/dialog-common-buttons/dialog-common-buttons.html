@@ -1,10 +1,17 @@
 <div class="dialog-buttons" dialog-actions>
-  <button matButton class="dialog-btn primary" (click)="onCancel()">
+  <button
+    matButton
+    type="button"
+    class="dialog-btn primary"
+    [disabled]="isCancelDisabled()"
+    (click)="onCancel()"
+  >
     {{ cancelText() | translate }}
   </button>
 
   <button
     matButton="filled"
+    type="button"
     class="dialog-btn primary"
     [disabled]="isSaveDisabled()"
     (click)="onSave()"

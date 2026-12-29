@@ -1,8 +1,9 @@
 import { inject, Injectable } from '@angular/core';
-import { filter, forkJoin, map, switchMap, take } from 'rxjs';
+import { filter, forkJoin, map, switchMap, take, tap } from 'rxjs';
 import { UserService } from '../../entity/user/services/user.service';
 import { TUpdateUserRequest } from '../../entity/user/types/update-user.request.type';
 import { AuthService } from '../../shared/services/auth.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 import { TProfilePasswordFormValue } from '../types/profile-password-form.type';
 import { TProfileUserFormValue } from '../types/profile-user-form.type';
 
@@ -12,6 +13,7 @@ import { TProfileUserFormValue } from '../types/profile-user-form.type';
 export class ProfileFacadeService {
   private readonly userService = inject(UserService);
   private readonly authService = inject(AuthService);
+  private readonly snackBarService = inject(SnackBarService);
 
   updateProfile(value: TProfileUserFormValue): void {
     const currentUser = this.authService.currentUser();
@@ -32,6 +34,8 @@ export class ProfileFacadeService {
       })
       .pipe(
         take(1),
+        filter((response) => response?.status === 'OK'),
+        tap(() => this.snackBarService.success('success.operation.completed')),
         switchMap(() => this.authService.getCurrentUser()),
       )
       .subscribe();

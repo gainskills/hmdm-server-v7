@@ -48,6 +48,11 @@ In the `hmdm` service: remove `31000:31000` from `ports` and add `mosquitto` und
 Mosquitto writes queued messages to disk every 10 seconds (`autosave_interval`) and on a normal shutdown. If it crashes, messages received since the last save are lost.
 Sessions of devices that stay offline longer than 30 days (`persistent_client_expiration`) are removed together with their queued messages.
 
+The bundled config sets `max_keepalive 900`, a 15-minute cap on the MQTT
+keepalive. Mosquitto rejects MQTT 3.1.1 clients that advertise more than
+900 seconds. A client advertising 900 seconds has a nominal idle timeout
+of 22 minutes 30 seconds.
+
 **3. Point Headwind at Mosquitto.** In Headwind's `ROOT.xml`, replace the `mqtt.server.uri` line with:
 ```xml
 <Parameter name="mqtt.server.uri" value="mosquitto:1883"/>
@@ -74,11 +79,12 @@ reach Mosquitto. The HTTP polling path remains separate.
 
 ## Check
 - Headwind log: `MQTT service not started, use external MQTT server tcp://mosquitto:1883`
-- Mosquitto log: one client as `HMDMServer` (user `admin`) and one per device (user `hmdm`)
+- Mosquitto logs warnings and errors to stdout. Temporarily add `log_type notice`
+  to `mosquitto.conf` and restart the broker if you need connection logs for
+  `HMDMServer` (user `admin`) and devices (user `hmdm`).
 
 ## Test
 1. Put a device in airplane mode.
 2. In the panel, send a `reboot` push to it.
 3. `docker compose down`, then `docker compose up -d`.
-4. Mosquitto log shows `Restored 1 client messages`.
-5. Turn airplane mode off: the device reboots within seconds.
+4. Turn airplane mode off: the device reboots within seconds.

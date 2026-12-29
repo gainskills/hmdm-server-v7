@@ -1,6 +1,8 @@
 <mat-card class="card scroll-content" [hmdmLoader]="isLoadingDetails()">
   <mat-card-header class="card-header">
-    <mat-card-title>{{ 'plugin.deviceinfo.dynamic.tab.title' | translate }}</mat-card-title>
+    <mat-card-title>
+      {{ 'plugin.deviceinfo.dynamic.tab.title' | translate }}@if (deviceName) {: {{ deviceName }}}
+    </mat-card-title>
 
     <button matButton="filled" class="primary" (click)="onExport()">
       <mat-icon>file_upload</mat-icon>
@@ -8,7 +10,7 @@
     </button>
   </mat-card-header>
 
-  <mat-card-content class="card-content scroll-scrollable">
+  <mat-card-content class="card-content scroll-content">
     <di-search-form [formGroup]="formGroup"></di-search-form>
 
     <mat-expansion-panel>

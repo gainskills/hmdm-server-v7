@@ -2,17 +2,20 @@
   &-form {
     display: flex;
     flex-direction: column;
-    width: 400px;
+    width: 100%;
+    gap: 4px;
   }
 
   &-title {
     text-align: center;
-    margin-bottom: 24px;
+    margin-bottom: 20px;
+    font-size: 1.25rem;
   }
 
   &-link {
-    margin-top: 16px;
+    margin-top: 12px;
     text-decoration: none;
     color: var(--mat-sys-primary);
+    font-size: 0.875rem;
   }
 }

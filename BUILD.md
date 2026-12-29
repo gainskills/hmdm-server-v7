@@ -231,7 +231,7 @@ The script selects a JDK 25 or later using `JAVA_HOME`, the JDK behind `java`
 on `PATH`, then macOS (Homebrew or `java_home`) or Linux (`/usr/lib/jvm`)
 discovery. For a JDK installed elsewhere, set `JAVA_HOME` explicitly.
 It runs `mvn clean install -Pfrontend`, validates the WAR and shared libraries,
-and writes `target/hmdm-<server-version>.zip`. Ordinary `mvn install` still
+and writes `target/hmdm-<server-version>.zip` and `target/hmdm-<server-version>.zip.sha256`. Ordinary `mvn install` still
 produces `server/target/launcher.war` and `target/shared-libs/` separately.
 The archive includes [deployment instructions](install/README.md), template
 files and installer utilities. Keep local settings in `server/build.properties`;

@@ -1,9 +1,7 @@
 import { computed, effect, inject, Injectable, signal, WritableSignal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { ConfirmDialog } from 'hmdm-ui-kit';
+import { ConfirmDialog, SnackBarService, TOption, TTableSortState } from 'hmdm-ui-kit';
 import { filter, finalize, map, Observable, of, switchMap, take, tap } from 'rxjs';
-import { SnackBarService } from '../../shared/services/snack-bar.service';
-import { TOption, TTableSortState } from '../../../../../hmdm-ui-kit/src/public-api';
 import { ApplicationService } from '../../entity/application/services/application.service';
 import { TApplicationDTO } from '../../entity/application/types/application-dto.type';
 import { TVersionDTO } from '../../entity/application/types/version-dto.type';

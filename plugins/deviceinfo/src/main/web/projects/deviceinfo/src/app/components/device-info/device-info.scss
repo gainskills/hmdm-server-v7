@@ -1,34 +1,42 @@
 .info {
-  border: 1px solid #ddd;
-  padding: 10px;
-  border-radius: 16px;
+  background-color: var(--hmdm-surface, #ffffff);
+  border: 1px solid var(--hmdm-border, #d8e2e6);
+  border-radius: var(--hmdm-radius-md, 10px);
+  overflow: hidden;
+  box-shadow: var(--hmdm-shadow-sm);
 }
 
 .table {
   width: 100%;
   border-collapse: collapse;
+  font-size: var(--hmdm-text-sm, 0.8125rem);
+  font-variant-numeric: tabular-nums;
 
   th {
     text-align: left;
-    padding: 8px;
-    font-weight: 600;
+    padding: 6px 12px;
+    font-weight: 500;
+    color: var(--hmdm-ink-secondary, #435763);
     width: 40%;
     vertical-align: top;
 
     &.text-center {
-      text-align: center;
-      background-color: #f5f5f5;
-      font-weight: 700;
+      text-align: left;
+      background-color: var(--hmdm-surface-subtle, #f5f8f9);
+      color: var(--hmdm-ink, #172730);
+      font-weight: 600;
     }
   }
 
   td {
-    padding: 8px;
+    padding: 6px 12px;
+    color: var(--hmdm-ink, #172730);
     vertical-align: top;
+    overflow-wrap: anywhere;
   }
 
   tr {
-    border-bottom: 1px solid #ddd;
+    border-bottom: 1px solid var(--hmdm-border, #d8e2e6);
 
     &:last-child {
       border-bottom: none;

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
-import { THttpResponse } from '../../../shared/types/http-response.type';
+import { THttpResponse } from 'hmdm-ui-kit';
 import { TUserDTO } from '../types/user-dto.type';
 import { TCreateUserRequest } from '../types/create-user.request.type';
 import { TRoleDTO } from '../../role/types/role-dto.type';
@@ -45,10 +45,8 @@ export class UserService {
       .pipe(map((response) => response.data));
   }
 
-  updateDetails(body: TUpdateUserRequest): Observable<TUserDTO> {
-    return this.http
-      .put<THttpResponse<TUserDTO>>('rest/private/users/details', body)
-      .pipe(map((response) => response.data));
+  updateDetails(body: TUpdateUserRequest): Observable<THttpResponse<TUserDTO>> {
+    return this.http.put<THttpResponse<TUserDTO>>('rest/private/users/details', body);
   }
 
   updatePassword(body: TUpdateUserRequest): Observable<THttpResponse<TUserDTO>> {
@@ -69,9 +67,10 @@ export class UserService {
       .pipe(map((response) => response.data));
   }
 
-  updatePasswordBySuperAdmin(body: { id: number; newPassword: string }): Observable<void> {
-    return this.http
-      .put<THttpResponse<void>>('rest/private/users/superadmin/password', body)
-      .pipe(map(() => void 0));
+  updatePasswordBySuperAdmin(body: {
+    id: number;
+    newPassword: string;
+  }): Observable<THttpResponse<void>> {
+    return this.http.put<THttpResponse<void>>('rest/private/users/superadmin/password', body);
   }
 }

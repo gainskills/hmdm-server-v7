@@ -4,7 +4,7 @@ import { ConfigurationAppSettingsForm } from '../../../configurations/components
 import { ConfigurationAppSettingsFormConfig } from '../../../configurations/configs/configuration-app-settings-form.config';
 import { TConfigurationAppSettingsFormValue } from '../../../configurations/types/configuration-app-settings-form.type';
 import { TAppSettingsDTO } from '../../../entity/configuration/types/app-settings-dto.type';
-import { SnackBarService } from '../../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 
 export type TDeviceAppSettingDialogData = {
   setting?: TAppSettingsDTO;

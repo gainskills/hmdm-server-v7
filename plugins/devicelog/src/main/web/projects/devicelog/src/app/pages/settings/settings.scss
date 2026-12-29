@@ -1,32 +1,36 @@
 .card {
   &-content {
     display: flex;
-    gap: 16px;
-    margin: 16px auto 0;
-    width: 400px;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 12px auto 0;
+    width: 100%;
+    max-width: 440px;
   }
 
   &-input {
-    flex: 1;
+    flex: 1 1 220px;
+    min-width: 0;
   }
 }
 
 .rules {
-  margin-top: 16px;
+  margin-top: 12px;
 
   &-title {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 16px;
-    gap: 16px;
+    margin-bottom: 8px;
+    gap: 12px;
   }
 
   &-content {
-    margin-top: 16px;
+    margin-top: 8px;
   }
 
   &-btn {
-    text-wrap: nowrap;
+    white-space: nowrap;
   }
 }

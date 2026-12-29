@@ -170,7 +170,7 @@ export class Table<T = any> implements OnInit {
   }
 
   getFieldValue(data: T, field?: any): any {
-    return this.getNestedValue(data, field) || '';
+    return this.getNestedValue(data, field) ?? '';
   }
 
   getCellRendererInputs(data: T, column: TColumnConfig<T>, rowIndex: number) {

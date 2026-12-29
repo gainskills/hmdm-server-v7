@@ -12,7 +12,7 @@ import {
   take,
   takeUntil,
 } from 'rxjs';
-import { SnackBarService } from '../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 import { EApplicationType } from '../../entity/application/enum/application-type.enum';
 import { ApplicationService } from '../../entity/application/services/application.service';
 import { TApplicationDTO } from '../../entity/application/types/application-dto.type';

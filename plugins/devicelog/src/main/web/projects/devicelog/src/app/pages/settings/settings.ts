@@ -1,15 +1,16 @@
-import { Component, effect, inject, ChangeDetectionStrategy } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { Component, effect, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   LoaderDirective,
   MatButtonModule,
   MatCardModule,
   MatDividerModule,
   MatIconModule,
-  SearchContainer,
+  SnackBarService,
   TextInputComponent,
   TranslatePipe,
 } from 'hmdm-ui-kit';
+import { finalize, take } from 'rxjs';
 import { RulesTable } from '../../components/rules-table/rules-table';
 import { RulesFacadeService } from '../../services/rules-facade.service';
 import { SettingsService } from '../../services/settings.service';
@@ -36,9 +37,14 @@ export class Settings {
   private readonly settingsService = inject(SettingsService);
   private readonly rulesFacadeService = inject(RulesFacadeService);
   private readonly rulesDialogService = inject(RulesDialogService);
+  private readonly snackBarService = inject(SnackBarService);
 
-  preserveControl = new FormControl(0, { nonNullable: true });
+  preserveControl = new FormControl(1, {
+    nonNullable: true,
+    validators: [Validators.required, Validators.min(1)],
+  });
   isLoadingRules = this.rulesFacadeService.isLoadingRules;
+  isSaving = signal(false);
 
   constructor() {
     effect(() => {
@@ -50,10 +56,25 @@ export class Settings {
   }
 
   onPreserve(): void {
-    const days = this.preserveControl.value;
+    this.preserveControl.markAsTouched();
+    if (this.preserveControl.invalid || this.isSaving()) {
+      return;
+    }
+
+    const days = Number(this.preserveControl.value);
+    this.isSaving.set(true);
     this.settingsService
       .preserveMessages(days)
-      .subscribe(() => this.rulesFacadeService.setLogsPreservePeriod(days));
+      .pipe(
+        take(1),
+        finalize(() => this.isSaving.set(false)),
+      )
+      .subscribe((ok) => {
+        if (ok) {
+          this.rulesFacadeService.setLogsPreservePeriod(days);
+          this.snackBarService.success('success.plugin.devicelog.settings.saved');
+        }
+      });
   }
 
   onNewRuleClick(): void {

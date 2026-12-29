@@ -6,7 +6,7 @@ import { TFileUploadResult } from '../../../entity/application/types/file-upload
 import { FileService } from '../../../entity/file/services/file.service';
 import { TFileDTO } from '../../../entity/file/types/file-dto.type';
 import { SettingsFacadeService } from '../../../shared/services/settings-facade.service';
-import { SnackBarService } from '../../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 import { TFilesFormValue } from '../../types/files-form.type';
 import { FilesForm } from '../files-form/files-form';
 

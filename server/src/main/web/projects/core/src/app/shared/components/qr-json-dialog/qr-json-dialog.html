@@ -1,7 +1,13 @@
 <hmdm-dialog-template class="dialog">
   <div class="dialog-content">
     <mat-form-field class="dialog-form-field" appearance="outline">
-      <textarea matInput readonly cdkTextareaAutosize [value]="jsonData() | json"></textarea>
+      <textarea
+        matInput
+        readonly
+        cdkTextareaAutosize
+        class="hmdm-mono"
+        [value]="jsonData() ? (jsonData() | json) : ''"
+      ></textarea>
     </mat-form-field>
   </div>
 

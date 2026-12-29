@@ -14,9 +14,4 @@ export class LatestDynamic {
   private readonly detailsFacadeService = inject(DetailsFacadeService);
 
   details = this.detailsFacadeService.details;
-
-  formatMultiLine(text: string | undefined): string {
-    if (!text) return '';
-    return text.replace(/\n/g, '<br/>');
-  }
 }

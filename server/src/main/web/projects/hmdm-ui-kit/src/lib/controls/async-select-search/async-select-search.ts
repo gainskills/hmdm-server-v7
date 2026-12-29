@@ -13,7 +13,7 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { debounceTime, takeUntil, tap } from 'rxjs';
-import { BaseControlValueAccessor, ClickOutsideDirective, TOption } from '../../../public-api';
+import { BaseControlValueAccessor, TOption } from '../../../public-api';
 import { BaseAutocompleteService } from '../../shared/base/base-autocomplete.service';
 import { ErrorMessage } from '../error-message/error-message';
 import { HelpTooltip } from '../help-tooltip/help-tooltip.component';
@@ -30,7 +30,6 @@ import { HelpTooltip } from '../help-tooltip/help-tooltip.component';
     ReactiveFormsModule,
     ErrorMessage,
     MatInputModule,
-    ClickOutsideDirective,
     HelpTooltip,
   ],
 })
@@ -85,5 +84,12 @@ export class AsyncSelectSearch<R = unknown>
     } else {
       this.searchControl.setValue('', { emitEvent: false });
     }
+  }
+
+  protected override onDisabled(isDisabled: boolean): void {
+    super.onDisabled(isDisabled);
+    isDisabled
+      ? this.searchControl.disable({ emitEvent: false })
+      : this.searchControl.enable({ emitEvent: false });
   }
 }

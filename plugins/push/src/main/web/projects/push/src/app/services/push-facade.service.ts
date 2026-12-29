@@ -66,7 +66,9 @@ export class PushFacadeService {
 
   sendMessage(body: TMessageFormValue): Observable<void> {
     this.isLoadingMessages.set(true);
-    return this.pushService.pushMessage(body);
+    return this.pushService
+      .pushMessage(body)
+      .pipe(finalize(() => this.isLoadingMessages.set(false)));
   }
 
   updatePage($event: PageEvent): void {

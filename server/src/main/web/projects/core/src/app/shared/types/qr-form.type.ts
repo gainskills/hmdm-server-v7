@@ -1,4 +1,4 @@
-import { TToFormGroup } from './to-form-group.type';
+import { TToFormGroup } from 'hmdm-ui-kit';
 
 export type TQrFormValue = {
   deviceId: string | null;

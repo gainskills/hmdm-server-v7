@@ -1,34 +1,59 @@
 @use '@angular/material' as mat;
 
 .menu {
-  padding: 10px;
+  padding: 10px 8px;
 
   &-top {
     display: flex;
-    gap: 10px;
+    gap: 8px;
     align-items: center;
+    padding: 0 4px;
     margin-bottom: 10px;
   }
 
   &-logo {
-    width: 43px;
+    width: 28px;
     height: auto;
+    flex-shrink: 0;
   }
 
   &-title {
-    margin-bottom: 16px;
-    margin-top: 10px;
     margin: 0;
+    color: #ffffff;
+    font-size: var(--hmdm-text-md, 0.9375rem);
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
 
   &-toggle {
     padding: 0;
-    height: 24px;
-    width: 24px;
+    height: 20px;
+    width: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
   }
 
   &-icon {
     flex-shrink: 0;
+    font-size: 19px;
+    width: 19px;
+    height: 19px;
+  }
+
+  &-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   @include mat.icon-overrides(
@@ -39,31 +64,41 @@
 }
 
 mat-tree {
-  margin-top: 10px;
+  margin-top: 6px;
   display: flex;
   flex-direction: column;
+  gap: 1px;
 }
 
 mat-tree-node {
-  padding: 4px;
-  border-radius: 5px;
-  transition: all 0.3s;
+  padding: 4px 8px;
+  border-radius: 6px;
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: 8px;
 
   &[aria-level='2'] {
-    margin-left: 10px;
+    padding-left: 20px;
   }
 
   &.active {
-    background-color: var(--mat-sys-primary);
-    color: var(--mat-sys-on-primary);
+    background-color: #d8efeb;
+    color: #15423c;
+    font-weight: 600;
+
+    .menu-icon {
+      color: currentColor;
+    }
   }
 
   &:hover:not(.active) {
-    background-color: var(--mat-sys-primary);
-    color: var(--mat-sys-on-primary);
+    background-color: #ffffff1a;
     cursor: pointer;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #d8efeb;
+    outline-offset: -2px;
   }
 }
 

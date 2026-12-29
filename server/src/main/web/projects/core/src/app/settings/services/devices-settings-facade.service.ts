@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { SettingsService } from '../../entity/settings/services/settings.service';
 import { TDevicesSettingsDTO } from '../../entity/settings/types/devices-settings-dto.type';
-import { SnackBarService } from '../../shared/services/snack-bar.service';
+import { SnackBarService } from 'hmdm-ui-kit';
 
 @Injectable({
   providedIn: 'root',
@@ -15,10 +15,12 @@ export class DevicesSettingsFacadeService {
     return this.settingsService.getDevicesSettingsByRole(roleId);
   }
 
-  updateDevicesSettings(settings: TDevicesSettingsDTO): Observable<void> {
+  updateDevicesSettings(settings: TDevicesSettingsDTO): Observable<boolean> {
     return this.settingsService.updateDevicesSettings(settings).pipe(
-      tap(() => {
-        this.snackbarService.success('success.settings.common.saved');
+      tap((ok) => {
+        if (ok) {
+          this.snackbarService.success('success.settings.common.saved');
+        }
       }),
     );
   }

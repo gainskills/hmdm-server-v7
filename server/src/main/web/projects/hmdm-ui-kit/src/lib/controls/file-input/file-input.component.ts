@@ -93,7 +93,10 @@ export class FileInputComponent extends BaseControlValueAccessor<File | FileList
     const validFiles = this.validateFiles(fileArray);
 
     if (validFiles.length === 0) {
+      const validationError = this.errorMessage;
       this.clearFiles();
+      this.errorMessage = validationError;
+      this.cdr.markForCheck();
       return;
     }
 

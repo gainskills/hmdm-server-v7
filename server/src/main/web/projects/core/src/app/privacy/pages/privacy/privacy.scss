@@ -2,9 +2,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-height: 100vh;
-  padding: 40px 16px 24px;
+  min-height: 100%;
+  padding: 32px 16px 24px;
   gap: 24px;
+  background-color: var(--hmdm-canvas, #f2f6f6);
 
   &-content {
     flex: 1;
@@ -12,7 +13,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 24px;
+    gap: 20px;
     width: 100%;
   }
 
@@ -20,34 +21,37 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    color: var(--mat-sys-primary);
+    color: var(--hmdm-ink, #172730);
   }
 
   &-img {
-    width: 64px;
-    height: 64px;
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
   }
 
   &-card {
     max-width: 640px;
     width: 100%;
-    padding: 32px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    border-radius: 8px;
-    background-color: #f6f8fc;
+    padding: 28px;
+    border: 1px solid var(--hmdm-border, #d8e2e6);
+    box-shadow: var(--hmdm-shadow-sm);
+    border-radius: var(--hmdm-radius-md, 10px);
+    background-color: var(--hmdm-surface, #ffffff);
   }
 
   &-title {
     margin-top: 0;
+    margin-bottom: 12px;
   }
 
   &-intro {
-    color: #555;
-    line-height: 1.5;
+    color: var(--hmdm-ink-secondary, #435763);
+    line-height: 1.55;
   }
 
   &-list {
-    margin: 24px 0;
+    margin: 20px 0;
   }
 
   &-row {
@@ -55,30 +59,34 @@
     flex-wrap: wrap;
     gap: 8px;
     padding: 12px 0;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    border-bottom: 1px solid var(--hmdm-border, #d8e2e6);
 
     dt {
       flex: 0 0 160px;
       font-weight: 600;
+      color: var(--hmdm-ink, #172730);
     }
 
     dd {
       flex: 1;
       margin: 0;
       min-width: 200px;
+      color: var(--hmdm-ink-secondary, #435763);
 
       code {
         padding: 2px 6px;
         border-radius: 4px;
-        background-color: rgba(0, 0, 0, 0.06);
-        font-family: monospace;
+        background-color: var(--hmdm-surface-subtle, #f5f8f9);
+        border: 1px solid var(--hmdm-border, #d8e2e6);
+        font-family: var(--hmdm-font-mono);
+        font-size: 0.8125rem;
       }
     }
   }
 
   &-footer {
-    font-size: 12px;
-    color: #888;
+    font-size: 0.75rem;
+    color: var(--hmdm-ink-muted, #5a6f7b);
     text-align: center;
 
     a {

@@ -1,19 +1,15 @@
 <div class="settings" [hmdmLoader]="loading() || saving()">
-  <mat-card>
-    <mat-card-title class="settings-header">
-      <h3>{{ 'form.settings.plugins.title' | translate }}</h3>
-
-      <button
-        matButton="filled"
-        class="primary"
-        [disabled]="!loaded() || saving() || !plugins().length"
-        (click)="onSave()"
-      >
-        <mat-icon>check</mat-icon>
-        {{ 'button.save' | translate }}
-      </button>
-    </mat-card-title>
-  </mat-card>
+  <div class="settings-toolbar">
+    <button
+      matButton="filled"
+      class="primary"
+      [disabled]="!loaded() || saving() || !plugins().length"
+      (click)="onSave()"
+    >
+      <mat-icon>check</mat-icon>
+      {{ 'button.save' | translate }}
+    </button>
+  </div>
 
   <mat-card>
     <mat-card-content class="plugins-list">
