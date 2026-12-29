@@ -43,6 +43,11 @@ import java.util.stream.Collectors;
 @Singleton
 public class AlertDAO extends AbstractDAO<Alert> {
 
+    @FunctionalInterface
+    public interface AlertWriter {
+        void write(Alert alert) throws java.io.IOException;
+    }
+
     /**
      * <p>A logger to be used for logging the events.</p>
      */
@@ -82,6 +87,20 @@ public class AlertDAO extends AbstractDAO<Alert> {
         });
 
         return new ArrayList<>(result);
+    }
+
+    @Transactional
+    public void export(AlertFilter filter, AlertWriter writer) throws java.io.IOException {
+        var user = SecurityContext.get().getCurrentUser()
+                .orElseThrow(com.hmdm.security.SecurityException::onAnonymousAccess);
+        prepareFilter(filter);
+        filter.setCustomerId(user.getCustomerId());
+        filter.setUserId(user.getId());
+        filter.setAdmin(userDAO.isOrgAdmin(user) || user.isSuperAdmin());
+        filter.setExport(true);
+        try (var records = alertMapper.exportAlerts(filter)) {
+            for (var record : records) writer.write(record);
+        }
     }
 
     /**

@@ -86,7 +86,8 @@ public abstract class AbstractPersistenceModule extends MyBatisModule {
         this.environmentId("production");
         this.bindDataSourceProviderType(PooledDataSourceProvider.class);
         this.bindTransactionFactoryType(JdbcTransactionFactory.class);
-        this.addMapperClasses(getMapperPackageName());
+        // Mapper packages also contain nested result records, which MyBatis cannot proxy.
+        this.addMapperClasses(getMapperPackageName(), Class::isInterface);
         this.addSimpleAliases(getDomainObjectsPackageName());
     }
 

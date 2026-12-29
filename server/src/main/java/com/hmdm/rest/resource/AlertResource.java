@@ -47,12 +47,11 @@ import org.glassfish.jersey.media.multipart.ContentDisposition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * <p>A resource to be used for accessing the data for <code>Alert</code> records.</p>
@@ -161,52 +160,18 @@ public class AlertResource {
                     .build();
         }
 
-        filter.setPageNum(1);
-        filter.setExport(true);
-
         ContentDisposition contentDisposition = ContentDisposition.type("attachment").fileName("alerts.csv").creationDate(new Date()).build();
 
-        DateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss.SSS");
-
-        AtomicBoolean stop = new AtomicBoolean(false);
-
-
-        return jakarta.ws.rs.core.Response.ok( (StreamingOutput) output -> {
-            try {
-                List<Alert> records = this.alertDAO.findAll(filter);
-                while (!stop.get() && !records.isEmpty()) {
-                    records.forEach(alert -> {
-                        StringBuilder b = new StringBuilder();
-                        b.append(escapeCsvCell(dateFormat.format(new Date(alert.getCreateTime()))));
-                        b.append(",");
-                        b.append(escapeCsvCell(alert.getDeviceNumber()));
-                        b.append(",");
-                        b.append(escapeCsvCell(String.valueOf(alert.getLevel())));
-                        b.append(",");
-                        b.append(escapeCsvCell(alert.getMessage()));
-                        b.append('\n');
-
-                        try {
-                            output.write(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                        } catch (IOException e) {
-                            logger.error("Failed to write alert record {} to output stream. Stopping to export the " +
-                                    "further log records.", alert, e);
-                            stop.set(true);
-                        }
-                    });
-
-                    output.flush();
-
-                    if (!stop.get()) {
-                        filter.setPageNum(filter.getPageNum() + 1);
-                        records = this.alertDAO.findAll(filter);
-                    }
-                }
-
-                output.flush();
-            } catch ( Exception e ) {
-                logger.error("Failed to export the alert records due to unexpected error. Filter: {}", filter, e);
-            }
+        return jakarta.ws.rs.core.Response.ok((StreamingOutput) output -> {
+            DateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss.SSS");
+            this.alertDAO.export(filter, alert -> {
+                String row = escapeCsvCell(dateFormat.format(new Date(alert.getCreateTime()))) + ","
+                        + escapeCsvCell(alert.getDeviceNumber()) + ","
+                        + escapeCsvCell(String.valueOf(alert.getLevel())) + ","
+                        + escapeCsvCell(alert.getMessage()) + '\n';
+                output.write(row.getBytes(StandardCharsets.UTF_8));
+            });
+            output.flush();
         } )
                 .header("Cache-Control", "no-cache")
                 .header("Content-Type", "text/csv; charset=UTF-8")

@@ -23,10 +23,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hmdm.persistence.mapper.AlertMapper">
 
-    <select id="findAll"
-            parameterType="com.hmdm.rest.json.AlertFilter"
-            resultType="Alert">
-        SELECT alerts.*, devices.number AS deviceNumber
+    <sql id="matchingAlerts">
         FROM alerts
         LEFT JOIN devices ON devices.id = alerts.deviceId AND devices.customerId = #{customerId}
         INNER JOIN users ON users.id = #{userId}
@@ -58,60 +55,34 @@
             AND (alerts.createTime &lt;= #{dateToMillis})
         </if>
 
-        <if test="'createTime'.equals(sortValue)">
-            <if test="export == true">
-                ORDER BY alerts.createTime ASC
-            </if>
-            <if test="export == false">
-                ORDER BY alerts.createTime DESC
-            </if>
-        </if>
-        <if test="'deviceNumber'.equals(sortValue)">
-            <if test="export == true">
-                ORDER BY devices.number ASC, alerts.createTime ASC
-            </if>
-            <if test="export == false">
-                ORDER BY devices.number ASC, alerts.createTime DESC
-            </if>
-        </if>
+    </sql>
+
+    <sql id="alertOrder">
+        ORDER BY
+        <if test="'deviceNumber'.equals(sortValue)">devices.number ASC,</if>
+        <choose>
+            <when test="export">alerts.createTime ASC, alerts.id ASC</when>
+            <otherwise>alerts.createTime DESC, alerts.id DESC</otherwise>
+        </choose>
+    </sql>
+
+    <select id="findAll" parameterType="com.hmdm.rest.json.AlertFilter" resultType="Alert">
+        SELECT alerts.*, devices.number AS deviceNumber
+        <include refid="matchingAlerts"/>
+        <include refid="alertOrder"/>
         OFFSET (#{pageNum} - 1) * #{pageSize}
         LIMIT #{pageSize}
     </select>
 
-    <select id="countAll"
-            parameterType="com.hmdm.rest.json.AlertFilter"
-            resultType="long">
+    <select id="exportAlerts" parameterType="com.hmdm.rest.json.AlertFilter" resultType="Alert" fetchSize="500">
+        SELECT alerts.*, devices.number AS deviceNumber
+        <include refid="matchingAlerts"/>
+        <include refid="alertOrder"/>
+    </select>
+
+    <select id="countAll" parameterType="com.hmdm.rest.json.AlertFilter" resultType="long">
         SELECT COUNT(alerts.*) AS counter
-        FROM alerts
-        LEFT JOIN devices ON devices.id = alerts.deviceId AND devices.customerId = #{customerId}
-        INNER JOIN users ON users.id = #{userId}
-        WHERE alerts.customerId = #{customerId}
-        AND (users.allDevicesAvailable = TRUE
-        OR
-        EXISTS(SELECT 1
-        FROM deviceGroups
-        INNER JOIN userDeviceGroupsAccess access ON deviceGroups.groupId = access.groupId AND access.userId = users.id
-        WHERE devices.id = deviceGroups.deviceId
-        )
-        )
-        AND (devices.id IS NOT null OR #{admin})
-        <if test="deviceFilter != null">
-            AND (
-            devices.id = #{deviceFilter} OR (devices.id IS NULL AND #{deviceFilter} = 0 AND #{admin})
-            )
-        </if>
-        <if test="severity != null">
-            AND (alerts.level &gt;= #{severity})
-        </if>
-        <if test="messageFilter != null">
-            AND (alerts.message ILIKE #{messageFilter})
-        </if>
-        <if test="dateFrom != null">
-            AND (alerts.createTime &gt;= #{dateFromMillis})
-        </if>
-        <if test="dateTo != null">
-            AND (alerts.createTime &lt;= #{dateToMillis})
-        </if>
+        <include refid="matchingAlerts"/>
     </select>
 
     <insert id="insertRecord">

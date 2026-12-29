@@ -23,6 +23,7 @@ package com.hmdm.persistence.mapper;
 import com.hmdm.persistence.domain.Alert;
 import com.hmdm.rest.json.AlertFilter;
 import org.apache.ibatis.annotations.*;
+import org.apache.ibatis.cursor.Cursor;
 
 import java.util.List;
 
@@ -34,6 +35,8 @@ import java.util.List;
 public interface AlertMapper {
 
     List<Alert> findAll(AlertFilter filter);
+
+    Cursor<Alert> exportAlerts(AlertFilter filter);
 
     long countAll(AlertFilter filter);
 
