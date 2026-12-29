@@ -225,8 +225,7 @@
             </build>
         </profile>
 
-        <!-- Build the plugin as a WAR file and a zip archive for Tomcat:
-             webapps/plugins#__PLUGIN_ID__.war, conf/Catalina/localhost/plugins#__PLUGIN_ID__.xml -->
+        <!-- Package the standalone WAR under webapps/plugins#__PLUGIN_ID__.war. -->
         <profile>
             <id>war</id>
             <properties>
@@ -234,6 +233,19 @@
             </properties>
             <build>
                 <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-war-plugin</artifactId>
+                        <configuration>
+                            <webResources>
+                                <resource>
+                                    <directory>conf</directory>
+                                    <targetPath>META-INF</targetPath>
+                                    <includes><include>context.xml</include></includes>
+                                </resource>
+                            </webResources>
+                        </configuration>
+                    </plugin>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-assembly-plugin</artifactId>

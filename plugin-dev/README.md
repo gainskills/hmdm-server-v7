@@ -1,5 +1,8 @@
 # Plugin development tools
 
+Build with JDK 25 or later. Standalone plugin hosts require Java 25 or later and
+Tomcat 11. Deploy plugins built against the matching server modules.
+
 ## Adding a new plugin
 
 1. Run the plugin generator from the `plugin-dev` directory:
@@ -87,7 +90,7 @@ The plugin packaging option is managed by the `<packaging>` tag in the plugin's 
 The plugin is included in the Headwind MDM WAR file. This option (used by default) is recommended for development purposes. 
 
 - WAR
-The plugin is built as a standalone WAR file and accompanied by its XML config file. This option can be used to deliver plugins to your users.
+The plugin is built as a standalone WAR with its context descriptor embedded.
 
 ## Building as WAR
 
@@ -101,13 +104,31 @@ To build a plugin generated from the simple template as a WAR:
 
     mvn install -P war
 	
-The target ZIP file (including the WAR file and the XML config, ready to be deployed in the `TOMCAT_HOME` directory) will appear in the `target` directory.
+The ZIP in `target` contains `webapps/plugins#<id>.war`. The build embeds
+`conf/context.xml` as `META-INF/context.xml` in the WAR. For a non-ROOT core,
+set `core.context.path` in `conf/context.xml` before building (see below).
 
 ## Deploying the plugin
 
 **Applicable to Headwind MDM web console 7.05 and above**
 
-To deploy the plugin, copy it to the `/var/lib/tomcat11` directory and unzip.
+Deploy the core and plugin on the same Tomcat Host. Keep the core's external
+context descriptor in the Host's `configBase` (for example,
+`conf/Catalina/localhost/mdm.xml`). With startup auto-deployment and embedded
+descriptors enabled (`deployOnStartup="true"`, `deployXML="true"`), Tomcat
+deploys that descriptor before the standalone WARs in `webapps`. Keep Host
+`copyXML` disabled so the plugin stays in the WAR deployment phase.
+
+To migrate an existing standalone deployment, copy any required settings from
+its external descriptor into the plugin's source descriptor and rebuild.
+Keep credentials out of distributed WARs. With Tomcat stopped, back up the old
+descriptor outside `configBase`, remove it from `configBase`, and deploy the
+rebuilt WAR. Do not remove the core descriptor. Restart Tomcat and check that
+the core finishes deployment before the plugin starts. Hosts that require
+external plugin descriptors still need core-first deployment and may need to
+redeploy plugins after a restart.
+For a plugin delivered as a standalone WAR, omit its corresponding JAR from the
+core build so its background jobs do not run twice.
 
 The plugin should be available within a few seconds once Tomcat deploys the plugin web application. Reload the 
 Headwind MDM web application to make the plugin available in **Functions** and **Settings** menus.
@@ -120,7 +141,7 @@ The default core path is `/`. For a core deployed at `/mdm`, use this in the
 plugin's context XML, preserving any other parameters.
 
 ```xml
-<Context crossContext="true">
+<Context crossContext="true" copyXML="false">
     <Parameter name="core.context.path" value="/mdm"/>
 </Context>
 ```
