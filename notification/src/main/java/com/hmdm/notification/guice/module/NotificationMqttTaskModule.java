@@ -186,6 +186,8 @@ public class NotificationMqttTaskModule {
             acceptorParams.put("host", bindHost.isBlank() ? uri.getHost() : bindHost);
             acceptorParams.put("port", port);
             acceptorParams.put("protocols", "MQTT");
+            // Artemis allows 1.5 times the keepalive: 16 minutes, one minute beyond the longest launcher interval.
+            acceptorParams.put("serverKeepAlive", 640);
 
             // Configure SSL if requested. Fail-closed: config errors throw IllegalStateException,
             // which propagates (see catch below) and aborts startup rather than silently skipping the broker.

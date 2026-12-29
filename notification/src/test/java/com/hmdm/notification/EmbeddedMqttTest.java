@@ -30,6 +30,34 @@ class EmbeddedMqttTest {
         connect(false, null, true);
     }
 
+    @Test void capsEmbeddedKeepAliveWithoutShortening600SecondRequests() throws Exception {
+        int port;
+        try (var socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            port = socket.getLocalPort();
+        }
+        var broker = new NotificationMqttTaskModule("tcp://127.0.0.1:" + port, "false", "", false,
+                "", "", "", "", "test", mock(PushSenderMqtt.class));
+        try {
+            broker.init();
+            var client = MqttClient.builder().useMqttVersion5().identifier("keepalive-test")
+                    .serverHost("127.0.0.1").serverPort(port).buildBlocking();
+            for (int keepAlive : new int[]{600, 900}) {
+                var ack = client.connectWith().keepAlive(keepAlive).send();
+                try {
+                    if (keepAlive == 600) {
+                        assertTrue(ack.getServerKeepAlive().isEmpty());
+                    } else {
+                        assertEquals(640, ack.getServerKeepAlive().orElseThrow());
+                    }
+                } finally {
+                    client.disconnect();
+                }
+            }
+        } finally {
+            broker.shutdown();
+        }
+    }
+
     @Test void trustsEmbeddedCertificateWithoutJvmTrustChanges() throws Exception {
         connect(true, "IP:127.0.0.1", true);
     }
