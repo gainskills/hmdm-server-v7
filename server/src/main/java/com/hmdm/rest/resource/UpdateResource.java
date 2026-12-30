@@ -64,7 +64,6 @@ public class UpdateResource {
     private APKFileAnalyzer apkFileAnalyzer;
 
     private static final Logger logger = LoggerFactory.getLogger(UpdateResource.class);
-    private static final String WEB_MANIFEST_FILE_NAME = "hmdm_web_update_manifest.txt";
 
     public UpdateResource() {
     }
@@ -275,7 +274,7 @@ public class UpdateResource {
                 writeUpdateFile(input, file);
             }
             try (InputStream manifest = new java.io.ByteArrayInputStream(file.getAbsolutePath().getBytes(StandardCharsets.UTF_8))) {
-                writeUpdateFile(manifest, resolveTargetInFilesDir(WEB_MANIFEST_FILE_NAME));
+                writeUpdateFile(manifest, resolveTargetInFilesDir(FileUtil.WEB_MANIFEST_FILE_NAME));
             }
             return true;
         } catch (Exception e) {

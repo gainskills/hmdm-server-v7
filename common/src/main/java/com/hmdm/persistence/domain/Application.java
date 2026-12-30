@@ -100,6 +100,12 @@ public class Application implements CustomerData, Serializable {
     private boolean longTap;
     @Schema(description = "An intent")
     private String intent;
+    @Schema(description = "An ID of the application category, null if the application has no category")
+    private Integer categoryId;
+    @Schema(description = "A flag indicating if the application shows its icon by default, regardless of the configuration. " +
+            "Set only in the list of the configuration applications")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Boolean defaultShowIcon;
 
     // A flag indicating that application is to be removed from the application
     // This field is going to be removed as now action field is stored in DB and encodes the removed apps with
@@ -465,6 +471,22 @@ public class Application implements CustomerData, Serializable {
         this.intent = intent;
     }
 
+    public Integer getCategoryId() {
+        return categoryId;
+    }
+
+    public void setCategoryId(Integer categoryId) {
+        this.categoryId = categoryId;
+    }
+
+    public Boolean getDefaultShowIcon() {
+        return defaultShowIcon;
+    }
+
+    public void setDefaultShowIcon(Boolean defaultShowIcon) {
+        this.defaultShowIcon = defaultShowIcon;
+    }
+
     @Override
     public String toString() {
         return "Application{" +
@@ -483,6 +505,7 @@ public class Application implements CustomerData, Serializable {
                 ", bottom=" + bottom +
                 ", longTap=" + longTap +
                 ", intent=" + intent +
+                ", categoryId=" + categoryId +
                 ", iconText='" + iconText + '\'' +
                 ", iconId='" + iconId + '\'' +
                 ", runAfterInstall=" + runAfterInstall +

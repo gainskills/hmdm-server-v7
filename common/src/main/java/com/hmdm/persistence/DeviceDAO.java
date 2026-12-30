@@ -233,6 +233,23 @@ public class DeviceDAO extends AbstractDAO<Device> {
         return checkDeviceGroupAccess(getSingleRecord(() -> this.mapper.getDeviceByNumber(number), SecurityException::onDeviceAccessViolation));
     }
 
+    /**
+     * <p>Generates a number not used by any device: the prefix and the first free sequence number.</p>
+     *
+     * @param prefix a prefix of the device number.
+     * @param digits a minimum length of the sequence number, padded with zeros.
+     * @return a free device number.
+     */
+    public String generateDeviceNumber(String prefix, int digits) {
+        Set<String> usedNumbers = new HashSet<>(this.mapper.getDeviceNumbersByPrefix(prefix));
+        int i = 1;
+        String number;
+        do {
+            number = prefix + String.format("%0" + digits + "d", i++);
+        } while (usedNumbers.contains(number));
+        return number;
+    }
+
     public Device getDeviceByNumberIgnoreCase(String number) {
         return checkDeviceGroupAccess(getSingleRecord(() -> this.mapper.getDeviceByNumberIgnoreCase(number), SecurityException::onDeviceAccessViolation));
     }

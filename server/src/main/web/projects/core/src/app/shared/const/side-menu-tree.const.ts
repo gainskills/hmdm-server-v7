@@ -92,6 +92,7 @@ export const SIDE_MENU_TREE: TSideMenuNode[] = [
         })),
     ],
   },
+  // Hidden by the menu if there are no plugins
   {
     name: 'menu.functions',
     icon: 'functions',

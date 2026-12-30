@@ -49,7 +49,9 @@ export const appConfig: ApplicationConfig = {
       extend: true,
       loader: provideTranslateHttpLoader({
         prefix: environment.i18nUrl,
-        suffix: '.json',
+        // A new address for each version: browsers that cached a previous version's
+        // translations (sent without Cache-Control) would show the new keys instead of text
+        suffix: `.json?v=${environment.version}`,
       }),
     }),
     provideServiceWorker('ngsw-worker.js', {

@@ -1,0 +1,262 @@
+<div class="wizard-frame">
+  <h2 class="wizard-title">{{ title() | translate }}</h2>
+  <button
+    matIconButton
+    class="wizard-close"
+    [attr.aria-label]="'button.close' | translate"
+    [disabled]="isBusy()"
+    (click)="onCancel()"
+  >
+    <mat-icon>close</mat-icon>
+  </button>
+
+  <div class="wizard" [hmdmLoader]="isBusy()">
+    @switch (step()) {
+      @case ('intro') {
+        <div class="wizard-content wizard-intro">
+          <core-welcome-picture></core-welcome-picture>
+          <div class="wizard-text">
+            <p>{{ 'wizard.intro.line1' | translate }}</p>
+            <p>{{ 'wizard.intro.line2' | translate }}</p>
+          </div>
+        </div>
+        <div class="wizard-actions">
+          @if (!isApplied()) {
+            <button matButton (click)="onCancel()">{{ 'wizard.skip.button' | translate }}</button>
+          }
+          <button matButton="filled" (click)="goTo('scenario')">
+            {{ 'wizard.button.next' | translate }}
+          </button>
+        </div>
+      }
+
+      @case ('scenario') {
+        <div class="wizard-content">
+          @if (isNothingAvailable) {
+            <div class="wizard-warning" role="alert">
+              <mat-icon>warning</mat-icon>
+              <span>{{ 'wizard.scenario.empty' | translate }}</span>
+            </div>
+          }
+          <mat-radio-group class="scenarios" [formControl]="scenario">
+            @for (option of scenarios; track option.value) {
+              <mat-radio-button class="scenario" [value]="option.value">
+                <span class="scenario-body">
+                  <core-scenario-picture [scenario]="option.value"></core-scenario-picture>
+                  <span>
+                    <span class="scenario-title">
+                      {{ option.title | translate }}
+                      @if (option.value === 'kiosk' && isCommunity) {
+                        <span class="scenario-premium">{{ 'wizard.scenario.premium' | translate }}</span>
+                      }
+                    </span>
+                    <span class="scenario-description">{{ option.description | translate }}</span>
+                  </span>
+                </span>
+              </mat-radio-button>
+            }
+          </mat-radio-group>
+        </div>
+        <div class="wizard-actions">
+          <button matButton [disabled]="isBusy()" (click)="onBack()">{{ 'wizard.button.back' | translate }}</button>
+          @if (!isApplied()) {
+            <button matButton [disabled]="isBusy()" (click)="onCancel()">
+              {{ 'wizard.skip.button' | translate }}
+            </button>
+          }
+          @if (scenarios.length) {
+            <button matButton="filled" [disabled]="!scenarioValue() || isBusy()" (click)="onScenarioNext()">
+              {{ 'wizard.button.next' | translate }}
+            </button>
+          }
+        </div>
+      }
+
+      @case ('premium') {
+        <div class="wizard-content wizard-body">
+          <mat-icon class="wizard-picture">workspace_premium</mat-icon>
+          <div class="wizard-text">
+            <p>{{ 'wizard.premium.text' | translate }}</p>
+            <hmdm-textarea-input
+              [formControl]="message"
+              [label]="'wizard.message' | translate"
+            ></hmdm-textarea-input>
+          </div>
+        </div>
+        <div class="wizard-actions">
+          <button matButton [disabled]="isBusy()" (click)="onBack()">{{ 'wizard.button.back' | translate }}</button>
+          <button matButton="filled" (click)="onContact()">
+            {{ 'wizard.premium.button' | translate }}
+            <mat-icon iconPositionEnd>open_in_new</mat-icon>
+          </button>
+        </div>
+      }
+
+      @case ('kiosk') {
+        <div class="wizard-content wizard-body wizard-kiosk">
+          <!-- The same picture as on the selection screen -->
+          <core-scenario-picture scenario="kiosk"></core-scenario-picture>
+          <form class="wizard-form" [formGroup]="kioskForm">
+            <div>
+              <div id="kiosk-type-label">{{ 'wizard.kiosk.type' | translate }}</div>
+              <mat-radio-group class="kiosk-types" formControlName="type" aria-labelledby="kiosk-type-label">
+                @for (option of kioskTypeOptions; track option.value) {
+                  <mat-radio-button [value]="option.value">{{ option.viewValue | translate }}</mat-radio-button>
+                }
+              </mat-radio-group>
+            </div>
+
+            @if (kioskType() === 'native') {
+              <hmdm-file-input
+                formControlName="file"
+                acceptTypes=".apk,.xapk,.apks"
+                [label]="'wizard.kiosk.apk' | translate"
+              ></hmdm-file-input>
+              <core-upload-status [status]="uploadStatus()" [progress]="uploadProgress()"></core-upload-status>
+            } @else {
+              <hmdm-text-input
+                formControlName="url"
+                placeholder="https://kiosk.example.com"
+                [label]="'wizard.kiosk.url' | translate"
+              ></hmdm-text-input>
+            }
+          </form>
+        </div>
+        <div class="wizard-actions">
+          <button matButton [disabled]="isBusy()" (click)="onBack()">{{ 'wizard.button.back' | translate }}</button>
+          <button matButton="filled" [disabled]="!isKioskValid() || isBusy()" (click)="onKioskNext()">
+            {{ 'wizard.button.next' | translate }}
+          </button>
+        </div>
+      }
+
+      @case ('launcher') {
+        <div class="wizard-content wizard-launcher">
+          <p class="wizard-text">{{ 'wizard.launcher.text' | translate }}</p>
+          <div class="launcher">
+            <div class="launcher-column">
+              <div class="launcher-heading">{{ 'wizard.launcher.available' | translate }}</div>
+              <ul class="launcher-list">
+                @for (item of availableItems(); track $index) {
+                  <li
+                    class="launcher-item"
+                    [class.selected]="selectedItems().includes(item)"
+                    (click)="onToggleItem(item)"
+                    (dblclick)="onMoveToDesktop([item])"
+                  >
+                    {{ item.name }}
+                  </li>
+                } @empty {
+                  <li class="launcher-empty">{{ 'wizard.launcher.empty' | translate }}</li>
+                }
+              </ul>
+            </div>
+
+            <div class="launcher-arrows">
+              <button matIconButton [attr.aria-label]="'wizard.launcher.to.desktop' | translate" (click)="onMoveToDesktop()">
+                <mat-icon>arrow_forward</mat-icon>
+              </button>
+              <button matIconButton [attr.aria-label]="'wizard.launcher.to.available' | translate" (click)="onMoveToAvailable()">
+                <mat-icon>arrow_back</mat-icon>
+              </button>
+            </div>
+
+            <div class="launcher-column">
+              <div class="launcher-heading">{{ 'wizard.launcher.desktop' | translate }}</div>
+              <ul class="launcher-list">
+                @for (item of desktopItems(); track $index) {
+                  <li
+                    class="launcher-item"
+                    [class.selected]="selectedItems().includes(item)"
+                    (click)="onToggleItem(item)"
+                    (dblclick)="onMoveToAvailable([item])"
+                  >
+                    {{ item.name }}
+                  </li>
+                } @empty {
+                  <li class="launcher-empty">{{ 'wizard.launcher.empty' | translate }}</li>
+                }
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="wizard-actions">
+          <button matButton [disabled]="isBusy()" (click)="onBack()">{{ 'wizard.button.back' | translate }}</button>
+          <button matButton="filled" [disabled]="isBusy()" (click)="onLauncherNext()">
+            {{ 'wizard.button.next' | translate }}
+          </button>
+        </div>
+      }
+
+      <!-- The configuration is already saved: Back allows to change it and save again -->
+      @case ('reset') {
+        <div class="wizard-content wizard-body wizard-reset">
+          <core-device-setup-animation></core-device-setup-animation>
+          <div class="wizard-text">
+            <p>{{ 'wizard.welcome.line1' | translate }}</p>
+            <!-- The stage being shown by the animation is highlighted -->
+            <ul class="wizard-stages">
+              <li class="wizard-stage-reset">{{ 'wizard.welcome.line2' | translate }}</li>
+              <li class="wizard-stage-taps">{{ 'wizard.welcome.taps' | translate }}</li>
+              <li class="wizard-stage-installer">{{ 'wizard.welcome.line3' | translate }}</li>
+            </ul>
+          </div>
+        </div>
+        <div class="wizard-actions">
+          <button matButton (click)="onBack()">{{ 'wizard.button.back' | translate }}</button>
+          <button matButton (click)="onInstallerNotSeen()">
+            {{ 'wizard.welcome.not.seen' | translate }}
+          </button>
+          <button matButton="filled" (click)="onShowQrCode()">
+            {{ 'wizard.button.next' | translate }}
+          </button>
+        </div>
+      }
+
+      @case ('help') {
+        <div class="wizard-content wizard-body">
+          <mat-icon class="wizard-picture">support_agent</mat-icon>
+          <div class="wizard-text">
+            <p>{{ 'wizard.help.line1' | translate }}</p>
+            <p>{{ 'wizard.help.line2' | translate }}</p>
+            <hmdm-textarea-input
+              [formControl]="message"
+              [label]="'wizard.message' | translate"
+            ></hmdm-textarea-input>
+          </div>
+        </div>
+        <div class="wizard-actions">
+          <button matButton [disabled]="isBusy()" (click)="onBack()">{{ 'wizard.button.back' | translate }}</button>
+          <button matButton="filled" (click)="onContact()">
+            {{ 'wizard.help.button' | translate }}
+            <mat-icon iconPositionEnd>open_in_new</mat-icon>
+          </button>
+        </div>
+      }
+
+      @case ('qr') {
+        <div class="wizard-content wizard-body">
+          <!-- No code until the device number is checked -->
+          <img
+            class="wizard-qr"
+            [class.wizard-qr-hidden]="deviceNumberStatus() !== 'VALID'"
+            [src]="qrCodeUrl()"
+            alt="QR code"
+          />
+          <div class="wizard-text">
+            <p>{{ 'wizard.qr.scan' | translate }}</p>
+            <hmdm-text-input
+              [formControl]="deviceNumber"
+              [label]="'form.qr.device.number' | translate"
+            ></hmdm-text-input>
+            <p>{{ 'wizard.qr.finish' | translate }}</p>
+          </div>
+        </div>
+        <div class="wizard-actions">
+          <button matButton [disabled]="isBusy()" (click)="onBack()">{{ 'wizard.button.back' | translate }}</button>
+          <button matButton="filled" (click)="onSave()">{{ 'wizard.button.finish' | translate }}</button>
+        </div>
+      }
+    }
+  </div>
+</div>

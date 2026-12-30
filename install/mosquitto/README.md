@@ -53,7 +53,7 @@ keepalive. Mosquitto rejects MQTT 3.1.1 clients that advertise more than
 900 seconds. A client advertising 900 seconds has a nominal idle timeout
 of 22 minutes 30 seconds.
 
-**3. Point Headwind at Mosquitto.** In Headwind's `ROOT.xml`, replace the `mqtt.server.uri` line with:
+**3. Point Headwind at Mosquitto.** In Headwind's `ROOT.xml`, set these parameters (edit the existing lines, do not add duplicates):
 ```xml
 <Parameter name="mqtt.server.uri" value="mosquitto:1883"/>
 <Parameter name="mqtt.external" value="1"/>

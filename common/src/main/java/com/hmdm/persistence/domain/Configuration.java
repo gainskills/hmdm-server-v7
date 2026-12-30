@@ -125,6 +125,9 @@ public class Configuration implements CustomerData, Serializable {
     private Boolean lockSafeSettings;
     @Schema(description = "Flag enabling permissive mode")
     private Boolean permissive;
+    // #30336: permissive mode applied only at first start of the launcher
+    @Schema(description = "Flag enabling permissive mode at first start")
+    private Boolean permissiveFirstStart;
     @Schema(description = "Flag enabling the kiosk exit button")
     private Boolean kioskExit;
     @Schema(description = "Show WiFi settings if there's a connection error, also in Kiosk mode")
@@ -207,6 +210,10 @@ public class Configuration implements CustomerData, Serializable {
 
     @Schema(description = "The parameters for using applications set for configuration")
     private List<ConfigurationApplicationParameters> applicationUsageParameters;
+
+    // #30336: stored in configurationFirstStartApps; null means "not changed" when saving
+    @Schema(description = "IDs of applications to run at first start (any registered applications)")
+    private List<Integer> firstStartAppIds;
 
     @Schema(hidden = true)
     private boolean selected;
@@ -855,6 +862,22 @@ public class Configuration implements CustomerData, Serializable {
         this.permissive = permissive;
     }
 
+    public Boolean getPermissiveFirstStart() {
+        return permissiveFirstStart;
+    }
+
+    public void setPermissiveFirstStart(Boolean permissiveFirstStart) {
+        this.permissiveFirstStart = permissiveFirstStart;
+    }
+
+    public List<Integer> getFirstStartAppIds() {
+        return firstStartAppIds;
+    }
+
+    public void setFirstStartAppIds(List<Integer> firstStartAppIds) {
+        this.firstStartAppIds = firstStartAppIds;
+    }
+
     public Boolean getKioskExit() {
         return kioskExit;
     }
@@ -964,6 +987,9 @@ public class Configuration implements CustomerData, Serializable {
         copy.setNewServerUrl(getNewServerUrl());
         copy.setLockSafeSettings(getLockSafeSettings());
         copy.setPermissive(getPermissive());
+        // #30336: first start settings
+        copy.setPermissiveFirstStart(getPermissiveFirstStart());
+        copy.setFirstStartAppIds(getFirstStartAppIds());
         copy.setKioskExit(getKioskExit());
         copy.setShowWifi(getShowWifi());
 

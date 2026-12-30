@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { THttpResponse } from 'hmdm-ui-kit';
 import { map, Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { TApplicationCategory } from '../types/application-category.type';
 import { TApplicationDTO } from '../types/application-dto.type';
 import { TCreateApplicationRequest } from '../types/create-application-request.type';
 import { TVersionDTO } from '../types/version-dto.type';
@@ -42,6 +43,12 @@ export class ApplicationService {
         return response.data;
       }),
     );
+  }
+
+  getCategories(): Observable<TApplicationCategory[]> {
+    return this.http
+      .get<THttpResponse<TApplicationCategory[]>>('rest/private/applications/categories')
+      .pipe(map((response) => response.data));
   }
 
   getVersionsByApplicationId(applicationId: number): Observable<TVersionDTO[]> {

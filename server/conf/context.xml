@@ -42,7 +42,7 @@
     <!-- Session storage class (available options: Native, Db, default: Native)
          Native is a Tomcat native session storage, which might be faster but won't work in plugins
          delivered as WAR files. If third party plugins are used, set this parameter to Db
-         (Notice: letter case matters!
+         Notice: letter case matters!
     -->
     <Parameter name="session.class" value="${session.class}"/>
 

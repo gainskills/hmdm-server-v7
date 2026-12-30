@@ -285,4 +285,22 @@ public class UserDAO extends AbstractDAO<User> {
                 })
                 .orElseThrow(SecurityException::onAnonymousAccess);
     }
+
+    /**
+     * <p>Checks if the onboarding wizard should be opened for the current user: none of the devices
+     * available to the user has ever connected to the server, and the user didn't refuse the wizard.</p>
+     */
+    public boolean isOnboardingRequired() {
+        return SecurityContext.get().getCurrentUser()
+                .map(user -> this.mapper.isOnboardingRequired(user.getId()))
+                .orElse(false);
+    }
+
+    /**
+     * <p>Remembers that the current user refused the onboarding wizard ("don't open again").</p>
+     */
+    public void completeOnboarding() {
+        SecurityContext.get().getCurrentUser()
+                .ifPresent(user -> this.mapper.completeOnboarding(user.getId()));
+    }
 }

@@ -147,6 +147,31 @@ public class ApplicationResource {
     }
 
     // =================================================================================================================
+    @Operation(
+            summary = "Get application categories",
+            description = "Gets the list of categories which can be assigned to applications"
+    )
+    @ApiResponse(
+            responseCode = "200",
+            content = @Content(
+                    array = @ArraySchema(schema = @Schema(implementation = ApplicationCategory.class))
+            )
+    )
+    @GET
+    @Path("/categories")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response getApplicationCategories() {
+        // The enrollment wizard needs the categories too, it's available with the access to configurations
+        if (!SecurityContext.get().hasPermission("applications") &&
+                !SecurityContext.get().hasPermission("configurations")) {
+            logger.error("Unauthorized attempt to access application categories by user " +
+                    SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
+        return Response.OK(this.applicationDAO.getApplicationCategories());
+    }
+
+    // =================================================================================================================
 
     /**
      * <p>Gets the list of application ids/names matching the specified filter for autocompletions.</p>

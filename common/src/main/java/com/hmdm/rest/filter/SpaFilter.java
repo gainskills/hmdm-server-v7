@@ -66,7 +66,10 @@ public class SpaFilter implements Filter {
         return path.equals("/index.html") ||
                 path.endsWith("/remoteEntry.json") ||
                 path.endsWith("/importmap.json") ||
-                path.endsWith("/ngsw.json");
+                path.endsWith("/ngsw.json") ||
+                // Translations (core and plugins): a cached old file lacks the new build's keys,
+                // which are then shown instead of the text
+                (path.contains("/i18n/") && path.endsWith(".json"));
     }
 
     // Path parameters (';' or '%3B') are rejected: Guice matches its filters against the raw URI,

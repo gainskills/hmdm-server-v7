@@ -26,7 +26,9 @@ import com.google.inject.Inject;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.google.inject.Singleton;
 import com.hmdm.event.ConfigurationUpdatedEvent;
@@ -38,6 +40,8 @@ import com.hmdm.persistence.domain.ConfigurationFile;
 import com.hmdm.persistence.mapper.ApplicationMapper;
 import com.hmdm.persistence.domain.ConfigurationApplicationParameters;
 import com.hmdm.persistence.mapper.ConfigurationMapper;
+import com.hmdm.rest.json.LookupItem;
+import com.hmdm.security.SecurityContext;
 import com.hmdm.security.SecurityException;
 import org.mybatis.guice.transactional.Transactional;
 import org.slf4j.Logger;
@@ -88,6 +92,18 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
         return getSingleRecord(customerId -> this.mapper.getConfigurationByName(customerId, name));
     }
 
+    /**
+     * <p>Gets the configurations set up by the onboarding wizard for the current user's account.</p>
+     *
+     * @return a mapping from the wizard option to the ID of the configuration available to the current user.
+     */
+    public Map<String, Integer> getWizardConfigurations() {
+        return SecurityContext.get().getCurrentUser()
+                .map(user -> this.mapper.getWizardConfigurations(user.getId()).stream()
+                        .collect(Collectors.toMap(LookupItem::getName, LookupItem::getId)))
+                .orElse(new HashMap<>());
+    }
+
     public boolean hasConfigurationAccess(int configurationId) {
         Configuration c = getSingleRecordWithCurrentUser(currentUser ->
                 this.mapper.checkConfigurationAccess(currentUser.getCustomerId(), currentUser.getId(), configurationId));
@@ -113,6 +129,11 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
             final List<ConfigurationFile> files = configuration.getFiles();
             if (files != null && !files.isEmpty()) {
                 this.mapper.insertConfigurationFiles(configuration.getId(), files);
+            }
+
+            // #30336: applications run at first start
+            if (configuration.getFirstStartAppIds() != null && !configuration.getFirstStartAppIds().isEmpty()) {
+                this.mapper.insertFirstStartApps(configuration.getId(), configuration.getCustomerId(), configuration.getFirstStartAppIds());
             }
         });
     }
@@ -160,6 +181,14 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
                             }
                         });
                         this.mapper.insertConfigurationFiles(configuration.getId(), files);
+                    }
+
+                    // #30336: applications run at first start; null means the list is not changed (old API clients)
+                    if (configuration.getFirstStartAppIds() != null) {
+                        this.mapper.removeFirstStartApps(configuration.getId());
+                        if (!configuration.getFirstStartAppIds().isEmpty()) {
+                            this.mapper.insertFirstStartApps(configuration.getId(), configuration.getCustomerId(), configuration.getFirstStartAppIds());
+                        }
                     }
                 },
                 SecurityException::onConfigurationAccessViolation
@@ -306,6 +335,9 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
 
             final List<ConfigurationFile> files = this.configurationFileDAO.getConfigurationFiles(id);
             configuration.setFiles(files);
+
+            // #30336: applications run at first start
+            configuration.setFirstStartAppIds(this.mapper.getFirstStartAppIds(id));
 
         }
 

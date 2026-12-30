@@ -1,0 +1,76 @@
+<svg viewBox="0 0 184 264" aria-hidden="true" focusable="false">
+  <!-- Phone -->
+  <rect class="phone" x="34" y="6" width="116" height="212" rx="16" />
+  <rect class="screen" x="41" y="22" width="102" height="180" rx="5" />
+
+  <!-- 1. Factory reset screen of the device settings: the finger presses the red button -->
+  <g class="scene-reset">
+    <text class="reset-title" x="92" y="44">{{ 'wizard.reset.screen' | translate }}</text>
+    <g transform="translate(23 21) scale(0.75)">
+      <path class="reset-arrow-line" d="M92 62a22 22 0 1 0 22 22" />
+      <path class="app" d="M90 51l14 11-14 11z" />
+    </g>
+    <rect class="content" x="52" y="118" width="80" height="5" rx="2.5" />
+    <rect class="content" x="52" y="129" width="80" height="5" rx="2.5" />
+    <rect class="content" x="52" y="140" width="52" height="5" rx="2.5" />
+    <rect class="reset-button" x="54" y="158" width="76" height="20" rx="10" />
+    <rect class="content" x="72" y="165.5" width="40" height="5" rx="2.5" />
+  </g>
+
+  <!-- 2. The device is being reset -->
+  <g class="scene-resetting">
+    <g class="reset-arrow">
+      <path class="reset-arrow-line" d="M92 62a22 22 0 1 0 22 22" />
+      <path class="app" d="M90 51l14 11-14 11z" />
+    </g>
+    <rect class="content" x="62" y="136" width="60" height="6" rx="3" />
+    <rect class="accent reset-progress" x="62" y="136" width="60" height="6" rx="3" />
+  </g>
+
+  <!-- 3. Welcome screen: no text, it would need a translation -->
+  <g class="scene-welcome">
+    <rect class="app" x="58" y="44" width="68" height="10" rx="5" />
+    <rect class="content" x="60" y="62" width="64" height="5" rx="2.5" />
+    <rect class="content" x="68" y="72" width="48" height="5" rx="2.5" />
+    <rect class="app" x="56" y="172" width="72" height="16" rx="8" />
+    <g class="ripples">
+      <circle class="ripple" cx="92" cy="100" r="18" />
+    </g>
+  </g>
+
+  <!-- 4. QR code scanner -->
+  <g class="scene-scanner">
+    <rect class="phone" x="41" y="22" width="102" height="180" rx="5" />
+    <rect class="content" x="60" y="78" width="64" height="64" rx="3" />
+    <path
+      class="phone"
+      fill-rule="evenodd"
+      d="M65 83h18v18H65zM69 87v10h10V87zM101 83h18v18h-18zM105 87v10h10V87zM65 119h18v18H65zM69 123v10h10v-10z"
+    />
+    <path
+      class="phone"
+      d="M72 90h4v4h-4zM108 90h4v4h-4zM72 126h4v4h-4zM88 84h6v6h-6zM90 95h6v6h-6zM66 106h6v6h-6zM78 107h6v6h-6zM90 108h6v6h-6zM102 106h6v6h-6zM113 109h6v6h-6zM89 120h6v6h-6zM100 118h6v6h-6zM110 122h6v6h-6zM95 131h6v6h-6zM106 131h6v6h-6z"
+    />
+    <path class="viewfinder" d="M52 84V70h14M118 70h14v14M132 136v14h-14M66 150H52v-14" />
+    <rect class="scan-line" x="56" y="79" width="72" height="3" rx="1.5" />
+  </g>
+
+  <!-- Finger: presses the reset button, then taps the welcome screen -->
+  <g class="hand">
+    <g class="hand-tap">
+      <path
+        class="hand-shape"
+        transform="rotate(-14 92 94)"
+        d="M85 97a7 7 0 0 1 14 0v28c3-4 12-3 13 2 4-3 11-1 11 4 4-2 9 0 9 5v18c0 12-8 19-20 19h-8c-8 0-13-4-17-10l-15-22c-3-6 4-11 9-6l4 5z"
+      />
+    </g>
+  </g>
+
+  <!-- Tap counter: a dot for each of the 6 taps -->
+  <g class="scene-welcome">
+    @for (tap of taps; track tap) {
+      <circle class="dot-empty" [attr.cx]="36 + 16 * tap" cy="242" r="6" />
+      <circle class="accent" [class]="'dot-' + tap" [attr.cx]="36 + 16 * tap" cy="242" r="6" />
+    }
+  </g>
+</svg>

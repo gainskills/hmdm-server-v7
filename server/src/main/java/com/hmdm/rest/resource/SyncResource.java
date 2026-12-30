@@ -56,7 +56,6 @@ import com.hmdm.event.EventService;
 import com.hmdm.persistence.CustomerDAO;
 import com.hmdm.persistence.DeviceDAO;
 import com.hmdm.persistence.domain.ApplicationSetting;
-import com.hmdm.persistence.domain.ApplicationSettingType;
 import com.hmdm.persistence.domain.ApplicationVersion;
 import com.hmdm.persistence.domain.ConfigurationFile;
 import com.hmdm.persistence.domain.Customer;
@@ -413,6 +412,12 @@ public class SyncResource {
         data.setNewServerUrl(configuration.getNewServerUrl());
         data.setLockSafeSettings(configuration.getLockSafeSettings());
         data.setPermissive(configuration.getPermissive());
+        // #30336: first start settings; the app list is sent only if not empty
+        data.setPermissiveFirstStart(configuration.getPermissiveFirstStart());
+        final List<String> firstStartApps = this.unsecureDAO.getFirstStartAppPackages(configuration.getId());
+        if (!firstStartApps.isEmpty()) {
+            data.setFirstStartApps(firstStartApps);
+        }
         data.setKioskExit(configuration.getKioskExit());
         data.setShowWifi(configuration.getShowWifi());
 
@@ -643,61 +648,6 @@ public class SyncResource {
             return Response.DEVICE_NOT_FOUND_ERROR();
         } catch (Exception e) {
             logger.error("Unexpected error when processing info submitted by device", e);
-            return Response.INTERNAL_ERROR();
-        }
-    }
-
-    // =================================================================================================================
-    @Operation(
-            summary = "Save application settings",
-            description = "Saves the application settings for the device on the MDM server."
-    )
-    @ApiResponse(
-            responseCode = "200",
-            content = @Content(schema = @Schema(implementation = Response.class))
-    )
-    @POST
-    @Path("/applicationSettings/{deviceId}")
-    @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
-    public Response saveApplicationSettings(@PathParam("deviceId")
-                                            @Parameter(description = "An identifier of device within MDM server")
-                                                        String deviceNumber,
-                                            List<SyncApplicationSetting> applicationSettings,
-                                            @Context HttpServletRequest request) {
-        logger.debug("/public/sync/applicationSettings/{} --> {}", deviceNumber, applicationSettings);
-
-        // The device applies these settings, so they are accepted only from the device itself
-        // (same signature as for the configuration request)
-        if (secureEnrollment) {
-            if (!CryptoUtil.checkRequestSignature(request.getHeader(HEADER_ENROLLMENT_SIGNATURE), hashSecret + deviceNumber)) {
-                logger.warn("Rejecting application settings from device {}: signature mismatch", deviceNumber);
-                return Response.PERMISSION_DENIED();
-            }
-        }
-
-        try {
-            Device dbDevice = this.unsecureDAO.getDeviceByNumber(deviceNumber);
-            if (dbDevice != null) {
-                this.unsecureDAO.saveDeviceApplicationSettings(dbDevice, applicationSettings.stream().map(s -> {
-                    ApplicationSetting applicationSetting = new ApplicationSetting();
-                    applicationSetting.setApplicationPkg(s.getPackageId());
-                    applicationSetting.setName(s.getName());
-                    applicationSetting.setType(ApplicationSettingType.byId(s.getType()).orElse(ApplicationSettingType.STRING));
-                    applicationSetting.setReadonly(s.isReadonly());
-                    applicationSetting.setValue(s.getValue());
-                    applicationSetting.setLastUpdate(s.getLastUpdate());
-
-                    return applicationSetting;
-                }).collect(Collectors.toList()));
-
-                return Response.OK();
-            } else {
-                logger.warn("Requested device {} was not found", deviceNumber);
-                return Response.DEVICE_NOT_FOUND_ERROR();
-            }
-        } catch (Exception e) {
-            logger.error("Unexpected error when saving device application settings for device {}", deviceNumber, e);
             return Response.INTERNAL_ERROR();
         }
     }

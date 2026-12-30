@@ -142,6 +142,11 @@ public class ConfigurationFileResource {
                         logger.error("Rejected configuration file upload with unsafe name: {}", rawFileName);
                         return Response.PERMISSION_DENIED();
                     }
+                    // #30610: the web panel update files can't be created or overwritten by users
+                    if (FileUtil.isReservedFileName(fileName)) {
+                        logger.error("Rejected configuration file upload with reserved name: {}", rawFileName);
+                        return Response.PERMISSION_DENIED();
+                    }
 
                     if (configFile.exists()) {
                         logger.warn("The file already exists and will be overwritten: {}", configFile.getAbsolutePath());

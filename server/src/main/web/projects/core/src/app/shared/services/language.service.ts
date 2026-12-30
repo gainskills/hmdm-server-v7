@@ -4,6 +4,7 @@ import { TranslateService, TranslationObject } from '@ngx-translate/core';
 import { catchError, EMPTY, take } from 'rxjs';
 import { AVAILABLE_LANGUAGES } from '../const/available-languages.const';
 import { SettingsFacadeService } from './settings-facade.service';
+import { environment } from '../../../environments/environment';
 
 @Injectable({
   providedIn: 'root',
@@ -49,7 +50,8 @@ export class LanguageService {
 
     plugins.forEach((plugin: any) => {
       this.http
-        .get<TranslationObject>(`${plugin.baseUrl}/i18n/${lang}.json`)
+        // Versioned address, as for the core translations (app.config.ts): no outdated cached copy
+        .get<TranslationObject>(`${plugin.baseUrl}/i18n/${lang}.json?v=${environment.version}`)
         .pipe(
           take(1),
           catchError(() => EMPTY),

@@ -52,6 +52,8 @@ export class ConfigurationMdm extends BaseComponent implements OnInit {
 
   wifiSecurityOptions = WIFI_SECURITY_OPTIONS;
   applicationOptions = this.configurationApplicationsFacadeService.applicationsVersionIdOptions;
+  // #30336: any registered application can be run at first start
+  allApplicationOptions = this.configurationApplicationsFacadeService.applicationsIdOptions;
   formGroup: FormGroup<TConfigurationMDMForm> = this.configurationMdmFormConfig.getFormGroup();
   isKioskMode: WritableSignal<boolean> = signal(false);
 
@@ -81,6 +83,8 @@ export class ConfigurationMdm extends BaseComponent implements OnInit {
           kioskScreenOn: currentConfig?.kioskScreenOn || false,
 
           permissive: currentConfig.permissive || false,
+          permissiveFirstStart: currentConfig.permissiveFirstStart || false,
+          firstStartAppIds: currentConfig.firstStartAppIds || [],
           lockSafeSettings: currentConfig.lockSafeSettings || false,
           allowedClasses: currentConfig.allowedClasses || '',
 

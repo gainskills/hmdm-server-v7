@@ -183,9 +183,41 @@ public class DeviceResource {
             Device device = this.deviceDAO.getDeviceByNumber(number);
             DeviceView deviceView = new DeviceView(device);
             return Response.OK(deviceView);
+        } catch (SecurityException e) {
+            // Another customer's device, or a device outside of the user's groups: the number is in use
+            log.error("No access to the device with number: {}", number);
+            return Response.DEVICE_EXISTS();
         } catch (Exception e) {
             log.error("Cannot find device by number: " + number);
             return Response.DEVICE_NOT_FOUND_ERROR();
+        }
+    }
+
+    // =================================================================================================================
+    @Operation(
+            summary = "Generate a device number",
+            description = "Get a number for a new device which is not used by any device"
+    )
+    @GET
+    @Path("/freeNumber")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response getFreeDeviceNumber() {
+        if (!SecurityContext.get().hasPermission("edit_devices")) {
+            log.error("Unauthorized attempt to generate a device number by user {}",
+                    SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
+        try {
+            // Same format as the numbers of the devices created by default
+            if (this.unsecureDAO.isSingleCustomer()) {
+                return Response.OK(null, this.deviceDAO.generateDeviceNumber("h", 4));
+            }
+            Customer customer = this.unsecureDAO.getCustomerByIdUnsecure(
+                    SecurityContext.get().getCurrentCustomerId().get());
+            return Response.OK(null, this.deviceDAO.generateDeviceNumber(customer.getPrefix(), 3));
+        } catch (Exception e) {
+            log.error("Failed to generate a device number", e);
+            return Response.INTERNAL_ERROR();
         }
     }
 

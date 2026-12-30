@@ -220,8 +220,11 @@ public class UserResource {
                 return Response.PERMISSION_DENIED();
             }
 
+            // The account is taken from the session: the login in the request may name another user (#30626).
+            // The ID is verified because the login could be changed after the session was created
             User dbUser = userDAO.findByLoginOrEmail(u.getLogin());
-            if (dbUser == null || !u.getId().equals(dbUser.getId())) {
+            if (dbUser == null || !dbUser.getId().equals(u.getId())) {
+                logger.warn("Failed to update password: account {} not found by login {}", u.getId(), u.getLogin());
                 return Response.PERMISSION_DENIED();
             }
             return updatePassword(dbUser, user);
@@ -524,14 +527,26 @@ public class UserResource {
     }
 
     private Response updatePassword(User dbUser, User user) {
-        if (user.getNewPassword() == null || user.getOldPassword() == null ||
-                !PasswordUtil.passwordMatch(user.getOldPassword(), dbUser.getPassword())) {
-            logger.warn("Failed to update password for {}: current password not match", user.getLogin());
+        if (user.getNewPassword() == null || user.getOldPassword() == null) {
+            logger.warn("Failed to update password for {}: password not specified", dbUser.getLogin());
+            return Response.ERROR("error.password.wrong");
+        }
+
+        // Same brute force protection as on login: after a failure, attempts are refused for a second
+        if (dbUser.getLastLoginFail() > System.currentTimeMillis() - 1000) {
+            logger.warn("Failed to update password for {}: too many attempts", dbUser.getLogin());
+            delayFailure();
+            return Response.ERROR("error.password.wrong");
+        }
+        if (!PasswordUtil.passwordMatch(user.getOldPassword(), dbUser.getPassword())) {
+            logger.warn("Failed to update password for {}: current password not match", dbUser.getLogin());
+            unsecureDAO.setUserLoginFailTime(dbUser, System.currentTimeMillis());
+            delayFailure();
             return Response.ERROR("error.password.wrong");
         }
 
         if (user.getNewPassword() == null || user.getNewPassword().isEmpty()) {
-            logger.warn("Failed to update password for {}: new password is empty", user.getLogin());
+            logger.warn("Failed to update password for {}: new password is empty", dbUser.getLogin());
             return Response.ERROR("error.password.empty");
         }
 
@@ -541,8 +556,17 @@ public class UserResource {
         dbUser.setPasswordResetToken(null);
         userDAO.updatePassword(dbUser);
 
-        logger.info("Password for {} is updated", user.getLogin());
+        logger.info("Password for {} is updated", dbUser.getLogin());
         return Response.OK("success.operation.completed", dbUser);
+    }
+
+    // Slows down password guessing
+    private void delayFailure() {
+        try {
+            Thread.sleep(1000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
 

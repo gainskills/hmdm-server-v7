@@ -26,7 +26,8 @@ import {
 import { TVersionDTO } from '../../entity/application/types/version-dto.type';
 import { ApplicationFacadeService } from './application-facade.service';
 
-type TSaveResult =
+// Exported for the enrollment wizard, which saves an uploaded APK or a web app the same way
+export type TSaveResult =
   | { outcome: 'saved'; entity: TApplicationDTO | TVersionDTO | null }
   | { outcome: 'name-taken' }
   | { outcome: 'cancelled' };
@@ -116,7 +117,8 @@ export class ApplicationDialogService {
       });
   }
 
-  private resolveAndSave(
+  // Public: also used by the enrollment wizard (duplicate package handling included)
+  resolveAndSave(
     data: TApplicationFormEmitValue,
     isNewApp: boolean,
   ): Observable<TSaveResult> {

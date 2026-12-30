@@ -1,7 +1,8 @@
 @if (status() !== 'idle') {
   <div class="upload-status">
     @if (status() === 'uploading') {
-      @if (progress()) {
+      <!-- 0 is a progress too: the percentage is shown from the beginning -->
+      @if (progress() !== null) {
         <mat-progress-bar mode="determinate" [value]="progress()"></mat-progress-bar>
         <span class="upload-status__label">{{ progress() }}%</span>
       } @else {

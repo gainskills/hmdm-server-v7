@@ -1,6 +1,8 @@
 import {
   Component,
   computed,
+  effect,
+  inject,
   input,
   InputSignal,
   OnInit,
@@ -13,7 +15,7 @@ import {
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatDivider } from '@angular/material/divider';
-import { BaseComponent, MatButtonModule, Selector, TranslatePipe } from 'hmdm-ui-kit';
+import { BaseComponent, MatButtonModule, Selector, TOption, TranslatePipe } from 'hmdm-ui-kit';
 import { APPLICATION_TYPE_OPTIONS } from '../../const/application-type-options.const';
 import { ICON_APPLICATION_TYPES } from '../../const/icon-application-types.const';
 import {
@@ -25,9 +27,13 @@ import { ApkForm } from '../apk-form/apk-form';
 import { ApplicationIconForm } from '../application-icon-form/application-icon-form';
 import { SystemActionForm } from '../system-action-form/system-action-form';
 import { WebPageForm } from '../web-page-form/web-page-form';
+import { ApplicationService } from '../../../entity/application/services/application.service';
 import { TApplicationDTO } from '../../../entity/application/types/application-dto.type';
 import { TApplicationType } from '../../../entity/application/types/application-type.type';
 import { TFileUploadResult } from '../../../entity/application/types/file-upload-result.type';
+
+// Not null: mat-select shows an empty field instead of the text of an option with the null value
+const NO_CATEGORY = 0;
 
 @Component({
   selector: 'core-application-form',
@@ -47,6 +53,7 @@ import { TFileUploadResult } from '../../../entity/application/types/file-upload
   ],
 })
 export class ApplicationForm extends BaseComponent implements OnInit {
+  private readonly applicationService = inject(ApplicationService);
   private readonly apkForm = viewChild(ApkForm);
   private readonly webPageForm = viewChild(WebPageForm);
   private readonly systemActionForm = viewChild(SystemActionForm);
@@ -61,6 +68,10 @@ export class ApplicationForm extends BaseComponent implements OnInit {
 
   typeControl = new FormControl<string | null>('app');
   typesOptions = APPLICATION_TYPE_OPTIONS;
+  categoryControl = new FormControl<number>(NO_CATEGORY, { nonNullable: true });
+  categoryOptions: WritableSignal<TOption<number>[]> = signal([
+    { value: NO_CATEGORY, viewValue: 'form.application.category.none' },
+  ]);
   type: WritableSignal<TApplicationType> = signal<TApplicationType>('app');
   initialIconValue: WritableSignal<TApplicationIconFormValue | null> =
     signal<TApplicationIconFormValue | null>(null);
@@ -68,8 +79,31 @@ export class ApplicationForm extends BaseComponent implements OnInit {
   iconFormValue: TApplicationIconFormValue | null = null;
   applicationFormValue: TApplicationFormValue | null = null;
 
+  // An APK of an existing app is saved as its new version, the app category is not changed
+  private readonly categoryLock = effect(() => {
+    if (this.apkForm()?.existingAppFound()) {
+      this.categoryControl.disable({ emitEvent: false });
+    } else {
+      this.categoryControl.enable({ emitEvent: false });
+    }
+  });
+
   ngOnInit(): void {
+    this.applicationService
+      .getCategories()
+      .pipe(this.untilDestroyed())
+      .subscribe((categories) => {
+        this.categoryOptions.update((options) => [
+          ...options,
+          ...categories.map(({ id, name }) => ({
+            value: id,
+            viewValue: `application.category.${name}`,
+          })),
+        ]);
+      });
+
     if (this.initialValue()) {
+      this.categoryControl.setValue(this.initialValue()!.categoryId ?? NO_CATEGORY);
       this.typeControl.setValue(this.initialValue()!.type);
       this.typeControl.disable();
       this.type.set(this.initialValue()!.type as TApplicationType);
@@ -81,6 +115,10 @@ export class ApplicationForm extends BaseComponent implements OnInit {
       });
       this.iconFormValue = this.initialIconValue();
     }
+
+    this.categoryControl.valueChanges
+      .pipe(this.untilDestroyed())
+      .subscribe(() => this.emitFormChange());
 
     this.typeControl.valueChanges.pipe(this.untilDestroyed()).subscribe(() => {
       const type = (this.typeControl.value ?? 'app') as TApplicationType;
@@ -98,6 +136,9 @@ export class ApplicationForm extends BaseComponent implements OnInit {
 
   onUploadSuccess(result: TFileUploadResult): void {
     this.iconForm()?.setShowIcon(result.application?.showIcon ?? true);
+    if (result.application) {
+      this.categoryControl.setValue(result.application.categoryId ?? NO_CATEGORY);
+    }
   }
 
   onApplicationFormChange($event: TApplicationFormValue | null): void {
@@ -146,6 +187,7 @@ export class ApplicationForm extends BaseComponent implements OnInit {
       ...this.getEditedRecordFields(),
       ...this.applicationFormValue,
       ...iconData,
+      categoryId: this.categoryControl.value || null,
     };
 
     this.formChange.emit(formValue);

@@ -35,6 +35,7 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.SelectKey;
 import org.apache.ibatis.annotations.Update;
 import com.hmdm.persistence.domain.Application;
+import com.hmdm.persistence.domain.ApplicationCategory;
 
 public interface ApplicationMapper {
 
@@ -131,8 +132,8 @@ public interface ApplicationMapper {
             "ORDER BY applications.name"})
     List<Application> getAllApplicationsByUrl(@Param("customerId") int customerId, @Param("url") String url);
 
-    @Insert({"INSERT INTO applications (name, pkg, showIcon, useKiosk, system, customerId, runAfterInstall, runAtBoot, type, iconText, iconId, intent) " +
-            "VALUES (#{name}, #{pkg}, #{showIcon}, #{useKiosk}, #{system}, #{customerId}, #{runAfterInstall}, #{runAtBoot}, #{type}, #{iconText}, #{iconId}, #{intent})"})
+    @Insert({"INSERT INTO applications (name, pkg, showIcon, useKiosk, system, customerId, runAfterInstall, runAtBoot, type, iconText, iconId, intent, categoryId) " +
+            "VALUES (#{name}, #{pkg}, #{showIcon}, #{useKiosk}, #{system}, #{customerId}, #{runAfterInstall}, #{runAtBoot}, #{type}, #{iconText}, #{iconId}, #{intent}, #{categoryId})"})
     @SelectKey( statement = "SELECT currval('applications_id_seq')", keyColumn = "id", keyProperty = "id", before = false, resultType = int.class )
     void insertApplication(Application application);
 
@@ -144,7 +145,7 @@ public interface ApplicationMapper {
     @Update({"UPDATE applications SET name=#{name}, pkg=#{pkg}, " +
             "showIcon=#{showIcon}, useKiosk=#{useKiosk}, system=#{system}, customerId=#{customerId}, " +
             "runAfterInstall = #{runAfterInstall}, runAtBoot = #{runAtBoot}, " +
-            "type = #{type}, iconText = #{iconText}, iconId = #{iconId}, intent = #{intent} " +
+            "type = #{type}, iconText = #{iconText}, iconId = #{iconId}, intent = #{intent}, categoryId = #{categoryId} " +
             "WHERE id=#{id}"})
     void updateApplication(Application application);
 
@@ -294,6 +295,10 @@ public interface ApplicationMapper {
     @Select({SELECT_BY_VERSION_BASE +
             "WHERE pkg = #{pkg}"})
     List<Application> findAllByPackageId(@Param("pkg") String pkg);
+
+    // Categories are common for all customers
+    @Select("SELECT id, name FROM applicationCategories ORDER BY id")
+    List<ApplicationCategory> getApplicationCategories();
 
     @Select({SELECT_BASE +
             "WHERE applications.id = #{id}"})

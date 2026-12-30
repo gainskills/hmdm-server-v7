@@ -3057,4 +3057,141 @@
         <rollback>DROP INDEX CONCURRENTLY IF EXISTS users_customerid_idx;</rollback>
     </changeSet>
 
+    <changeSet id="21.12.26-12:00" author="max77" context="common">
+        <comment>#30336: permissive mode at first start and applications run at first start</comment>
+        <sql>
+            ALTER TABLE configurations ADD COLUMN permissiveFirstStart BOOLEAN;
+            -- Any registered application can be run at first start, not only the configuration applications
+            CREATE TABLE configurationFirstStartApps (
+            configurationId INT NOT NULL REFERENCES configurations(id) ON DELETE CASCADE,
+            applicationId INT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+            PRIMARY KEY (configurationId, applicationId)
+            );
+        </sql>
+        <rollback>
+            DROP TABLE configurationFirstStartApps;
+            ALTER TABLE configurations DROP COLUMN permissiveFirstStart;
+        </rollback>
+    </changeSet>
+
+    <changeSet id="24.12.26-12:00" author="max77" context="common">
+        <comment>#30373: onboarding wizard at first login, completed or refused once per customer</comment>
+        <sql>
+            ALTER TABLE customers ADD COLUMN onboardingCompleted BOOLEAN NOT NULL DEFAULT FALSE;
+            -- Customers already managing devices don't need the onboarding
+            UPDATE customers SET onboardingCompleted = TRUE
+            WHERE EXISTS (SELECT 1 FROM devices WHERE devices.customerId = customers.id AND devices.lastUpdate > 0);
+        </sql>
+        <rollback>
+            ALTER TABLE customers DROP COLUMN onboardingCompleted;
+        </rollback>
+    </changeSet>
+
+    <changeSet id="24.12.26-13:00" author="max77" context="common">
+        <comment>Application categories: groups of platform-specific apps having the same purpose</comment>
+        <sql>
+            -- The name is a part of the localization key: application.category.NAME
+            CREATE TABLE applicationCategories (
+            id SERIAL PRIMARY KEY,
+            name VARCHAR(50) NOT NULL UNIQUE
+            );
+            INSERT INTO applicationCategories (name) VALUES
+                ('camera'), ('browser'), ('phone'), ('contacts'), ('messaging'), ('gallery'), ('email'), ('calendar'), ('calculator'), ('clock'), ('files'), ('notes');
+            -- NULL: no category
+            ALTER TABLE applications ADD COLUMN categoryId INT REFERENCES applicationCategories(id) ON DELETE SET NULL;
+            -- For new installations, the same is done in install/sql/hmdm_init.*.sql
+            UPDATE applications SET categoryId = c.id
+            FROM applicationCategories c
+            INNER JOIN (VALUES
+                ('camera', 'com.android.camera'), ('camera', 'com.android.camera2'), ('camera', 'com.huawei.camera'), ('camera', 'org.codeaurora.snapcam'), ('camera', 'com.mediatek.camera'), ('camera', 'com.sec.android.camera'), ('camera', 'com.sec.android.app.camera'), ('camera', 'com.hmdglobal.app.camera'), ('camera', 'com.hmdglobal.camera2'), ('camera', 'com.google.android.GoogleCamera'),
+                ('browser', 'com.android.browser'), ('browser', 'com.android.chrome'), ('browser', 'com.sec.android.app.browser'), ('browser', 'com.sec.android.app.sbrowser'),
+                ('phone', 'com.android.dialer'), ('phone', 'com.google.android.dialer'), ('phone', 'com.samsung.android.dialer'), ('phone', 'com.sec.phone'),
+                ('contacts', 'com.android.contacts'), ('contacts', 'com.google.android.contacts'), ('contacts', 'com.samsung.android.app.contacts'),
+                ('messaging', 'com.android.mms'), ('messaging', 'com.google.android.apps.messaging'), ('messaging', 'com.samsung.android.messaging'),
+                ('gallery', 'com.android.gallery3d'), ('gallery', 'com.sec.android.gallery3d'), ('gallery', 'com.google.android.apps.photos'), ('gallery', 'com.miui.gallery'),
+                ('email', 'com.android.email'), ('email', 'com.google.android.gm'),
+                ('calendar', 'com.samsung.android.calendar'), ('calendar', 'com.google.android.calendar'),
+                ('calculator', 'com.android.calculator2'), ('calculator', 'com.google.android.calculator'), ('calculator', 'com.sec.android.app.popupcalculator'),
+                ('clock', 'com.android.deskclock'), ('clock', 'com.google.android.deskclock'), ('clock', 'com.sec.android.app.clockpackage'),
+                ('files', 'com.sec.android.app.myfiles'), ('files', 'com.google.android.apps.nbu.files'), ('files', 'com.huaqin.filemanager'),
+                ('notes', 'com.samsung.android.app.memo'), ('notes', 'com.samsung.android.app.notes'), ('notes', 'com.miui.notes')
+            ) AS defaults(category, pkg) ON defaults.category = c.name
+            WHERE applications.pkg = defaults.pkg;
+        </sql>
+        <rollback>
+            ALTER TABLE applications DROP COLUMN categoryId;
+            DROP TABLE applicationCategories;
+        </rollback>
+    </changeSet>
+
+    <changeSet id="25.12.26-12:00" author="max77" context="common">
+        <comment>#30373: onboarding wizard at first login of each user, not once per customer</comment>
+        <sql>
+            ALTER TABLE users ADD COLUMN onboardingCompleted BOOLEAN NOT NULL DEFAULT FALSE;
+            -- Existing users are not new if someone has already logged in to their account;
+            -- in a new installation nobody has, so the default admin gets the wizard
+            UPDATE users SET onboardingCompleted = TRUE
+            WHERE EXISTS (SELECT 1 FROM customers WHERE customers.id = users.customerId AND customers.lastLoginTime IS NOT NULL);
+            ALTER TABLE customers DROP COLUMN onboardingCompleted;
+        </sql>
+        <rollback>
+            ALTER TABLE customers ADD COLUMN onboardingCompleted BOOLEAN NOT NULL DEFAULT FALSE;
+            UPDATE customers SET onboardingCompleted = TRUE
+            WHERE EXISTS (SELECT 1 FROM users WHERE users.customerId = customers.id AND users.onboardingCompleted);
+            ALTER TABLE users DROP COLUMN onboardingCompleted;
+        </rollback>
+    </changeSet>
+
+    <changeSet id="25.12.26-20:00" author="max77" context="common">
+        <comment>#30373: onboarding wizard at login of any user having no devices, existing users included</comment>
+        <sql>
+            -- From now on, set only if the user refuses the wizard ("don't open again")
+            UPDATE users SET onboardingCompleted = FALSE;
+        </sql>
+        <rollback></rollback>
+    </changeSet>
+
+    <changeSet id="26.12.26-15:00" author="max77" context="common">
+        <comment>#30373: configurations set up by the onboarding wizard, by account and wizard option</comment>
+        <sql>
+            -- Options: launcher (limited desktop), default (background mode), kiosk_native, kiosk_web
+            CREATE TABLE wizardConfigurations (
+            customerId INT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+            wizardOption VARCHAR(20) NOT NULL,
+            configurationId INT NOT NULL REFERENCES configurations(id) ON DELETE CASCADE,
+            PRIMARY KEY (customerId, wizardOption)
+            );
+            -- Default configurations of the main account.
+            -- For new installations, the same is done in install/sql/hmdm_init.*.sql
+            INSERT INTO wizardConfigurations (customerId, wizardOption, configurationId)
+            SELECT configurations.customerId, options.name, configurations.id
+            FROM (VALUES ('launcher', 1), ('default', 3), ('kiosk_native', 4), ('kiosk_web', 5)) AS options(name, configurationId)
+            INNER JOIN configurations ON configurations.id = options.configurationId
+            WHERE configurations.customerId = 1;
+            -- Existing accounts: the origin of the copies isn't stored, so they are found by the name
+            INSERT INTO wizardConfigurations (customerId, wizardOption, configurationId)
+            SELECT copies.customerId, wizard.wizardOption, MIN(copies.id)
+            FROM wizardConfigurations wizard
+            INNER JOIN configurations originals ON originals.id = wizard.configurationId
+            INNER JOIN configurations copies ON copies.name = originals.name AND copies.customerId != originals.customerId
+            GROUP BY copies.customerId, wizard.wizardOption;
+        </sql>
+        <rollback>
+            DROP TABLE wizardConfigurations;
+        </rollback>
+    </changeSet>
+
+    <changeSet id="29.12.26-12:00" author="max77" context="common">
+        <comment>#30373: the generic phone service belongs to the phone category, as the other phone apps</comment>
+        <sql>
+            -- For new installations, the same is done in install/sql/hmdm_init.*.sql
+            UPDATE applications SET categoryId = (SELECT id FROM applicationCategories WHERE name = 'phone')
+            WHERE pkg = 'com.android.phone' AND categoryId IS NULL;
+        </sql>
+        <rollback>
+            UPDATE applications SET categoryId = NULL
+            WHERE pkg = 'com.android.phone' AND categoryId = (SELECT id FROM applicationCategories WHERE name = 'phone');
+        </rollback>
+    </changeSet>
+
 </databaseChangeLog>

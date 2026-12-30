@@ -7,6 +7,7 @@ export type TCreateApplicationRequestBase = {
   showIcon: boolean;
   iconId?: number | null;
   iconText?: string | null;
+  categoryId?: number | null;
 };
 
 export type TCreateApplicationRequestApp = TCreateApplicationRequestBase & {

@@ -2,11 +2,15 @@ export type TApplicationDTO = {
   action: number;
   arch: string | null;
   bottom: boolean;
+  /** null: no category */
+  categoryId: number | null;
   common: boolean;
   commonApplication: boolean;
   configurations: any[];
   customerId: number;
   customerName: string;
+  /** The icon is shown by default, regardless of the configuration; only in the configuration's app list */
+  defaultShowIcon?: boolean;
   deletionProhibited: boolean;
   filePath: string | null;
   iconId: number | null;

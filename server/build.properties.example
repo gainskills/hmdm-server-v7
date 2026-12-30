@@ -4,7 +4,7 @@
 jdbc.url=jdbc:postgresql://localhost:5432/hmdm
 jdbc.driver=org.postgresql.Driver
 jdbc.username=hmdm
-jdbc.password=changeme
+jdbc.password=hmdm
 
 # A path to a base app directory to store internal data
 base.directory=C:/Projects/Tomcat11/work
@@ -13,7 +13,7 @@ base.directory=C:/Projects/Tomcat11/work
 files.directory=C:/Projects/Tomcat11/work/files
 
 # A base URL for deployment of this build
-base.url=http://localhost:8080
+base.url=http://localhost:9090
 
 # A usage scenario:
 # shared: the application hosts data for multiple customers
@@ -49,7 +49,7 @@ auth.class=Local
 # Native is a Tomcat native session storage, which might be faster but won't work in plugins
 # delivered as WAR files. If third party plugins are used, set this parameter to Db
 # (Notice: letter case matters!
-session.class=Db
+session.class=Native
 
 # An ID of a record in userroles DB table representing an ORG_ADMIN role
 # Do not change this!
