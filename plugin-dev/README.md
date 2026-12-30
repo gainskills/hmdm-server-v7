@@ -5,11 +5,11 @@
 1. Run the plugin generator from the `plugin-dev` directory:
    - Linux / macOS: `./create-plugin-simple.sh` (requires `perl`)
    - Windows: `create-plugin-simple.bat`
-2. Answer the questions: plugin identifier, description, name, icon, whether the plugin has an action
+2. Answer the questions: plugin identifier, description, name, icon, packaging type, whether the plugin has an action
    for a device and a settings page, whether a separate settings permission is required, and the port
    for development.
 3. The script creates the plugin in `plugins/<id>` from the template `templates/simple`
-   and adds it to `plugins/pom.xml` and `server/pom.xml` (before the `@@PLUGIN-GENERATOR` markers).
+   and adds it to `plugins/pom.xml` and `server/pom.xml` before the `@@PLUGIN-GENERATOR` markers (a dependency in `server/pom.xml` is only added for JAR packaging).
 4. Build the project:
    ```
    cd ..
@@ -75,21 +75,21 @@ Recommendation: use this approach for free and open source plugins.
 
 ## Plugin packaging options
 
-The plugin packaging option is managed by the `<packaging>` tag in the plugin's `pom.xml` file.
+The plugin packaging option is asked by the plugin generation script. Under the hood, it is managed by the `<packaging>` tag in the plugin's `pom.xml` file.
 
-- JAR (default)
-The plugin is included in the Headwind MDM WAR file. This option (used by default) is recommended for development purposes. 
-
-- WAR
+- WAR (default)
 The plugin is built as a standalone WAR file and accompanied by its XML config file. This option can be used to deliver plugins to your users.
+
+- JAR
+The plugin is included in the Headwind MDM WAR file. This option is mostly used for plugins developed by the Headwind MDM team.
 
 ## Building as WAR
 
 To build the plugin as WAR:
-- Remove the plugin dependency from `server/pom.xml`.
-- run the command
+- Check the plugin dependency in `server/pom.xml` and remove (comment) if exists.
+- run the command in the plugin directory:
 
-    mvn install -P war
+    mvn install
 	
 The target ZIP file (including the WAR file and the XML config, ready to be deployed in the `TOMCAT_HOME` directory) will appear in the `target` directory.
 

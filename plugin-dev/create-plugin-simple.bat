@@ -1,7 +1,7 @@
 <# : batch part, PowerShell skips it as a comment
 @echo off
 rem Creates a new Headwind MDM plugin from the template in templates\simple
-rem and adds it to plugins\pom.xml and server\pom.xml.
+rem and adds it to plugins\pom.xml and server\pom.xml (commented out for the war packaging).
 rem The batch part only starts PowerShell, the work is done by the PowerShell code below.
 setlocal
 set "HMDM_CREATE_PLUGIN_SCRIPT=%~f0"
@@ -91,6 +91,13 @@ while ($true) {
     Write-Host 'The icon id must contain only lowercase Latin letters, digits and underscores.'
 }
 
+while ($true) {
+    $PluginPackaging = (Read-Host 'Enter the plugin packaging option (defaults to war)').Trim().ToLower()
+    if ($PluginPackaging -eq '') { $PluginPackaging = 'war' }
+    if ($PluginPackaging -eq 'war' -or $PluginPackaging -eq 'jar') { break }
+    Write-Host 'The packaging option must be war or jar.'
+}
+
 $DeviceAction = Ask-YesNo 'Does the plugin have an action for a single device in the list?'
 
 $SettingsPermissionRequired = $false
@@ -130,6 +137,7 @@ Write-Host "  Identifier:                    $PluginId"
 Write-Host "  Description:                   $PluginDescription"
 Write-Host "  Name:                          $PluginName"
 Write-Host "  Icon:                          $PluginIcon"
+Write-Host "  Packaging:                     $PluginPackaging"
 Write-Host "  Action for a device:           $(YesNo $DeviceAction)"
 Write-Host "  Settings page:                 $(YesNo $HasSettings)"
 Write-Host "  Separate settings permission:  $(YesNo $SettingsPermissionRequired)"
@@ -159,6 +167,7 @@ $Placeholders = [ordered]@{
     '__PLUGIN_NAME__'          = $PluginName
     '__PLUGIN_DESCRIPTION__'   = $PluginDescription
     '__PLUGIN_ICON__'          = $PluginIcon
+    '__PLUGIN_PACKAGING__'     = $PluginPackaging
     '__DEV_PORT__'             = $DevPort
     '__CHANGESET_DATE__'       = (Get-Date -Format 'dd.MM.yyyy-HH\:mm')
     '__HAS_SETTINGS__'         = $(if ($HasSettings) { 'true' } else { 'false' })
@@ -233,7 +242,12 @@ function Add-BeforeMarker($file, $marker, $line) {
 }
 
 Add-BeforeMarker $PluginsPom 'modules' "<module>$PluginId</module>"
-Add-BeforeMarker $ServerPom 'dependencies' "<dependency><groupId>com.hmdm.plugin</groupId><artifactId>$PluginId</artifactId><version>0.1.0</version><scope>runtime</scope></dependency>"
+$ServerDependency = "<dependency><groupId>com.hmdm.plugin</groupId><artifactId>$PluginId</artifactId><version>0.1.0</version><scope>runtime</scope></dependency>"
+# A WAR plugin is deployed separately, so its dependency is not active
+if ($PluginPackaging -eq 'war') {
+    $ServerDependency = "<!-- $ServerDependency -->"
+}
+Add-BeforeMarker $ServerPom 'dependencies' $ServerDependency
 
 Write-Host ''
 Write-Host "The plugin is created: $PluginDir"

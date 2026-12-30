@@ -298,7 +298,7 @@ The recommended browser for debugging the front-end is **Chrome**.
 Install the dependencies (need to run only at first start):
 
 ```
-cd server/src/main/web
+cd server\src\main\web
 pnpm install
 ```
 
@@ -317,3 +317,4 @@ mkdir C:\Tools\ChromeDev
 
 Once done, open `http://localhost:4200` and use the Chrome developer console to trace TypeScript errors.
 
+Notice: in debug mode, the web panel will contain the core module only (no plugins). See [this document](FRONTEND_DEV_GUIDE.md) on how to connect plugins (generally, you don't need them when debugging the core module).
