@@ -1,0 +1,18 @@
+<hmdm-dialog-template [title]="'wizard.enrolled.title' | translate">
+  <div class="enrolled">
+    <mat-icon class="enrolled-picture">check_circle</mat-icon>
+    <div class="enrolled-text">
+      <p>{{ 'wizard.enrolled.text' | translate }}</p>
+      <dl class="enrolled-summary">
+        @for (item of summary; track item.label) {
+          <dt>{{ item.label | translate }}</dt>
+          <dd>{{ item.value }}</dd>
+        }
+      </dl>
+    </div>
+  </div>
+
+  <div class="dialog-actions" dialog-actions>
+    <button matButton="filled" (click)="onSave()">{{ 'button.close' | translate }}</button>
+  </div>
+</hmdm-dialog-template>

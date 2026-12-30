@@ -55,6 +55,7 @@ import org.mybatis.guice.transactional.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.hmdm.persistence.domain.Application;
+import com.hmdm.persistence.domain.ApplicationCategory;
 import com.hmdm.persistence.domain.Customer;
 import com.hmdm.persistence.mapper.ApplicationMapper;
 import com.hmdm.security.SecurityContext;
@@ -656,6 +657,13 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
         }
     }
 
+    /**
+     * <p>Gets the application categories (common for all customers).</p>
+     */
+    public List<ApplicationCategory> getApplicationCategories() {
+        return this.mapper.getApplicationCategories();
+    }
+
     public List<Application> getAllAdminApplicationsByValue(String value) {
         if (SecurityContext.get().isSuperAdmin()) {
             return getList(customerId -> this.mapper.getAllAdminApplicationsByValue("%" + value + "%"));
@@ -681,6 +689,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
                 newCommonApplication.setShowIcon(application.getShowIcon());
                 newCommonApplication.setUseKiosk(application.getUseKiosk());
                 newCommonApplication.setSystem(application.isSystem());
+                newCommonApplication.setCategoryId(application.getCategoryId());
                 newCommonApplication.setCustomerId(newAppCustomer.getId());
                 newCommonApplication.setLatestVersion(null);
 
@@ -1165,6 +1174,11 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
             if (pos >= 0) {
 
                 final String relativeFilePath = currentApplicationUrl.substring(pos + 1);
+                // #30611: don't move files from outside of the customer's directory
+                if (FileUtil.hasParentSegment(relativeFilePath)) {
+                    log.warn("Unsafe application URL: {}", currentApplicationUrl);
+                    return null;
+                }
                 final File newCustomerFilesBaseDir = new File(this.filesDirectory, newAppCustomer.getFilesDir());
 
                 final File currentAppFile = new File(this.filesDirectory, relativeFilePath);

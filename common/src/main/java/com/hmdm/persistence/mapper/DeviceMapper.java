@@ -65,6 +65,13 @@ public interface DeviceMapper {
 
     Device getDeviceByOldNumber(@Param("number") String number);
 
+    // Numbers of all customers' devices: a device number is unique within the server.
+    // Old numbers are in use until the device gets the new one
+    @Select({"SELECT number FROM devices WHERE LEFT(number, LENGTH(#{prefix})) = #{prefix} " +
+            "UNION " +
+            "SELECT oldNumber FROM devices WHERE LEFT(oldNumber, LENGTH(#{prefix})) = #{prefix}"})
+    List<String> getDeviceNumbersByPrefix(@Param("prefix") String prefix);
+
     Device getDeviceByNumberIgnoreCase(@Param("number") String number);
 
     Device getDeviceByImeiOrSerial(@Param("number") String number);

@@ -2,6 +2,7 @@ package com.hmdm.notification.guice.module;
 
 import com.google.inject.AbstractModule;
 import com.google.inject.name.Names;
+import com.hmdm.util.PasswordUtil;
 import org.apache.activemq.broker.BrokerService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,6 +10,8 @@ import org.slf4j.LoggerFactory;
 import jakarta.servlet.ServletContext;
 
 public class NotificationMqttConfigModule extends AbstractModule {
+
+    private static final Logger log = LoggerFactory.getLogger(NotificationMqttConfigModule.class);
 
     /**
      * <p>A context for module execution.</p>
@@ -50,7 +53,15 @@ public class NotificationMqttConfigModule extends AbstractModule {
         );
 
         String mqttAdminPassword = context.getInitParameter("mqtt.admin.password");
-        if (mqttAdminPassword == null) {
+        boolean external = mqttExternal.equals("1") || mqttExternal.equalsIgnoreCase("true");
+        if (!external && (mqttAdminPassword == null || mqttAdminPassword.isEmpty())) {
+            // The embedded broker and its only admin client run in this application,
+            // so a random password generated at each start is sufficient
+            mqttAdminPassword = PasswordUtil.generateToken();
+        } else if (mqttAdminPassword == null) {
+            // Legacy default, kept to avoid breaking existing setups with an external broker
+            log.warn("mqtt.admin.password is not set, using the insecure default password for the external MQTT server. " +
+                    "Please change the password on the MQTT server and set mqtt.admin.password");
             mqttAdminPassword = "dd3V5YDkrX";
         }
         this.bindConstant().annotatedWith(Names.named("mqtt.admin.password")).to(mqttAdminPassword);

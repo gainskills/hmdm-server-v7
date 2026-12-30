@@ -43,6 +43,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.hmdm.persistence.UnsecureDAO;
 import com.hmdm.util.CryptoUtil;
+import com.hmdm.util.FileUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.GET;
@@ -363,6 +364,10 @@ public class QRCodeResource {
             String urlPath = url.getPath();
             int index = urlPath.indexOf("/files/", 0) + "/files/".length();
             String path = urlPath.substring(index);
+            // #30611: don't read files outside of the files directory
+            if (FileUtil.hasParentSegment(path)) {
+                throw new FileNotFoundException("Unsafe application URL: " + apkUrl);
+            }
             File file = new File(String.format("%s/%s", this.filesDirectory, path));
             if (file.exists()) {
                 try (InputStream input = new FileInputStream(file)) {

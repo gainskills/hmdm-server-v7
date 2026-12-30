@@ -26,7 +26,7 @@
     <modelVersion>4.0.0</modelVersion>
     <artifactId>server</artifactId>
     <packaging>war</packaging>
-    <version>7.07.1</version>
+    <version>7.08.1</version>
     <name>MDM Server</name>
 
     <parent>
@@ -76,8 +76,8 @@
         <dependency><groupId>com.hmdm.plugin</groupId><artifactId>audit</artifactId><version>0.1.0</version><scope>runtime</scope></dependency>
         <dependency><groupId>com.hmdm.plugin</groupId><artifactId>deviceinfo</artifactId><version>0.1.1</version><scope>runtime</scope></dependency>
         <dependency><groupId>com.hmdm.plugin</groupId><artifactId>devicelog</artifactId><version>0.1.2</version><scope>runtime</scope></dependency>
-        <dependency><groupId>com.hmdm.plugin</groupId><artifactId>messaging</artifactId><version>0.1.0</version><scope>runtime</scope></dependency>
-        <dependency><groupId>com.hmdm.plugin</groupId><artifactId>push</artifactId><version>0.1.1</version><scope>runtime</scope></dependency>
+        <dependency><groupId>com.hmdm.plugin</groupId><artifactId>messaging</artifactId><version>0.1.1</version><scope>runtime</scope></dependency>
+        <dependency><groupId>com.hmdm.plugin</groupId><artifactId>push</artifactId><version>0.1.2</version><scope>runtime</scope></dependency>
         <dependency><groupId>com.hmdm.plugin</groupId><artifactId>xtra</artifactId><version>0.1.0</version><scope>runtime</scope></dependency>
         <!-- @@PLUGIN-GENERATOR: dependencies@@ -->
 

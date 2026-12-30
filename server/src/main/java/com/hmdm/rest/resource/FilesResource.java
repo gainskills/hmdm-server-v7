@@ -228,6 +228,11 @@ public class FilesResource {
                     SecurityContext.get().getCurrentUserName());
             return Response.PERMISSION_DENIED();
         }
+        // #30607: the path is stored for external files too, and is used when the file becomes non-external
+        if (!FileUtil.isSafePath(uploadedFile.getFilePath())) {
+            logger.error("Attempt to save a file with unsafe path: " + uploadedFile.getFilePath());
+            return Response.PERMISSION_DENIED();
+        }
         if (uploadedFile.getId() == null) {
             if (!uploadedFile.isExternal()) {
                 return createFileInternal(uploadedFile);
@@ -262,6 +267,11 @@ public class FilesResource {
             uploadedFile.setFilePath(fname);
         }
         final String fileName = fname;
+        // #30610: the web panel update files can't be created by users
+        if (FileUtil.isReservedFileName(uploadedFile.getFilePath())) {
+            logger.error("Attempt to create a file with reserved name: " + uploadedFile.getFilePath());
+            return Response.PERMISSION_DENIED();
+        }
 
         return SecurityContext.get().getCurrentUser().map(u -> {
             Customer customer = customerDAO.findById(u.getCustomerId());
@@ -322,7 +332,22 @@ public class FilesResource {
             }
             uploadedFile.setCustomerId(dbFile.getCustomerId());
             if (!uploadedFile.isExternal()) {
-                if (!StringUtil.isEmpty(uploadedFile.getTmpPath())) {
+                // #30607: an unsafe path could be stored before it was checked for external files
+                if (!FileUtil.isSafePath(dbFile.getFilePath())) {
+                    logger.error("Attempt to update a file with unsafe stored path: " + dbFile.getFilePath());
+                    return Response.PERMISSION_DENIED();
+                }
+                // #30610: neither replace the content of the web panel update files nor rename a file to them;
+                // checked before the old file is deleted
+                boolean replaced = !StringUtil.isEmpty(uploadedFile.getTmpPath());
+                boolean renamed = !dbFile.getFilePath().equals(uploadedFile.getFilePath());
+                if (replaced && FileUtil.isReservedFileName(dbFile.getFilePath()) ||
+                        renamed && FileUtil.isReservedFileName(uploadedFile.getFilePath())) {
+                    logger.error("Attempt to update a file with reserved name: {} -> {}",
+                            dbFile.getFilePath(), uploadedFile.getFilePath());
+                    return Response.PERMISSION_DENIED();
+                }
+                if (replaced) {
                     // Only an uploaded temp file may replace the content; checked before the old file is deleted
                     if (!FileUtil.isUploadedTmpFile(uploadedFile.getTmpPath(), System.getProperty("java.io.tmpdir"))) {
                         logger.error("Attempt to update a file with unsafe tmp path: " + uploadedFile.getTmpPath());
@@ -343,7 +368,7 @@ public class FilesResource {
                         return Response.INTERNAL_ERROR();
                     }
                 }
-                if (!dbFile.getFilePath().equals(uploadedFile.getFilePath())) {
+                if (renamed) {
                     if (!FileUtil.isSafePath(uploadedFile.getFilePath())) {
                         logger.error("Attempt to move a file to unsafe path: " + uploadedFile.getFilePath());
                         return Response.PERMISSION_DENIED();
@@ -659,6 +684,7 @@ public class FilesResource {
                     dbAppCopy.setSystem(dbApp.isSystem());
                     dbAppCopy.setName(dbApp.getName());
                     dbAppCopy.setPkg(dbApp.getPkg());
+                    dbAppCopy.setCategoryId(dbApp.getCategoryId());
 
                     result.setApplication(dbAppCopy);
                 }

@@ -130,4 +130,15 @@
         </rollback>
     </changeSet>
 
+    <changeSet id="plugin-push-22.12.2026-12:00" author="max77" context="common">
+        <comment>#30608: the read-only Observer role (id=100) must not send messages to devices by default</comment>
+        <sql>
+            DELETE FROM userRolePermissions WHERE roleId=100 AND permissionId=(SELECT id FROM permissions WHERE name='plugin_push_send');
+        </sql>
+        <rollback>
+            INSERT INTO userRolePermissions (roleId, permissionId)
+            SELECT 100, id FROM permissions WHERE name='plugin_push_send';
+        </rollback>
+    </changeSet>
+
 </databaseChangeLog>

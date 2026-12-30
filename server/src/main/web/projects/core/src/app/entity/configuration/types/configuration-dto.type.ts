@@ -45,6 +45,9 @@ export type TConfigurationDTO = {
   newServerUrl: string | null;
   lockSafeSettings: boolean | null;
   permissive: boolean;
+  // #30336: first start settings
+  permissiveFirstStart: boolean | null;
+  firstStartAppIds: number[] | null;
   kioskExit: boolean;
   showWifi: boolean;
   mainAppId: number | null;

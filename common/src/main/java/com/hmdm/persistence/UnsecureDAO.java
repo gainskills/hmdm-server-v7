@@ -43,7 +43,6 @@ import org.slf4j.LoggerFactory;
 import jakarta.inject.Named;
 import java.io.File;
 import java.util.*;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -241,6 +240,11 @@ public class UnsecureDAO {
         return dbConfiguration;
     }
 
+    // #30336: packages of applications run at first start
+    public List<String> getFirstStartAppPackages(Integer configurationId) {
+        return this.configurationMapper.getFirstStartAppPackages(configurationId);
+    }
+
     public Settings getSettings(int customerId) {
         return this.settingsMapper.getSettings(customerId);
     }
@@ -302,71 +306,6 @@ public class UnsecureDAO {
 
     public Configuration getConfigurationByQRCodeKey(String id) {
         return this.configurationMapper.getConfigurationByQRCodeKey(id);
-    }
-
-    private static final Function<ApplicationSetting, String> appSettingMapKeyGenerator = (s) -> s.getApplicationPkg() + "," + s.getName();
-
-
-    @Transactional
-    public void saveDeviceApplicationSettings(Device dbDevice,
-                                              List<ApplicationSetting> applicationSettings) {
-
-        final Map<String, ApplicationSetting> dbDeviceAppSettingsMapping
-                = this.applicationSettingDAO.getApplicationSettingsByDeviceId(dbDevice.getId())
-                .stream()
-                .collect(Collectors.toMap(appSettingMapKeyGenerator, s -> s, (r1, r2) -> r1));
-
-        final Map<String, ApplicationSetting> appSettingsMapping
-                = applicationSettings
-                .stream()
-                .filter(s -> s.getValue() != null && !s.getValue().trim().isEmpty())
-                .collect(Collectors.toMap(appSettingMapKeyGenerator, s -> s, (r1, r2) -> r1));
-
-        List<ApplicationSetting> mergedApplicationSettings = new ArrayList<>();
-
-        dbDeviceAppSettingsMapping.values().forEach(dbSetting -> {
-            final String dbSettingKey = appSettingMapKeyGenerator.apply(dbSetting);
-            if (appSettingsMapping.containsKey(dbSettingKey)) {
-                final ApplicationSetting appSetting = appSettingsMapping.get(dbSettingKey);
-                if (appSetting.getLastUpdate() < dbSetting.getLastUpdate()) {
-                    mergedApplicationSettings.add(dbSetting);
-                } else {
-                    mergedApplicationSettings.add(appSetting);
-                }
-            } else {
-                mergedApplicationSettings.add(dbSetting);
-            }
-        });
-
-        final Map<String, Application> appsMapping = this.applicationMapper.getAllApplications(dbDevice.getCustomerId())
-                .stream()
-                .collect(Collectors.toMap(Application::getPkg, a -> a, (r1, r2) -> r1));
-
-        appSettingsMapping.values().forEach(appSetting -> {
-            final String appSettingKey = appSettingMapKeyGenerator.apply(appSetting);
-            if (!dbDeviceAppSettingsMapping.containsKey(appSettingKey)) {
-                mergedApplicationSettings.add(appSetting);
-            }
-        });
-
-        mergedApplicationSettings.forEach(appSetting -> {
-            if (appSetting.getApplicationId() == null) {
-                if (appsMapping.containsKey(appSetting.getApplicationPkg())) {
-                    appSetting.setApplicationId(appsMapping.get(appSetting.getApplicationPkg()).getId());
-                } else {
-                    // TODO : Log a warning on unknown package ID
-                }
-            }
-        });
-
-        this.deviceMapper.deleteDeviceApplicationSettings(dbDevice.getId());
-        if (!mergedApplicationSettings.isEmpty()) {
-            final List<ApplicationSetting> validSettings = mergedApplicationSettings
-                    .stream()
-                    .filter(appSetting -> appSetting.getApplicationId() != null)
-                    .collect(Collectors.toList());
-            this.deviceMapper.insertDeviceApplicationSettings(dbDevice.getId(), validSettings);
-        }
     }
 
     /**

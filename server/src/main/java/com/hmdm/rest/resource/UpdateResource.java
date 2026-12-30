@@ -63,7 +63,6 @@ public class UpdateResource {
     private APKFileAnalyzer apkFileAnalyzer;
 
     private static final Logger logger = LoggerFactory.getLogger(UpdateResource.class);
-    private static final String WEB_MANIFEST_FILE_NAME = "hmdm_web_update_manifest.txt";
 
     public UpdateResource() {
     }
@@ -278,7 +277,7 @@ public class UpdateResource {
 
     private void createWebManifest(UpdateEntry app) throws IOException {
         File appFile = new File(filesDirectory, getFileNameFromUrl(app.getUrl()));
-        File manifestFile = new File(filesDirectory, WEB_MANIFEST_FILE_NAME);
+        File manifestFile = new File(filesDirectory, FileUtil.WEB_MANIFEST_FILE_NAME);
         if (manifestFile.exists()) {
             manifestFile.delete();
         }

@@ -30,6 +30,8 @@ import com.hmdm.persistence.domain.User;
 import com.hmdm.rest.json.Response;
 import com.hmdm.security.SecurityContext;
 import com.hmdm.service.EmailService;
+import com.hmdm.session.IHmdmSession;
+import com.hmdm.session.IHmdmSessionProvider;
 import com.hmdm.util.PasswordUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -43,7 +45,9 @@ import org.slf4j.LoggerFactory;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.*;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import java.util.Optional;
 
@@ -58,6 +62,7 @@ public class PasswordResetResource {
     private CommonDAO commonDAO;
     private UnsecureDAO unsecureDAO;
     private EmailService emailService;
+    private IHmdmSessionProvider sessionProvider;
 
     // A password recovery link sent by email is valid for 24 hours
     private static final long RECOVERY_TOKEN_TTL_MS = 24 * 3600 * 1000L;
@@ -73,11 +78,13 @@ public class PasswordResetResource {
      */
     @Inject
     public PasswordResetResource(CommonDAO commonDAO, UnsecureDAO unsecureDAO, EmailService emailService,
-                                 @Named("base.url") String baseUrl) {
+                                 @Named("base.url") String baseUrl,
+                                 @Named("session.class") IHmdmSessionProvider sessionProvider) {
         this.commonDAO = commonDAO;
         this.unsecureDAO = unsecureDAO;
         this.emailService = emailService;
         this.baseUrl = baseUrl;
+        this.sessionProvider = sessionProvider;
     }
 
     // =================================================================================================================
@@ -123,7 +130,7 @@ public class PasswordResetResource {
     @Path("/reset")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    public Response updatePassword(User newData) {
+    public Response updatePassword(User newData, @Context HttpServletRequest req) {
         try {
             User user = unsecureDAO.findByPasswordResetToken(newData.getPasswordResetToken());
             if (user == null || isRecoveryTokenExpired(user)) {
@@ -136,6 +143,7 @@ public class PasswordResetResource {
             user.setPasswordReset(false);
             user.setPasswordResetToken(null);
             unsecureDAO.setUserNewPasswordUnsecure(user);
+            updateSessionAuthToken(req, user);
             return Response.OK(user);
         } catch (Exception e) {
             logger.error("Unexpected error when resetting the user password", e);
@@ -213,6 +221,23 @@ public class PasswordResetResource {
             logger.error("Unexpected error when requesting the password recovery for user " + username, e);
             return Response.INTERNAL_ERROR();
         }
+    }
+
+    /**
+     * <p>Keeps the session of the user who has just changed the password valid (#30813): a forced password change
+     * follows the login, and the web panel goes on with the session issued by that login. Other sessions keep the old
+     * auth token and are refused.</p>
+     */
+    private void updateSessionAuthToken(HttpServletRequest req, User user) {
+        IHmdmSession session = sessionProvider.getSession(req);
+        User sessionUser = session == null ? null : session.getUser();
+        // No session if the password is recovered by email; the browser may also have a session of another user
+        if (sessionUser == null || !user.getId().equals(sessionUser.getId())) {
+            return;
+        }
+        sessionUser.setAuthToken(user.getAuthToken());
+        sessionUser.setPasswordReset(false);
+        session.setUser(sessionUser);
     }
 
     /**

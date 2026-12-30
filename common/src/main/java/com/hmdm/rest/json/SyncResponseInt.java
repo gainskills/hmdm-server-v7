@@ -145,6 +145,11 @@ public interface SyncResponseInt {
 
     Boolean getPermissive();
 
+    // #30336: first start settings
+    Boolean getPermissiveFirstStart();
+
+    List<String> getFirstStartApps();
+
     Boolean getKioskExit();
 
     Boolean getShowWifi();

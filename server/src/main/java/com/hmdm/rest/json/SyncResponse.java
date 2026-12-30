@@ -129,6 +129,13 @@ public class SyncResponse implements Serializable, SyncResponseInt {
     @Schema(description = "Flag enabling permissive mode")
     private Boolean permissive;
 
+    // #30336: first start settings
+    @Schema(description = "Flag enabling permissive mode at first start")
+    private Boolean permissiveFirstStart;
+
+    @Schema(description = "Packages of applications to run at first start")
+    private List<String> firstStartApps;
+
     @Schema(description = "Flag enabling the kiosk exit button")
     private Boolean kioskExit;
 
@@ -827,6 +834,24 @@ public class SyncResponse implements Serializable, SyncResponseInt {
 
     public void setPermissive(Boolean permissive) {
         this.permissive = permissive;
+    }
+
+    @Override
+    public Boolean getPermissiveFirstStart() {
+        return permissiveFirstStart;
+    }
+
+    public void setPermissiveFirstStart(Boolean permissiveFirstStart) {
+        this.permissiveFirstStart = permissiveFirstStart;
+    }
+
+    @Override
+    public List<String> getFirstStartApps() {
+        return firstStartApps;
+    }
+
+    public void setFirstStartApps(List<String> firstStartApps) {
+        this.firstStartApps = firstStartApps;
     }
 
     @Override

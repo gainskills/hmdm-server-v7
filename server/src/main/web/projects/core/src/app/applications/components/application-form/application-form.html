@@ -6,6 +6,12 @@
       [options]="typesOptions"
     ></hmdm-selector>
 
+    <hmdm-selector
+      [label]="'form.application.category' | translate"
+      [formControl]="categoryControl"
+      [options]="categoryOptions()"
+    ></hmdm-selector>
+
     <mat-divider></mat-divider>
   </div>
 

@@ -1,0 +1,42 @@
+.enrolled {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  // Space below the dialog title
+  margin-top: 16px;
+
+  &-picture {
+    flex-shrink: 0;
+    width: 64px;
+    height: 64px;
+    font-size: 64px;
+    color: var(--mat-sys-success, #2e7d32);
+  }
+
+  &-text p {
+    margin: 0 0 16px;
+  }
+
+  &-summary {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px 16px;
+    margin: 0 0 16px;
+
+    dt {
+      opacity: 0.7;
+    }
+
+    dd {
+      margin: 0;
+      font-weight: 500;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}

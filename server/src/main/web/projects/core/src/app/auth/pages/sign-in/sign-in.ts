@@ -7,6 +7,7 @@ import { TAuthConfig } from '../../../shared/types/auth-config.type';
 import { AuthService } from '../../../shared/services/auth.service';
 import { SignInFormConfig } from '../../configuration/sign-in-form.config';
 import {TwoFactor} from '../two-factor/two-factor';
+import { OnboardingService } from '../../../onboarding/services/onboarding.service';
 
 @Component({
   selector: 'core-sign-in',
@@ -20,6 +21,7 @@ export class SignIn extends BaseComponent implements OnInit {
   private readonly router: Router = inject(Router);
   private readonly route: ActivatedRoute = inject(ActivatedRoute);
   private readonly rebrandingService = inject(RebrandingService);
+  private readonly onboardingService = inject(OnboardingService);
 
   readonly rebranding = this.rebrandingService.rebranding;
   formGroup = this.formConfig.getFormGroup();
@@ -54,5 +56,6 @@ export class SignIn extends BaseComponent implements OnInit {
     const returnUrl = this.route.snapshot.queryParams['returnUrl'];
     const safeReturnUrl = returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//') ? returnUrl : '/home';
     this.router.navigateByUrl(safeReturnUrl);
+    this.onboardingService.openWizardIfRequired();
   }
 }

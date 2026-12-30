@@ -129,7 +129,20 @@
       formControlName="lockSafeSettings"
       [label]="'form.configuration.settings.mdm.lock.safe.settings' | translate"
     ></hmdm-checkbox>
+
+    <!-- #30336: first start settings -->
+    <hmdm-checkbox
+      formControlName="permissiveFirstStart"
+      [label]="'form.configuration.settings.mdm.permissive.first.start' | translate"
+    ></hmdm-checkbox>
   </div>
+
+  <hmdm-selector
+    formControlName="firstStartAppIds"
+    [label]="'form.configuration.settings.mdm.first.start.apps' | translate"
+    [options]="allApplicationOptions()"
+    [multi]="true"
+  ></hmdm-selector>
 
   <div class="mdm-nokiosk">
     <hmdm-textarea-input

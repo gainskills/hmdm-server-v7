@@ -28,6 +28,8 @@ import java.io.*;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Locale;
 
 /**
  * <p>An utility class for managing the files on local file system.</p>
@@ -36,6 +38,9 @@ import java.nio.charset.StandardCharsets;
  */
 public final class FileUtil {
     private static final String TEMP_FILE_DELIMITER = "1111111";
+
+    /** A file in the files directory containing the path to the WAR to be installed by the update scripts. */
+    public static final String WEB_MANIFEST_FILE_NAME = "hmdm_web_update_manifest.txt";
 
     /**
      * <p>Constructs new <code>FileUtil</code> instance. This implementation does nothing.</p>
@@ -145,6 +150,10 @@ public final class FileUtil {
             filePath = String.format("%s/%s/%s/%s", filesDirectory, customer.getFilesDir(), localPath, fileName);
         }
         File file = new File(filePath.replace("/", File.separator));
+        // #30610: checked before FileExistsException, on which the callers delete the existing file
+        if (isReservedFileName(file.getPath())) {
+            throw new SecurityException("Reserved file name: " + file.getName());
+        }
         file.getParentFile().mkdirs();
 
         if (file.exists()) {
@@ -179,6 +188,10 @@ public final class FileUtil {
         }
         if (url.startsWith(prefix)) {
             final String path = url.substring(prefix.length());
+            // #30611: the URL is set by a user and must not lead outside of the customer's directory
+            if (hasParentSegment(path)) {
+                return null;
+            }
             return path.replace("/", File.separator);
         }
 
@@ -254,6 +267,33 @@ public final class FileUtil {
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(30000);
         return connection.getInputStream();
+    }
+
+    /**
+     * <p>Checks if the path contains a ".." segment. Unlike {@link #isSafePath(String)}, file names like
+     * <code>app..apk</code> are allowed.</p>
+     *
+     * @param path a path to check.
+     * @return <code>true</code> if the path contains a ".." segment; <code>false</code> otherwise.
+     */
+    public static boolean hasParentSegment(String path) {
+        return Arrays.asList(path.split("[/\\\\]")).contains("..");
+    }
+
+    /**
+     * <p>Checks if the file name is reserved for the web panel update (#30610): the update scripts install the WAR
+     * named in the manifest, so users must not create or replace the manifest and WAR files.</p>
+     *
+     * @param path a file name or a path to check.
+     * @return <code>true</code> if a user may not create a file with this name; <code>false</code> otherwise.
+     */
+    public static boolean isReservedFileName(String path) {
+        if (path == null) {
+            return false;
+        }
+        // File drops the trailing slashes, so "name.war/" is recognized too
+        final String name = new File(path).getName().toLowerCase(Locale.ROOT);
+        return name.equals(WEB_MANIFEST_FILE_NAME) || name.endsWith(".war");
     }
 
     public static boolean isSafePath(String path) {

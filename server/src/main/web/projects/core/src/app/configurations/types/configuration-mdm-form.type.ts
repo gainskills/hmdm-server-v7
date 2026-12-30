@@ -19,6 +19,9 @@ export type TConfigurationMDMFormValue = {
 
   //Not kiosk
   permissive: boolean;
+  // #30336: first start settings
+  permissiveFirstStart: boolean;
+  firstStartAppIds: number[];
   lockSafeSettings: boolean;
   allowedClasses: string;
 

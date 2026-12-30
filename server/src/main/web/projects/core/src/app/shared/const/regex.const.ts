@@ -5,4 +5,6 @@ export const REGEX = {
   specialChar: '^(?=.*[!@#$%^&*(),.?":{}|<>])[A-Za-z0-9!@#$%^&*(),.?":{}|<>]+$',
   filePath: '^(https?|file)://.+',
   apkUrl: '^(https?|file|market)://.+',
+  // These characters break the device URLs
+  deviceNumber: '^[^/?&]*$',
 };

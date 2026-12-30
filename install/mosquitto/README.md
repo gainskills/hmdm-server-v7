@@ -38,7 +38,7 @@ In the `hmdm` service: remove `31000:31000` from `ports` and add `mosquitto` und
 Mosquitto writes queued messages to disk every 10 seconds (`autosave_interval`) and on a normal shutdown. If it crashes, messages received since the last save are lost.
 Sessions of devices that stay offline longer than 30 days (`persistent_client_expiration`) are removed together with their queued messages.
 
-**3. Point Headwind at Mosquitto.** In Headwind's `ROOT.xml`, replace the `mqtt.server.uri` line with:
+**3. Point Headwind at Mosquitto.** In Headwind's `ROOT.xml`, set these parameters (edit the existing lines, do not add duplicates):
 ```xml
 <Parameter name="mqtt.server.uri" value="mosquitto:1883"/>
 <Parameter name="mqtt.external" value="1"/>

@@ -29,6 +29,7 @@ import com.hmdm.persistence.domain.ConfigurationFile;
 import org.apache.ibatis.annotations.*;
 import com.hmdm.persistence.domain.Application;
 import com.hmdm.persistence.domain.Configuration;
+import com.hmdm.rest.json.LookupItem;
 
 public interface ConfigurationMapper {
     @Select({"SELECT configurations.* " +
@@ -104,6 +105,7 @@ public interface ConfigurationMapper {
             "newServerUrl=#{newServerUrl}, " +
             "lockSafeSettings=#{lockSafeSettings}, " +
             "permissive=#{permissive}, " +
+            "permissiveFirstStart=#{permissiveFirstStart}, " +
             "kioskExit=#{kioskExit}, " +
             "showWifi=#{showWifi}, " +
             "gps=#{gps}, " +
@@ -237,4 +239,42 @@ public interface ConfigurationMapper {
 
     @Delete({"DELETE FROM configurationFiles WHERE configurationId = #{id}"})
     void removeConfigurationFilesById(@Param("id") Integer configurationId);
+
+    // #30336: applications run at first start
+    @Select({"SELECT applicationId FROM configurationFirstStartApps WHERE configurationId = #{id} ORDER BY applicationId"})
+    List<Integer> getFirstStartAppIds(@Param("id") Integer configurationId);
+
+    @Select({"SELECT applications.pkg FROM configurationFirstStartApps fsa " +
+            "INNER JOIN applications ON applications.id = fsa.applicationId " +
+            "WHERE fsa.configurationId = #{id} ORDER BY applications.id"})
+    List<String> getFirstStartAppPackages(@Param("id") Integer configurationId);
+
+    // Only applications of the configuration's customer or common (master customer) applications are accepted
+    @Insert({"<script>" +
+            "INSERT INTO configurationFirstStartApps (configurationId, applicationId) " +
+            "SELECT #{id}, applications.id FROM applications " +
+            "INNER JOIN customers ON customers.id = applications.customerId " +
+            "WHERE (applications.customerId = #{customerId} OR customers.master) AND applications.id IN " +
+            "<foreach item='appId' collection='appIds' open='(' separator=',' close=')'>#{appId}</foreach> " +
+            "ON CONFLICT DO NOTHING" +
+            "</script>"})
+    void insertFirstStartApps(@Param("id") Integer configurationId, @Param("customerId") Integer customerId,
+                              @Param("appIds") List<Integer> appIds);
+
+    @Delete({"DELETE FROM configurationFirstStartApps WHERE configurationId = #{id}"})
+    void removeFirstStartApps(@Param("id") Integer configurationId);
+
+    // Onboarding wizard options (name) with the account's configurations (id), only those available to the user
+    @Select({"SELECT wizard.configurationId AS id, wizard.wizardOption AS name " +
+            "FROM wizardConfigurations wizard " +
+            "INNER JOIN users ON users.id = #{userId} AND users.customerId = wizard.customerId " +
+            "WHERE users.allConfigAvailable OR EXISTS (SELECT 1 FROM userConfigurationAccess access " +
+            "WHERE access.configurationId = wizard.configurationId AND access.userId = users.id)"})
+    List<LookupItem> getWizardConfigurations(@Param("userId") int userId);
+
+    // The copy serves the same wizard options in the new account as the original does in its own account
+    @Insert({"INSERT INTO wizardConfigurations (customerId, wizardOption, configurationId) " +
+            "SELECT #{customerId}, wizardOption, #{copyId} FROM wizardConfigurations WHERE configurationId = #{id}"})
+    void copyWizardConfigurations(@Param("id") int configurationId, @Param("customerId") int customerId,
+                                  @Param("copyId") int copyId);
 }

@@ -299,6 +299,7 @@ public class CustomerDAO {
             configurationMapper.insertConfigurationApplications(newConfiguration.getId(), configApplications);
             applicationMapper.getPrecedingVersion(newConfiguration.getId());
         }
+        configurationMapper.copyWizardConfigurations(configurationId, customer.getId(), newConfiguration.getId());
         // Files are not copied because there's no "shared files" in Headwind MDM
 
         return newConfiguration.getId();

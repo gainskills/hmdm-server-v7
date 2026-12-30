@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { THttpPageableResponse } from 'hmdm-ui-kit';
 import { map, Observable } from 'rxjs';
@@ -13,8 +13,11 @@ import { TSearchDevicesRequest } from '../types/search-devices-request.type';
 export class DevicesService {
   private readonly httpClient: HttpClient = inject(HttpClient);
 
-  getAllDevices(body: TSearchDevicesRequest): Observable<THttpPageableResponse<any>> {
-    return this.httpClient.post(`rest/private/devices/search`, body).pipe(
+  getAllDevices(
+    body: TSearchDevicesRequest,
+    context?: HttpContext,
+  ): Observable<THttpPageableResponse<any>> {
+    return this.httpClient.post(`rest/private/devices/search`, body, { context }).pipe(
       map((response: any) => {
         return {
           data: {
@@ -31,10 +34,18 @@ export class DevicesService {
     );
   }
 
-  getDeviceByNumber(number: string): Observable<THttpResponse<{ oldNumber?: string | null }>> {
-    return this.httpClient.get<THttpResponse<{ oldNumber?: string | null }>>(
-      `rest/private/devices/number/${encodeURIComponent(number)}`,
-    );
+  getDeviceByNumber(
+    number: string,
+    context?: HttpContext,
+  ): Observable<THttpResponse<{ oldNumber?: string | null; lastUpdate?: number | null }>> {
+    return this.httpClient.get<
+      THttpResponse<{ oldNumber?: string | null; lastUpdate?: number | null }>
+    >(`rest/private/devices/number/${encodeURIComponent(number)}`, { context });
+  }
+
+  // Number for a new device, not used by any device
+  getFreeDeviceNumber(): Observable<THttpResponse<string>> {
+    return this.httpClient.get<THttpResponse<string>>(`rest/private/devices/freeNumber`);
   }
 
   createDevice(body: TDeviceDTO): Observable<THttpResponse<null>> {

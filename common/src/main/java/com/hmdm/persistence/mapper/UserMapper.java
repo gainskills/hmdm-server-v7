@@ -125,4 +125,16 @@ public interface UserMapper {
 
     @Insert("INSERT INTO userHints (userId, hintKey) SELECT #{id}, hintKey FROM userHintTypes")
     int insertHintsHistoryAll(@Param("id") Integer userId);
+
+    // Default devices are created with the account: only the connected ones (lastUpdate > 0) count.
+    // Devices available to the user: same rule as in device list queries
+    @Select("SELECT EXISTS (SELECT 1 FROM users WHERE users.id = #{id} AND NOT users.onboardingCompleted " +
+            "AND NOT EXISTS (SELECT 1 FROM devices WHERE devices.customerId = users.customerId AND devices.lastUpdate > 0 " +
+            "AND (users.allDevicesAvailable OR EXISTS (SELECT 1 FROM deviceGroups " +
+            "INNER JOIN userDeviceGroupsAccess access ON access.groupId = deviceGroups.groupId AND access.userId = users.id " +
+            "WHERE deviceGroups.deviceId = devices.id))))")
+    boolean isOnboardingRequired(@Param("id") int userId);
+
+    @Update("UPDATE users SET onboardingCompleted = TRUE WHERE id = #{id}")
+    int completeOnboarding(@Param("id") int userId);
 }

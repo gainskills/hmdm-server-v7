@@ -4,16 +4,16 @@
 jdbc.url=jdbc:postgresql://localhost:5432/hmdm
 jdbc.driver=org.postgresql.Driver
 jdbc.username=hmdm
-jdbc.password=changeme
+jdbc.password=hmdm
 
 # A path to a base app directory to store internal data
-base.directory=C:/Projects/Tomcat10/work
+base.directory=D:/home/launcher
 
 # A path to a directory to store uploaded files
-files.directory=C:/Projects/Tomcat10/work/files
+files.directory=D:/home/launcher/files
 
 # A base URL for deployment of this build
-base.url=http://localhost:8080
+base.url=http://localhost:9090
 
 # A usage scenario:
 # shared: the application hosts data for multiple customers
@@ -26,7 +26,7 @@ secure.enrollment=0
 
 # A hash secret used for validating the device IDs provided by requests
 # from devices
-hash.secret=changeme-C3z9vi54
+hash.secret=LXVoaKBbxZ
 
 # If set to 1, Strict-Transport-Security (HSTS) is turned on
 strict.transport.security=0
@@ -49,7 +49,7 @@ auth.class=Local
 # Native is a Tomcat native session storage, which might be faster but won't work in plugins
 # delivered as WAR files. If third party plugins are used, set this parameter to Db
 # (Notice: letter case matters!
-session.class=Db
+session.class=Native
 
 # An ID of a record in userroles DB table representing an ORG_ADMIN role
 # Do not change this!
@@ -59,13 +59,16 @@ role.orgadmin.id=2
 plugins.files.directory=/home/launcher/plugins
 
 # A path to a file to be created by the application initializer to signal on initialization completion
-initialization.completion.signal.file=C:/Projects/Tomcat10/work/initialized.txt
+initialization.completion.signal.file=/home/launcher/initialized.txt
 
 # A command for calling the aapt
 aapt.command=aapt
 
 # An URL for the file with configuration for loggers
-log4j.config=file:///C|Projects/Tomcat10/work/log4j-hmdm.xml
+log4j.config=file:///log4j-hmdm.xml
+
+# The parameters specific to Photo plugin
+plugin.photo.enable.places=true
 
 # The parameters specific to Device Log plugin
 plugin.devicelog.persistence.config.class=com.hmdm.plugins.devicelog.persistence.postgres.DeviceLogPostgresPersistenceConfiguration
@@ -76,12 +79,6 @@ plugin.audit.display.forwarded.ip=true
 # MQTT notification server local URI
 mqtt.server.uri=localhost:31000
 
-# Set to 1 if an external MQTT server must be used (ActiveMQ Classic is recommended)
-mqtt.external=0
-
-# Optional tag for the MQTT client (required if multiple Tomcat nodes are running)
-mqtt.client.tag=
-
 # MQTT authentication for more security (supported by Headwind MDM launcher v5.05 and above)
 mqtt.auth=true
 
@@ -91,6 +88,16 @@ mqtt.message.delay=1000
 # Fast device search by last characters, here's the length
 device.fast.search.chars=5
 
+# rebranding parameters
+rebranding.name=My MDM
+rebranding.vendor.name=My Company
+rebranding.vendor.link=https://mycompany.com
+# rebranding logo must be a 100x100 PNG file
+rebranding.logo=/home/launcher/logo.png
+rebranding.mobile.name=My MDM
+rebranding.signup.link=https://mycompany.com/signup/
+rebranding.terms.link=https://mycompany.com/terms/
+
 smtp.host=smtp.mailgun.org
 smtp.port=25
 smtp.ssl=0
@@ -99,13 +106,13 @@ smtp.username=myacct@example.com
 smtp.password=skcbh252235as
 smtp.from=noreply@example.com
 
-# Initialization script for the database. For development, it can be empty
-sql.init.script.path=
-
 # JWT Config secret and token validity
 jwt.secretkey=20c68f0d9185b1d18cf6add1e8b491fd89529a44
 jwt.validity=86400
 jwt.validityrememberme=2592000
+
+# Script for the new database initialization at first start
+sql.init.script.path=C:/temp/hmdm/sql/hmdm_init.en.sql
 
 proxy.addresses=192.168.1.101
 proxy.ip.header=X-Forwarded-For
@@ -113,8 +120,32 @@ proxy.ip.header=X-Forwarded-For
 # These are the customer email templates
 # Email paths may contain _LANGUAGE_ replaced to a two-letter language
 # The default language is en
-email.recovery.subj=C:/Projects/hmdm-server-v7/install/emails/_LANGUAGE_/recovery_subj.txt
-email.recovery.body=C:/Projects/hmdm-server-v7/install/emails/_LANGUAGE_/recovery_body.txt
+email.recovery.subj=C:/temp/hmdm/emails/_LANGUAGE_/recovery_subj.txt
+email.recovery.body=C:/temp/hmdm/emails/_LANGUAGE_/recovery_body.txt
+email.signup.subj=C:/temp/hmdm/emails/_LANGUAGE_/signup_subj.txt
+email.signup.body=C:/temp/hmdm/emails/_LANGUAGE_/signup_body.txt
+email.signup.complete.subj=C:/temp/hmdm/emails/_LANGUAGE_/signup_complete_subj.txt
+email.signup.complete.body=C:/temp/hmdm/emails/_LANGUAGE_/signup_complete_body.txt
+
+# Bind as admin to query for the user. This may be set to 0 if a user's CN is used to authenticate
+ldap.admin.bind=1
+ldap.host=hmdmtest.local
+ldap.port=389
+ldap.base.dn=DC=hmdmtest,DC=local
+# Should be used when ldap.admin.bind is set to 1
+ldap.admin.dn=CN=Administrator,CN=Users,DC=hmdmtest,DC=local
+ldap.admin.password=ChangeMe
+# For example, cn or sAMAccountName
+ldap.username.attribute=sAMAccountName
+# Should be used when ldap.admin.bind is set to 0. ${username} must present in this template
+# Example: CN=${username},CN=Users,DC=hmdmtest,DC=local
+ldap.user.dn=CN=${username},CN=Users,DC=hmdmtest,DC=local
+# User role is determined by the memberOf attribute. The group DN must start with CN=HMDM-...,
+# for example, CN=HMDM-Admin (the string after HMDM- should be a valid group name, cyrillic is allowed).
+# If no user role found, the default role is assigned (ldap.default.role contains the role name)
+ldap.default.role=User
+# In a multi-tenant setup, you may assign LDAP to another customer (the default customer ID is 1)
+ldap.customer.id=1
 
 # IP filters for devices and web panel UI users
 #device.allowed.address=192.168.0.0/16,127.0.0.1

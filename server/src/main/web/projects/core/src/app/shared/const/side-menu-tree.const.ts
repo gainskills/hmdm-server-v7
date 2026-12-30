@@ -80,11 +80,12 @@ export const SIDE_MENU_TREE: TSideMenuNode[] = [
         })),
     ],
   },
-  (window as any)['__DYNPLUGINS__'] && {
+  // Hidden by the menu if there are no plugins
+  {
     name: 'menu.functions',
     icon: 'functions',
     children: [
-      ...(window as any)['__DYNPLUGINS__']?.map((plugin: any) => ({
+      ...((window as any)['__DYNPLUGINS__'] ?? []).map((plugin: any) => ({
         name: plugin.nameLocalizationKey,
         pluginName: plugin.identifier,
         route: plugin.path,

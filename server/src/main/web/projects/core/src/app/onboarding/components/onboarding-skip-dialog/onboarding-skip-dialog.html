@@ -1,0 +1,13 @@
+<hmdm-dialog-template [title]="'wizard.skip.button' | translate">
+  <p>{{ 'wizard.skip.text' | translate }}</p>
+  <p>{{ 'wizard.skip.question' | translate }}</p>
+  <hmdm-checkbox
+    [formControl]="dontOpenAgain"
+    [label]="'wizard.skip.dont.open' | translate"
+  ></hmdm-checkbox>
+
+  <div class="dialog-actions" dialog-actions>
+    <button matButton (click)="onCancel()">{{ 'wizard.skip.back' | translate }}</button>
+    <button matButton="filled" (click)="onSave()">{{ 'wizard.skip.button' | translate }}</button>
+  </div>
+</hmdm-dialog-template>

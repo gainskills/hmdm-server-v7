@@ -23,6 +23,9 @@ export class ConfigurationMdmFormConfig {
       kioskExit: this.fb.control(false),
       kioskScreenOn: this.fb.control(false),
       permissive: this.fb.control(false),
+      // #30336: first start settings
+      permissiveFirstStart: this.fb.control(false),
+      firstStartAppIds: this.fb.control<number[]>([]),
       lockSafeSettings: this.fb.control(false),
       allowedClasses: this.fb.control(''),
       wifiSSID: this.fb.control(''),
