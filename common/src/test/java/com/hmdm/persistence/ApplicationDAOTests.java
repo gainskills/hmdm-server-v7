@@ -27,7 +27,9 @@ import static org.mockito.Mockito.when;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.io.TempDir;
+import com.hmdm.event.EventService;
 import com.hmdm.persistence.domain.Application;
 import com.hmdm.persistence.domain.ApplicationVersion;
 import com.hmdm.persistence.domain.Customer;
@@ -58,6 +60,7 @@ public class ApplicationDAOTests {
     private ApplicationMapper mapper;
     private CustomerDAO customerDAO;
     private APKFileAnalyzer apkFileAnalyzer;
+    private EventService eventService;
     private ApplicationDAO dao;
 
     @BeforeEach
@@ -66,7 +69,8 @@ public class ApplicationDAOTests {
         mapper = mock(ApplicationMapper.class);
         customerDAO = mock(CustomerDAO.class);
         apkFileAnalyzer = mock(APKFileAnalyzer.class);
-        dao = new ApplicationDAO(mapper, customerDAO, "/tmp", "http://test", "http://trusted", apkFileAnalyzer);
+        eventService = mock(EventService.class);
+        dao = new ApplicationDAO(mapper, customerDAO, "/tmp", "http://test", "http://trusted", apkFileAnalyzer, eventService);
     }
 
     @AfterEach
@@ -101,6 +105,23 @@ public class ApplicationDAOTests {
         u.setUserRole(new com.hmdm.persistence.domain.UserRole());
         u.setCustomerId(CUSTOMER_ID);
         return u;
+    }
+
+    @Test
+    void conversionRefreshesConfigurationsUsingTheNewCommonApp() {
+        var app = stubApp();
+        app.setPkg("launcher");
+        var customer = new Customer();
+        customer.setId(CUSTOMER_ID);
+        when(customerDAO.findById(CUSTOMER_ID)).thenReturn(customer);
+        when(mapper.findById(APP_ID)).thenReturn(app);
+        Mockito.doAnswer(call -> {
+            call.<Application>getArgument(0).setId(42);
+            return null;
+        }).when(mapper).insertApplication(Mockito.any());
+        when(mapper.findConfigurationIdsUsingApplication(42)).thenReturn(List.of(30, 31));
+        dao.turnApplicationIntoCommon_Transaction(APP_ID, new java.util.HashMap<>());
+        verify(eventService).fireConfigurationUpdates(Set.of(30, 31));
     }
 
     @Test
@@ -315,7 +336,7 @@ public class ApplicationDAOTests {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.NullAndEmptySource
     void rootCustomerCanRemoveUnusedApk(String directory, @TempDir Path root) throws Exception {
-        dao = new ApplicationDAO(mapper, customerDAO, root.toString(), "http://test", "http://trusted", apkFileAnalyzer);
+        dao = new ApplicationDAO(mapper, customerDAO, root.toString(), "http://test", "http://trusted", apkFileAnalyzer, eventService);
         Path file = Files.createFile(root.resolve("unused.apk"));
         versionForCleanup().setUrl("http://test/files/unused.apk");
         Customer customer = new Customer();
@@ -327,7 +348,7 @@ public class ApplicationDAOTests {
 
     @Test
     void batchesDistinctLocalUrlsAfterDeletionAndPreservesSharedFile(@TempDir Path root) throws Exception {
-        dao = new ApplicationDAO(mapper, customerDAO, root.toString(), "http://test", "http://trusted", apkFileAnalyzer);
+        dao = new ApplicationDAO(mapper, customerDAO, root.toString(), "http://test", "http://trusted", apkFileAnalyzer, eventService);
         Path dir = Files.createDirectory(root.resolve("tenant"));
         Path shared = Files.createFile(dir.resolve("shared.apk"));
         Path unused = Files.createFile(dir.resolve("unused.apk"));
@@ -350,7 +371,7 @@ public class ApplicationDAOTests {
 
     @Test
     void legacyDoubleSlashUrlsUseTheSameReferenceCheckAndFile(@TempDir Path root) throws Exception {
-        dao = new ApplicationDAO(mapper, customerDAO, root.toString(), "http://test", "http://trusted", apkFileAnalyzer);
+        dao = new ApplicationDAO(mapper, customerDAO, root.toString(), "http://test", "http://trusted", apkFileAnalyzer, eventService);
         Path dir = Files.createDirectory(root.resolve("tenant"));
         Path shared = Files.createFile(dir.resolve("shared.apk"));
         Path unused = Files.createFile(dir.resolve("unused.apk"));
@@ -372,7 +393,7 @@ public class ApplicationDAOTests {
 
     @Test
     void rejectsTraversalAndSymlinkTargets(@TempDir Path root) throws Exception {
-        dao = new ApplicationDAO(mapper, customerDAO, root.toString(), "http://test", "http://trusted", apkFileAnalyzer);
+        dao = new ApplicationDAO(mapper, customerDAO, root.toString(), "http://test", "http://trusted", apkFileAnalyzer, eventService);
         Path dir = Files.createDirectory(root.resolve("tenant"));
         Path outside = Files.createFile(root.resolve("other.apk"));
         Path link = Files.createSymbolicLink(dir.resolve("alias.apk"), outside);
@@ -382,5 +403,22 @@ public class ApplicationDAOTests {
         dao.removeApplicationVersionByIdWithAPKFile(VERSION_ID);
         assertTrue(Files.exists(outside));
         assertTrue(Files.isSymbolicLink(link));
+    }
+
+    @Test
+    void removeApplicationVersionFiresUpdatesForReboundConfigurations() {
+        ApplicationVersion version = stubVersion();
+        Application app = stubApp();
+        when(mapper.findVersionById(VERSION_ID)).thenReturn(version);
+        when(mapper.findById(APP_ID)).thenReturn(app);
+        when(mapper.isApplicationVersionUsedInConfigurationApplications(VERSION_ID)).thenReturn(false);
+        when(mapper.isApplicationVersionUsedAsMainApp(VERSION_ID)).thenReturn(true, false);
+        when(mapper.isApplicationVersionUsedAsContentApp(VERSION_ID)).thenReturn(false);
+        when(mapper.findReplacementVersionId(APP_ID, VERSION_ID, CUSTOMER_ID)).thenReturn(REPLACEMENT_ID);
+        when(mapper.findConfigurationIdsUsingVersion(VERSION_ID)).thenReturn(List.of(10, 11));
+
+        dao.removeApplicationVersionById(VERSION_ID);
+
+        verify(eventService).fireConfigurationUpdates(Set.of(10, 11));
     }
 }

@@ -1,7 +1,10 @@
 <div class="push scroll-content">
-  <mat-tab-group class="details-tabs scroll-content">
+  <mat-tab-group
+    class="details-tabs scroll-content"
+    (selectedIndexChange)="$event === 0 && messages.refresh()"
+  >
     <mat-tab [label]="'plugin.push.tab.title' | translate">
-      <push-messages></push-messages>
+      <push-messages #messages></push-messages>
     </mat-tab>
 
     <mat-tab [label]="'plugin.push.schedule.tab.title' | translate">

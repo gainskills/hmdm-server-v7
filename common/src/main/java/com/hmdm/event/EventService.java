@@ -29,9 +29,12 @@ import org.slf4j.LoggerFactory;
 
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.BooleanSupplier;
 
 /**
  * <p>A service to be used for establishing the communication </p>
@@ -52,6 +55,26 @@ public class EventService {
      * <p>A runner for the tasks notifying listeners on new events.</p>
      */
     private final BackgroundTaskRunnerService taskRunner;
+    private final ConcurrentMap<Event, Integer> pendingStatuses = new ConcurrentHashMap<>();
+    private volatile Runnable recoverStatuses = () -> {};
+    private volatile BooleanSupplier scanning = () -> false;
+
+    public void setStatusRecovery(Runnable recoverStatuses, BooleanSupplier scanning) {
+        this.recoverStatuses = recoverStatuses;
+        this.scanning = scanning;
+    }
+
+    public boolean isScanningStatuses() {
+        return scanning.getAsBoolean();
+    }
+
+    public Set<Event> pendingStatuses() {
+        return Set.copyOf(pendingStatuses.keySet());
+    }
+
+    private void complete(List<? extends Event> events) {
+        events.forEach(event -> pendingStatuses.computeIfPresent(event, (key, count) -> count == 1 ? null : count - 1));
+    }
 
     /**
      * <p>Constructs new <code>EventService</code> instance. This implementation does nothing.</p>
@@ -75,22 +98,48 @@ public class EventService {
         this.eventListeners.get(listener.getSupportedEventType()).add(listener);
     }
 
-    /**
-     * <p>Notifies the intended listeners on new event.</p>
-     *
-     * @param event a new fired event to notify the respective listeners on.
-     */
-    @SuppressWarnings("unchecked")
-    public void fireEvent(final Event event) {
-        try {
-            final List<EventListener<? extends Event>> eventListeners = this.eventListeners.get(event.getType());
-            eventListeners.forEach(listener -> {
-                final HandleEventTask task = new HandleEventTask(event, listener);
-                this.taskRunner.submitTask(task);
-            });
-        } catch (Exception e) {
-            logger.error("Unexpected error when firing event: {}", event, e);
-        }
+    // Keep one queue entry per listener even when a single save changes hundreds of assignments.
+    public void fireConfigurationUpdates(Set<Integer> configurationIds) {
+        if (configurationIds == null || configurationIds.isEmpty()) return;
+        dispatch(EventType.CONFIGURATION_UPDATED, configurationIds.stream().map(ConfigurationUpdatedEvent::new).toList());
     }
 
+    public void fireEvent(final Event event) {
+        dispatch(event.getType(), List.of(event));
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T extends Event> void dispatch(EventType type, List<T> events) {
+        boolean status = type == EventType.CONFIGURATION_UPDATED || type == EventType.DEVICE_INFO_UPDATED;
+        for (var listener : eventListeners.get(type)) {
+            var target = (EventListener<T>) listener;
+            try {
+                if (!status) {
+                    taskRunner.submitTask(new HandleEventTask<>(events.getFirst(), target));
+                    continue;
+                }
+                events.forEach(event -> pendingStatuses.merge(event, 1, Integer::sum));
+                taskRunner.submitTask(() -> {
+                    try {
+                        for (T event : events) {
+                            if (Thread.currentThread().isInterrupted()) return;
+                            try {
+                                target.onEvent(event);
+                            } catch (RuntimeException e) {
+                                logger.error("Failed to process event of type {}", type, e);
+                            }
+                        }
+                    } finally {
+                        complete(events);
+                    }
+                });
+            } catch (RejectedExecutionException e) {
+                if (status) {
+                    recoverStatuses.run();
+                    complete(events);
+                }
+                logger.error("Could not enqueue {} events of type {}", events.size(), type, e);
+            }
+        }
+    }
 }

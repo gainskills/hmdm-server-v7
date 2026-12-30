@@ -15,6 +15,26 @@ import static org.mockito.Mockito.*;
 
 class PollingStatusTest {
     @Test
+    void largePollMarksEveryIdInOrderWithoutExceedingTheBindLimit() {
+        var mapper = mock(NotificationMapper.class);
+        var messages = java.util.stream.IntStream.rangeClosed(1, 65_536).mapToObj(id -> {
+            var message = new PushMessage("configUpdated", null, 7);
+            message.setId(id);
+            return message;
+        }).toList();
+        when(mapper.getPendingMessagesById(7)).thenReturn(messages);
+        var marked = new java.util.ArrayList<Integer>();
+        doAnswer(call -> {
+            List<Integer> ids = call.getArgument(0);
+            assertTrue(ids.size() <= 65_535);
+            marked.addAll(ids);
+            return null;
+        }).when(mapper).markMessagesAsDelivered(anyList());
+        assertSame(messages, new NotificationDAO(mapper).getPendingMessagesForDelivery(7));
+        assertEquals(messages.stream().map(PushMessage::getId).toList(), marked);
+    }
+
+    @Test
     void onlyUnsavedCommandsNeedNewRows() {
         var mapper = mock(NotificationMapper.class);
         var dao = new NotificationDAO(mapper);

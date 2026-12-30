@@ -14,9 +14,7 @@ export class TasksService {
 
   search(body: TSearchTasksRequest): Observable<{ items: TTaskDTO[]; totalItemsCount: number }> {
     return this.http
-      .post<
-        THttpPageableResponse<TTaskDTO>
-      >('rest/private/plugin-push/searchTasks', body)
+      .post<THttpPageableResponse<TTaskDTO>>('rest/private/plugin-push/searchTasks', body)
       .pipe(
         map((response) => ({
           items: response.data.items,
@@ -25,21 +23,15 @@ export class TasksService {
       );
   }
 
-  create(task: TTaskFormValue): Observable<void> {
-    return this.http
-      .put<THttpResponse<void>>('rest/private/plugin-push/task', task)
-      .pipe(map((response) => response.data));
+  save(
+    task: Omit<TTaskFormValue, 'customMessageType'> & { id?: number },
+  ): Observable<THttpResponse<void>> {
+    return this.http.put<THttpResponse<void>>('rest/private/plugin-push/task', task);
   }
 
   delete(taskId: number): Observable<void> {
     return this.http
       .delete<THttpResponse<void>>(`rest/private/plugin-push/task/${taskId}`)
-      .pipe(map((response) => response.data));
-  }
-
-  update(task: TTaskDTO): Observable<void> {
-    return this.http
-      .put<THttpResponse<void>>(`rest/private/plugin-push/task`, task)
       .pipe(map((response) => response.data));
   }
 }

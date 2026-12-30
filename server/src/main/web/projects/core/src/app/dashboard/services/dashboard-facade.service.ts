@@ -1,11 +1,12 @@
-import { inject, Injectable, signal, WritableSignal } from '@angular/core';
+import { DOCUMENT, inject, Injectable, signal, WritableSignal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { ChartConfiguration } from 'chart.js';
-import { take } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, EMPTY, expand, fromEvent, startWith, switchMap, timer } from 'rxjs';
 import { SummaryService } from '../../entity/summary/services/summary.service';
 import { TSummaryResponse } from '../../entity/summary/types/summary-response.type';
 
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class DashboardFacadeService {
   private summaryService = inject(SummaryService);
   private translateService = inject(TranslateService);
@@ -39,9 +40,25 @@ export class DashboardFacadeService {
   }
 
   constructor() {
-    this.summaryService
-      .getSummary()
-      .pipe(take(1))
+    const document = inject(DOCUMENT);
+    fromEvent(document, 'visibilitychange')
+      .pipe(
+        startWith(null),
+        switchMap(() => {
+          if (document.hidden) return EMPTY;
+          return this.summaryService.getSummary().pipe(
+            expand((summary, index) =>
+              summary?.statusRefreshPending
+                ? timer(1000 * 2 ** Math.min(index, 5)).pipe(
+                    switchMap(() => this.summaryService.getSummary()),
+                  )
+                : EMPTY,
+            ),
+            catchError(() => EMPTY),
+          );
+        }),
+        takeUntilDestroyed(),
+      )
       .subscribe((summary) => {
         if (!summary) {
           return;

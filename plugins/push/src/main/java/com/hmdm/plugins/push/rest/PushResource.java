@@ -403,7 +403,11 @@ public class PushResource {
                 pushScheduleDAO.update(task);
             }
 
+            logger.info("Saved scheduled push {} for customer {} at server time {}",
+                    task.getId(), task.getCustomerId(), java.time.ZonedDateTime.now());
             return Response.OK();
+        } catch (PushScheduleDAO.InvalidScheduleException e) {
+            return Response.ERROR("plugin.push.invalid.mask");
         } catch (SecurityException e) {
             return Response.PERMISSION_DENIED();
         } catch (Exception e) {

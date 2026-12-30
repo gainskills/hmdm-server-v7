@@ -43,7 +43,7 @@ import { ApplicationFacadeService } from '../../services/application-facade.serv
     HasPermissionDirective,
   ],
   changeDetection: ChangeDetectionStrategy.Eager,
-  providers: [ApplicationsTableConfig, ApplicationsSearchFormConfig, ApplicationDialogService],
+  providers: [ApplicationFacadeService, ApplicationsTableConfig, ApplicationsSearchFormConfig, ApplicationDialogService],
 })
 export class Applications extends BaseComponent implements OnInit {
   private readonly applicationsTableConfig = inject(ApplicationsTableConfig);
@@ -73,8 +73,7 @@ export class Applications extends BaseComponent implements OnInit {
         this.applicationFacadeService.onSearchTermChange(this.tableSearchControl.value || '');
       });
 
-    this.applicationFacadeService.clearFilters();
-    this.applicationFacadeService.reloadIfRequired();
+    this.applicationFacadeService.searchApplications();
   }
 
   onAddApplicationClick(): void {

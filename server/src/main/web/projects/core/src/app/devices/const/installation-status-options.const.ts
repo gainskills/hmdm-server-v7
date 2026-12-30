@@ -2,15 +2,15 @@ import { TOption } from 'hmdm-ui-kit';
 
 export const INSTALLATION_STATUS_OPTIONS: TOption<string>[] = [
   {
-    viewValue: 'Success',
-    value: 'success',
+    viewValue: 'form.devices.selection.install.status.success',
+    value: 'SUCCESS',
   },
   {
-    viewValue: 'Version mismatch',
-    value: 'version_mismatch',
+    viewValue: 'form.devices.selection.install.status.version.mismatch',
+    value: 'VERSION_MISMATCH',
   },
   {
-    viewValue: 'Failure',
-    value: 'failure',
+    viewValue: 'form.devices.selection.install.status.failure',
+    value: 'FAILURE',
   },
 ];

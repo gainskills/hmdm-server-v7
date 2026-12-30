@@ -47,6 +47,7 @@
         <result property="customerId" column="customerId"/>
         <result property="configName" column="configName"/>
         <result property="launcherPkg" column="launcherPkg"/>
+        <result property="skipLauncherVersionCheck" column="skipLauncherVersionCheck"/>
         <result property="launcherVersion" column="launcherVersion"/>
         <result property="mdmMode" column="mdmMode"/>
         <result property="kioskMode" column="kioskMode"/>
@@ -243,7 +244,7 @@
         LIMIT #{pageSize}
     </sql>
 
-    <select id="getPushTargets" resultType="Device">
+    <select id="getPushTargetsForGroups" resultType="Device">
         SELECT d.id, d.number, d.oldNumber
         FROM devices d
         <if test="userId != null">
@@ -253,15 +254,15 @@
             LEFT JOIN configurations c ON c.id = d.configurationId AND c.customerId = d.customerId
         </if>
         WHERE d.customerId = #{customerId} AND d.id &gt; #{afterId}
-        <if test="groupId != null or configurationId != null">
+        <if test="groupIds != null or configurationId != null">
             AND (
                 <if test="configurationId != null">c.id = #{configurationId}</if>
-                <if test="groupId != null">
+                <if test="groupIds != null">
                     <if test="configurationId != null">OR</if>
                     EXISTS (
                         SELECT 1 FROM deviceGroups dg
                         JOIN groups g ON g.id = dg.groupId AND g.customerId = d.customerId
-                        WHERE dg.deviceId = d.id AND g.id = #{groupId}
+                        WHERE dg.deviceId = d.id AND g.id = ANY(#{groupIds,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
                         <if test="userId != null">
                             AND (u.allDevicesAvailable OR EXISTS (
                                 SELECT 1 FROM userDeviceGroupsAccess a WHERE a.userId = u.id AND a.groupId = g.id
@@ -271,7 +272,7 @@
                 </if>
             )
         </if>
-        <if test="userId != null and (groupId == null or configurationId != null)">
+        <if test="userId != null and (groupIds == null or configurationId != null)">
             AND (u.allDevicesAvailable OR EXISTS (
                 SELECT 1 FROM deviceGroups dg
                 JOIN groups g ON g.id = dg.groupId AND g.customerId = d.customerId
@@ -295,6 +296,9 @@
                configurations.name as configName,
                applications.pkg AS launcherPkg,
                applicationVersions.version AS launcherVersion,
+               EXISTS (SELECT 1 FROM configurationApplicationParameters p
+                       WHERE p.configurationId = configurations.id AND p.applicationId = applications.id
+                         AND p.skipVersionCheck) AS skipLauncherVersionCheck,
                CASE
                    WHEN (EXTRACT(EPOCH FROM NOW()) * 1000 - devices.lastupdate) &lt; (2 * 3600 * 1000) THEN 'green'
                    WHEN (EXTRACT(EPOCH FROM NOW()) * 1000 - devices.lastupdate) &lt; (4 * 3600 * 1000) THEN 'yellow'

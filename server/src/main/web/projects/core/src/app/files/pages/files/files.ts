@@ -36,14 +36,12 @@ export class Files extends BaseComponent implements OnInit {
   isLoadingFiles = this.filesFacadeService.isLoadingFiles;
 
   ngOnInit(): void {
-    this.filesFacadeService.clearState();
-    this.filesFacadeService.searchFiles();
+    this.filesFacadeService.searchFiles('');
 
     this.filesSearchControl.valueChanges
       .pipe(this.untilDestroyed(), debounceTime(300), distinctUntilChanged())
       .subscribe(() => {
-        this.filesFacadeService.changeTerm(this.filesSearchControl.value ?? '');
-        this.filesFacadeService.searchFiles();
+        this.filesFacadeService.searchFiles(this.filesSearchControl.value ?? '');
       });
   }
 

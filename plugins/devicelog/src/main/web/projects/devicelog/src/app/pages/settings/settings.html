@@ -14,7 +14,7 @@
     <button
       matButton="filled"
       class="primary"
-      [disabled]="preserveControl.invalid || isSaving()"
+      [disabled]="!preserveControl.valid || isSaving()"
       (click)="onPreserve()"
     >
       {{ 'button.save' | translate }}

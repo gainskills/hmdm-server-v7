@@ -32,6 +32,7 @@ import { ActivatedRoute } from '@angular/router';
   templateUrl: './messaging.html',
   styleUrl: './messaging.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [MessagesFacadeService, MessagesDialogService],
   imports: [
     MatCardModule,
     LoaderDirective,

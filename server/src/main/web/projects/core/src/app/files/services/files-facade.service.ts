@@ -1,72 +1,42 @@
-import { computed, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
-import { finalize, take } from 'rxjs';
-import { TOption } from 'hmdm-ui-kit';
+import { inject, Injectable, signal } from '@angular/core';
+import { finalize, Subscription, take } from 'rxjs';
 import { FileService } from '../../entity/file/services/file.service';
 import { TFileDTO } from '../../entity/file/types/file-dto.type';
+import { FilesOptionsService } from '../../shared/services/files-options.service';
 import { SettingsFacadeService } from '../../shared/services/settings-facade.service';
+import { UserStateService } from '../../shared/services/user-state.service';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable({ providedIn: 'root' })
 export class FilesFacadeService {
-  private readonly fileService: FileService = inject(FileService);
-  private readonly settingsFacadeService = inject(SettingsFacadeService);
-  private _files: WritableSignal<TFileDTO[]> = signal<TFileDTO[]>([]);
-  private _allFiles: WritableSignal<TFileDTO[]> = signal<TFileDTO[]>([]);
-  private searchTerm: WritableSignal<string> = signal('');
+  private readonly fileService = inject(FileService);
+  private readonly options = inject(FilesOptionsService);
+  private readonly settings = inject(SettingsFacadeService);
+  private readonly session = inject(UserStateService).session;
+  private searchTerm = '';
+  private request?: Subscription;
 
-  isLoadingFiles: WritableSignal<boolean> = signal(false);
-  files: Signal<TFileDTO[]> = this._files.asReadonly();
-  allFiles: Signal<TFileDTO[]> = this._allFiles.asReadonly();
-  filesOptions: Signal<TOption<number>[]> = computed(() =>
-    this._files()?.map((file: TFileDTO) => ({
-      viewValue: file.url?.split('/').pop() || file.description,
-      value: file.id!,
-    })),
-  );
+  readonly isLoadingFiles = signal(false);
+  readonly files = signal<TFileDTO[]>([]);
+  readonly allFiles = this.options.files;
 
-  constructor() {
-    this.searchFiles(true);
-  }
-
-  changeTerm(term: string): void {
-    this.searchTerm.set(term);
-  }
-
-  searchFiles(isInitAll: boolean = false): void {
+  searchFiles(term?: string): void {
+    this.request?.unsubscribe();
+    const session = this.session();
+    if (term !== undefined) {
+      this.searchTerm = term;
+    } else if (this.searchTerm) {
+      // A mutation under a filter also changes the complete list used by file dialogs.
+      this.options.searchFiles();
+    }
+    if (!this.searchTerm) this.files.set([]);
     this.isLoadingFiles.set(true);
-    this.settingsFacadeService.fetchStorageLimit().subscribe();
-
-    this.fileService
-      .searchFiles(this.searchTerm())
-      .pipe(
-        take(1),
-        finalize(() => this.isLoadingFiles.set(false)),
-      )
-      .subscribe({
-        next: (files: TFileDTO[]) => {
-          this._files.set(files);
-
-          if (isInitAll) {
-            this._allFiles.set(files);
-          }
-        },
-      });
-  }
-
-  clearState(): void {
-    this._files.set([]);
-    this.searchTerm.set('');
-  }
-
-  initAllFiles(): void {
-    this.fileService
-      .searchFiles('')
-      .pipe(take(1))
-      .subscribe({
-        next: (files: TFileDTO[]) => {
-          this._allFiles.set(files);
-        },
+    this.settings.fetchStorageLimit().subscribe();
+    this.request = this.fileService.searchFiles(this.searchTerm)
+      .pipe(take(1), finalize(() => this.isLoadingFiles.set(false)))
+      .subscribe((files) => {
+        if (session !== this.session()) return;
+        this.files.set(files ?? []);
+        if (!this.searchTerm && files) this.options.setFiles(files);
       });
   }
 }

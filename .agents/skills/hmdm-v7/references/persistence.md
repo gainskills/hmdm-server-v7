@@ -66,4 +66,8 @@ Keep each plugin's Liquibase SQL inside its own JAR so standalone deployments ca
 
 ## Asynchronous device identity and status
 
-Capture device and customer IDs when accepting uploads. Revalidate the pair during insertion because numbers can be reassigned. Publish device and configuration status events after transactional writes return. Bound startup scans and configuration reuse to one page, preserve first-match semantics for duplicate telemetry and skip unchanged status writes.
+Capture device and customer IDs when accepting uploads. Revalidate the pair during insertion because numbers can be reassigned. Publish device and configuration status events after transactional writes return for every operation that changes required apps, versions, or device-to-configuration bindings (`ConfigurationDAO.updateConfiguration` / `upgradeConfigurationApplication`, `DeviceDAO.insertDevice` / `updateDevice` / `updateDeviceConfiguration`, `ApplicationDAO` link and version mutations). Scope `mainAppId`/`contentAppId` rechecks to the affected configuration IDs (never customer-wide), notify devices for removed version assignments as well as submitted rows, bound startup scans and configuration reuse to one page, preserve first-match semantics for duplicate telemetry, and skip unchanged status writes.
+
+For application assignments, test a repeated save, kiosk content replacement and removal, and conversion to a common app. A failed load must block saves. A failed save must preserve edits for retry. Check that the launcher column and dashboard both honor `skipVersionCheck`.
+
+When testing queue rejection, hold the startup scan open and reject both device and configuration events. Verify that only one follow-up scan runs. Check `statusRefreshPending` against accessible devices, including restricted groups. A hidden dashboard should cancel pending refreshes.

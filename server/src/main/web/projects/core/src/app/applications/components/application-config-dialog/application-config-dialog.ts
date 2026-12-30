@@ -50,11 +50,15 @@ export class ApplicationConfigDialog extends DialogBase implements OnInit {
   private readonly data = inject(MAT_DIALOG_DATA) as DialogData;
 
   configurations = this.applicationConfigFacadeService.configurations;
+  loading = this.applicationConfigFacadeService.loading;
+  loaded = this.applicationConfigFacadeService.loaded;
   saving = this.applicationConfigFacadeService.saving;
 
   application = signal<TApplicationDTO | null>(null);
   localConfigurations = signal<TConfigurationWithSelection[]>([]);
   private isInitialized = signal(false);
+
+  isSaveDisabled = computed(() => this.saving() || this.loading() || !this.isInitialized());
 
   applicationDisplayName = computed(() => {
     const app = this.application();
@@ -77,9 +81,8 @@ export class ApplicationConfigDialog extends DialogBase implements OnInit {
   constructor() {
     super();
     effect(() => {
-      const configs = this.configurations();
-      if (configs.length > 0 && !this.isInitialized()) {
-        const configsWithSelection = configs.map((config) => ({
+      if (this.loaded() && !this.isInitialized()) {
+        const configsWithSelection = this.configurations().map((config) => ({
           ...config,
           selected: false,
         }));
@@ -134,6 +137,10 @@ export class ApplicationConfigDialog extends DialogBase implements OnInit {
   }
 
   override onSave(): void {
+    if (this.isSaveDisabled()) {
+      return;
+    }
+
     const finalConfigs = this.localConfigurations().map((config) => {
       const { selected, ...configWithoutSelection } = config;
       return configWithoutSelection as TAppConfigurationDTO;
@@ -150,6 +157,9 @@ export class ApplicationConfigDialog extends DialogBase implements OnInit {
     // triggered on close sees the updated deletionProhibited flag
     save$.subscribe({
       next: () => this.dialogRef.close(true),
+      error: () => {
+        // Error banner is shown by responseAlertInterceptor; keep the dialog open.
+      },
     });
   }
 }

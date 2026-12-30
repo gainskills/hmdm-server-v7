@@ -31,6 +31,7 @@ import com.google.inject.Injector;
 import com.google.inject.Key;
 import com.google.inject.Singleton;
 import com.google.inject.name.Named;
+import com.hmdm.event.ConfigurationUpdatedEvent;
 import com.hmdm.event.DeviceInfoUpdatedEvent;
 import com.hmdm.event.EventService;
 import com.hmdm.persistence.domain.*;
@@ -131,13 +132,25 @@ public class DeviceDAO extends AbstractDAO<Device> {
         forEachPushTarget(mapper, user.getCustomerId(), null, null, configurationId, send);
     }
 
+    public void forEachGroupPushTarget(Set<Integer> groupIds, Consumer<Device> send) {
+        if (groupIds.isEmpty()) return;
+        var user = requirePushUser();
+        var ids = groupIds.toArray(Integer[]::new);
+        int userId = Objects.requireNonNull(user.getId());
+        sendPages((after, limit) -> mapper.getPushTargetsForGroups(user.getCustomerId(), userId, ids, null, after, limit), send);
+    }
+
     // Release each page's database session before sending.
     static void forEachPushTarget(DeviceMapper mapper, int customerId, Integer userId,
                                   Integer groupId, Integer configurationId, Consumer<Device> send) {
+        sendPages((after, limit) -> mapper.getPushTargets(customerId, userId, groupId, configurationId, after, limit), send);
+    }
+
+    private static void sendPages(java.util.function.BiFunction<Integer, Integer, List<Device>> fetch, Consumer<Device> send) {
         int afterId = 0;
         int batchSize = 500;
         while (true) {
-            List<Device> targets = mapper.getPushTargets(customerId, userId, groupId, configurationId, afterId, batchSize);
+            List<Device> targets = fetch.apply(afterId, batchSize);
             targets.forEach(send);
             if (targets.size() < batchSize) {
                 return;
@@ -199,6 +212,7 @@ public class DeviceDAO extends AbstractDAO<Device> {
     }
 
     public void updateDeviceConfiguration(Integer deviceId, Integer configurationId) {
+        boolean[] updated = {false};
         updateById(
                 deviceId,
                 this::getDeviceByIdWithGroupCheck,
@@ -206,9 +220,13 @@ public class DeviceDAO extends AbstractDAO<Device> {
                     // The configuration comes from the client and must belong to the device's customer
                     checkConfigurationOwner(configurationId, device.getCustomerId());
                     this.mapper.updateDeviceConfiguration(device.getId(), configurationId);
+                    updated[0] = true;
                 },
                 SecurityException::onDeviceAccessViolation
         );
+        if (updated[0]) {
+            eventService.fireEvent(new DeviceInfoUpdatedEvent(deviceId));
+        }
     }
 
     public Device getDeviceByNumber(String number) {
@@ -441,6 +459,22 @@ public class DeviceDAO extends AbstractDAO<Device> {
                 device -> this.mapper.updateDeviceDescription(deviceId, newDeviceDescription),
                 SecurityException::onDeviceAccessViolation
         );
+    }
+
+    public boolean isStatusRefreshPending() {
+        var pending = eventService.pendingStatuses();
+        if (eventService.isScanningStatuses()) return true;
+        if (pending.isEmpty()) return false;
+        var configurations = new ArrayList<Integer>();
+        var devices = new ArrayList<Integer>();
+        for (var event : pending) {
+            if (event instanceof ConfigurationUpdatedEvent update) configurations.add(update.getConfigurationId());
+            if (event instanceof DeviceInfoUpdatedEvent update) devices.add(update.getDeviceId());
+        }
+        return SecurityContext.get().getCurrentUser()
+                .map(user -> mapper.hasVisiblePendingDevices(user.getId(), user.getCustomerId(),
+                        configurations.toArray(Integer[]::new), devices.toArray(Integer[]::new)))
+                .orElse(false);
     }
 
     @Transactional

@@ -18,6 +18,7 @@ export type TDevice = {
   phone: string;
   info?: TDeviceInfo;
   launcherPkg?: string;
+  skipLauncherVersionCheck?: boolean;
   launcherVersion?: string;
   requiredLauncherVersion?: string;
   custom1?: string;

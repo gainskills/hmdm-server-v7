@@ -31,9 +31,9 @@ import com.hmdm.util.BackgroundTaskRunnerService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * <p>$</p>
@@ -41,10 +41,12 @@ import java.util.concurrent.Executors;
 public class EventListenerModule {
 
     private final EventService eventService;
-    private final DeviceMapper deviceMapper;
+    private final ConfigurationUpdatedEventListener configurationListener;
     private final DeviceStatusService deviceStatusService;
 
-    private final ExecutorService executorService = Executors.newFixedThreadPool(1);
+    // While a scan is running, one more pass covers every rejection since it began.
+    private final ThreadPoolExecutor executorService = new ThreadPoolExecutor(
+            1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(1), new ThreadPoolExecutor.DiscardPolicy());
 
     private static final Logger logger = LoggerFactory.getLogger(EventListenerModule.class);
 
@@ -55,35 +57,25 @@ public class EventListenerModule {
     @Inject
     public EventListenerModule(EventService eventService, DeviceMapper deviceMapper, DeviceStatusService deviceStatusService) {
         this.eventService = eventService;
-        this.deviceMapper = deviceMapper;
+        this.configurationListener = new ConfigurationUpdatedEventListener(deviceMapper, deviceStatusService);
         this.deviceStatusService = deviceStatusService;
     }
 
     public void init() {
         this.eventService.addEventListener(new DeviceInfoUpdatedEventListener(deviceStatusService));
-        this.eventService.addEventListener(new ConfigurationUpdatedEventListener(deviceMapper, deviceStatusService));
+        this.eventService.addEventListener(configurationListener);
 
-        executorService.submit(() -> {
+        eventService.setStatusRecovery(this::requestScan,
+                () -> executorService.getTaskCount() > executorService.getCompletedTaskCount());
+        requestScan();
+    }
+
+    private void requestScan() {
+        executorService.execute(() -> {
             try {
-                int after = 0;
-                while (!executorService.isShutdown() && !Thread.currentThread().isInterrupted()) {
-                    List<Integer> deviceIds = deviceMapper.getDeviceIdsAfter(after);
-                    if (deviceIds.isEmpty()) break;
-                    var batch = new DeviceStatusService.ConfigurationBatch();
-                    for (Integer deviceId : deviceIds) {
-                        if (executorService.isShutdown() || Thread.currentThread().isInterrupted()) return;
-                        try {
-                            this.deviceStatusService.recalcDeviceStatuses(deviceId, batch);
-                        } catch (Exception e) {
-                            logger.warn("Failed to recalculate statuses for device: {}", deviceId, e);
-                        }
-                    }
-                    after = deviceIds.getLast();
-                }
+                configurationListener.scan(null, () -> executorService.isShutdown() || Thread.currentThread().isInterrupted());
             } catch (RuntimeException e) {
                 logger.error("Device status scan failed", e);
-            } finally {
-                executorService.shutdown();
             }
         });
     }

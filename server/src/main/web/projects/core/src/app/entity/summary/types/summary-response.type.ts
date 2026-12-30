@@ -1,4 +1,5 @@
 export type TSummaryResponse = {
+  statusRefreshPending?: boolean;
   devicesTotal: number;
   devicesEnrolled: number;
   devicesEnrolledLastMonth: number;

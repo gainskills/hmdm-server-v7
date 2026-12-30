@@ -82,6 +82,8 @@ public class SummaryResource {
     public Response getDeviceStats() {
         SummaryResponse summaryResponse = new SummaryResponse();
 
+        // Check before reading counts so a job finishing mid-query still triggers a fresh snapshot.
+        summaryResponse.setStatusRefreshPending(deviceDAO.isStatusRefreshPending());
         summaryResponse.setInstallSummary(deviceDAO.getInstallSummary());
         if (summaryResponse.getInstallSummary() == null) {
             log.error("Failed to get installation statistics!");

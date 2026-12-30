@@ -34,6 +34,36 @@ import org.junit.jupiter.api.Test;
 
 class InitializerShutdownTest {
     @Test
+    void rejectedUpdatesCoalesceIntoOneFollowUpScan() throws Exception {
+        var devices = mock(DeviceMapper.class);
+        var runner = mock(BackgroundTaskRunnerService.class);
+        doThrow(new java.util.concurrent.RejectedExecutionException()).when(runner).submitTask(any());
+        var events = new EventService(runner);
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        when(devices.getDeviceIdsAfter(0)).thenAnswer(call -> {
+            started.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            return List.of();
+        });
+        var module = new EventListenerModule(events, devices, mock(DeviceStatusService.class));
+        try {
+            module.init();
+            assertTrue(started.await(5, TimeUnit.SECONDS));
+            events.fireEvent(new com.hmdm.event.ConfigurationUpdatedEvent(30));
+            events.fireEvent(new com.hmdm.event.DeviceInfoUpdatedEvent(7));
+            assertTrue(events.pendingStatuses().isEmpty());
+            assertTrue(events.isScanningStatuses());
+            release.countDown();
+            verify(devices, timeout(5000).times(2)).getDeviceIdsAfter(0);
+        } finally {
+            release.countDown();
+            module.shutdown();
+        }
+        verify(devices, times(2)).getDeviceIdsAfter(0);
+    }
+
+    @Test
     void shutdownStopsRecalculationEvenIfServiceConsumesInterrupt() throws Exception {
         var devices = mock(DeviceMapper.class);
         var statuses = mock(DeviceStatusService.class);

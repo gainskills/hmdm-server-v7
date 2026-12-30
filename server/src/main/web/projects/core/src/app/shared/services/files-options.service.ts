@@ -12,6 +12,7 @@ export class FilesOptionsService {
   private readonly fileService: FileService = inject(FileService);
   private readonly userStateService = inject(UserStateService);
   private _files: WritableSignal<TFileDTO[]> = signal<TFileDTO[]>([]);
+  readonly files = this._files.asReadonly();
   private loaded = false;
   private generation = 0;
   private lastSession: symbol | null = null;
@@ -49,6 +50,13 @@ export class FilesOptionsService {
       this.loaded = false;
     }
     return session;
+  }
+
+  setFiles(files: TFileDTO[]): void {
+    if (!this.syncSession()) return;
+    ++this.generation;
+    this.loaded = true;
+    this._files.set(files);
   }
 
   getFileById(id: number): TFileDTO | undefined {

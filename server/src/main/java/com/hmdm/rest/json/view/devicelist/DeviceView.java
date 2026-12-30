@@ -180,6 +180,10 @@ public class DeviceView {
         return device.getLauncherVersion();
     }
 
+    public boolean isSkipLauncherVersionCheck() {
+        return device.isSkipLauncherVersionCheck();
+    }
+
     @Schema(description = "A package ID for Launcher application installed on device")
     public String getLauncherPkg() {
         return device.getLauncherPkg();

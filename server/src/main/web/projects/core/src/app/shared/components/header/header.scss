@@ -58,6 +58,12 @@
       white-space: nowrap;
     }
 
+    @media (max-width: 720px) {
+      &-link, &-sep, &-item:not(&-current) {
+        display: none;
+      }
+    }
+
     &-current {
       color: var(--hmdm-ink, #172730);
       font-weight: 600;

@@ -22,6 +22,7 @@
 package com.hmdm.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.common.util.concurrent.Striped;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.hmdm.persistence.domain.*;
@@ -38,6 +39,8 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.Lock;
 
 @Singleton
 public class DeviceStatusService {
@@ -45,6 +48,8 @@ public class DeviceStatusService {
     private static final Logger logger = LoggerFactory.getLogger(DeviceStatusService.class);
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
+    private final Striped<Lock> statusLocks = Striped.lock(64);
+    private final AtomicLong configurationRevision = new AtomicLong();
     private final DeviceMapper deviceMapper;
     private final ConfigurationMapper configurationMapper;
     private final ConfigurationFileMapper configurationFileMapper;
@@ -61,8 +66,13 @@ public class DeviceStatusService {
         this.configurationFileMapper = configurationFileMapper;
     }
 
-    /** Used only by a single startup page. Live events always read fresh configuration data. */
+    public void invalidateConfigurationBatches() {
+        configurationRevision.incrementAndGet();
+    }
+
+    /** Thread-confined to one scan page or configuration update. */
     public static final class ConfigurationBatch {
+        private long revision;
         private final Map<Integer, List<Application>> apps = new HashMap<>();
         private final Map<Integer, List<ConfigurationFile>> files = new HashMap<>();
     }
@@ -71,9 +81,26 @@ public class DeviceStatusService {
         recalcDeviceStatuses(deviceId, new ConfigurationBatch());
     }
 
-    @Transactional
     public void recalcDeviceStatuses(int deviceId, ConfigurationBatch batch) {
-        final Device dbDevice = this.deviceMapper.getDeviceById(deviceId);
+        // Serialize the read through commit so a scan cannot overwrite a newer live result.
+        Lock lock = statusLocks.get(deviceId);
+        lock.lock();
+        try {
+            long revision = configurationRevision.get();
+            if (batch.revision != revision) {
+                batch.apps.clear();
+                batch.files.clear();
+                batch.revision = revision;
+            }
+            updateStatuses(deviceId, batch);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Transactional
+    protected void updateStatuses(int deviceId, ConfigurationBatch batch) {
+        final Device dbDevice = this.deviceMapper.getDeviceForStatus(deviceId);
         if (dbDevice != null) {
             try {
                 DeviceConfigFilesStatus deviceConfigFilesStatus = DeviceConfigFilesStatus.OTHER;
@@ -84,7 +111,7 @@ public class DeviceStatusService {
                     deviceConfigFilesStatus = evaluateDeviceConfigurationFilesStatus(batch.files.computeIfAbsent(
                             dbDevice.getConfigurationId(), configurationFileMapper::getConfigurationFiles), info);
                     deviceApplicationsStatus = evaluateDeviceApplicationsStatus(batch.apps.computeIfAbsent(
-                            dbDevice.getConfigurationId(), configurationMapper::getPlainConfigurationAppsOptimized), info);
+                            dbDevice.getConfigurationId(), configurationMapper::getPlainConfigurationAppsOptimized), info, dbDevice);
                 }
 
                 this.deviceMapper.updateDeviceStatuses(dbDevice.getId(), deviceConfigFilesStatus, deviceApplicationsStatus);
@@ -96,14 +123,18 @@ public class DeviceStatusService {
         }
     }
 
-    static DeviceApplicationsStatus evaluateDeviceApplicationsStatus(List<Application> required, DeviceInfo info) {
+    static DeviceApplicationsStatus evaluateDeviceApplicationsStatus(List<Application> required, DeviceInfo info, Device device) {
         Map<String, Application> installed = new HashMap<>();
         if (info.getApplications() != null) {
             for (Application app : info.getApplications()) {
                 if (app != null && app.getPkg() != null) installed.putIfAbsent(app.getPkg(), app);
             }
         }
-        boolean mismatch = false;
+        Application launcher = installed.get(device.getLauncherPkg());
+        String requiredLauncher = device.getLauncherVersion();
+        boolean mismatch = launcher != null && launcher.getVersion() != null && !launcher.getVersion().isBlank()
+                && requiredLauncher != null && !requiredLauncher.isBlank() && !"0".equals(requiredLauncher)
+                && compareVersions(launcher.getVersion(), requiredLauncher) < 0;
         for (Application app : required) {
             if ((app.getUrl() == null && app.getUrlArm64() == null && app.getUrlArmeabi() == null)
                     || app.getType() != ApplicationType.app) continue;

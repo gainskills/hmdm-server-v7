@@ -5,6 +5,16 @@ import com.hmdm.persistence.DeviceDAO;
 import com.hmdm.persistence.GroupDAO;
 import com.hmdm.persistence.UnsecureDAO;
 import com.hmdm.persistence.domain.Device;
+import com.hmdm.persistence.mapper.DeviceMapper;
+import com.hmdm.plugins.push.persistence.mapper.PushMessageMapper;
+import com.hmdm.plugins.push.persistence.mapper.PushScheduleMapper;
+import com.hmdm.plugins.push.persistence.domain.PluginPushMessage;
+import com.hmdm.plugins.push.rest.json.PushMessageFilter;
+import com.hmdm.rest.json.PaginatedData;
+import java.sql.DriverManager;
+import org.apache.ibatis.session.Configuration;
+import org.apache.ibatis.session.SqlSessionFactoryBuilder;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import com.hmdm.persistence.domain.User;
 import com.hmdm.persistence.domain.UserRole;
 import com.hmdm.persistence.domain.UserRolePermission;
@@ -31,6 +41,83 @@ class PushResourceTest {
     private final PushService push = mock(PushService.class);
     private final PushResource resource = new PushResource(messages, schedules, system, devices, push, null, mock(GroupDAO.class));
     private final User user = new User();
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "HMDM_TEST_PG_URL", matches = "jdbc:postgresql:.*")
+    void scheduledCommandReachesHistoryWithoutAnAuthenticatedWorker() throws Exception {
+        var config = new Configuration();
+        config.getTypeAliasRegistry().registerAliases("com.hmdm.persistence.domain");
+        config.addMapper(DeviceMapper.class);
+        config.addMapper(PushScheduleMapper.class);
+        config.addMapper(PushMessageMapper.class);
+        try (var db = DriverManager.getConnection(System.getenv("HMDM_TEST_PG_URL"));
+             var session = new SqlSessionFactoryBuilder().build(config).openSession(db);
+             var statement = db.createStatement()) {
+            statement.execute("""
+                    CREATE TEMP TABLE users(id int, allDevicesAvailable boolean);
+                    CREATE TEMP TABLE devices(id int, customerId int, number text, oldNumber text);
+                    CREATE TEMP TABLE deviceGroups(deviceId int, groupId int);
+                    CREATE TEMP TABLE groups(id int, customerId int);
+                    CREATE TEMP TABLE userDeviceGroupsAccess(userId int, groupId int);
+                    CREATE TEMP TABLE plugin_push_schedule(id serial, customerId int, deviceId int, groupId int,
+                        configurationId int, scope text, messageType text, payload text, comment text,
+                        min text, minBit bit(60), hour text, hourBit bit(24), day text, dayBit bit(31),
+                        weekday text, weekdayBit bit(7), month text, monthBit bit(12));
+                    CREATE TEMP TABLE plugin_push_messages(id serial, customerId int, deviceId int,
+                        ts bigint, messageType text, payload text);
+                    INSERT INTO users VALUES (42,true);
+                    INSERT INTO devices VALUES (55,10,'own'),(56,20,'foreign');
+                    """);
+            var targets = new UnsecureDAO(session.getMapper(DeviceMapper.class), null, null, null, null,
+                    null, null, null, null, null, null, null, null, null, "", 0, "");
+            var history = new PushDAO(session.getMapper(PushMessageMapper.class));
+            var tasks = new PushScheduleDAO(session.getMapper(PushScheduleMapper.class));
+            var api = new PushResource(history, tasks, targets, devices, push, null, null);
+            user.setAllDevicesAvailable(true);
+            var task = new PluginPushSchedule();
+            task.setScope("all");
+            task.setMessageType("clearAppData");
+            task.setPayload("""
+                    { "pkgs": [ "com.netflix.ninja", "com.google.android.videos", "com.google.android.youtube.tv",
+                    "com.google.android.play.games", "com.google.android.youtube.tvmusic", "com.google.android.syncadapters.calendar",
+                    "com.google.android.katniss", "com.android.providers.calendar", "com.android.providers.downloads",
+                    "com.amazon.amazonvideo.livingroom" ] }""");
+            task.setMin("60");
+            task.setHour("*");
+            task.setDay("*");
+            task.setMonth("*");
+            task.setWeekday("*");
+            assertEquals("plugin.push.invalid.mask", api.saveTask(task).getMessage());
+            task.setMin("01");
+            task.setHour("14");
+            assertEquals(ResponseStatus.OK, api.saveTask(task).getStatus());
+            var due = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Pacific/Auckland"));
+            due.set(2026, java.util.Calendar.DECEMBER, 30, 14, 1, 0);
+            assertEquals(1, tasks.findMatchingTime(due).size());
+            due.add(java.util.Calendar.MINUTE, 1);
+            assertTrue(tasks.findMatchingTime(due).isEmpty());
+
+            // Exercise the worker on the current minute regardless of the test host's time zone.
+            task.setMin("*");
+            task.setHour("*");
+            assertEquals(ResponseStatus.OK, api.saveTask(task).getStatus());
+            SecurityContext.release();
+            new PushScheduleTaskModule(history, targets, tasks, push, null).sendScheduledMessages();
+            SecurityContext.init(user);
+            var filter = new PushMessageFilter();
+            filter.setPageNum(1);
+            filter.setPageSize(50);
+            filter.setMessageFilter("clearAppData");
+            var result = api.getMessages(filter);
+            assertEquals(ResponseStatus.OK, result.getStatus());
+            var page = (PaginatedData<?>) result.getData();
+            assertEquals(1, page.getTotalItemsCount());
+            var record = (PluginPushMessage) page.getItems().getFirst();
+            assertEquals(55, record.getDeviceId());
+            assertEquals(task.getPayload(), record.getPayload());
+            verify(push).send(any(), argThat(device -> device.getId() == 55));
+        }
+    }
 
     @Test
     void failedTargetLookupDoesNotSkipAnotherCustomersSchedule() {

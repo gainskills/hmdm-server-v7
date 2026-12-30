@@ -104,8 +104,11 @@ and [plugin generator](plugin-dev/README.md#adding-a-new-plugin).
 
 ## Operating a large fleet
 
-The server recalculates device status in batches on startup. For sustained
-load, check PostgreSQL query time, JVM allocation and background queue pressure
+The server recalculates device status in batches on startup. If the background
+queue rejects a status update, the server schedules a recovery scan. This scan
+only recomputes status and never resends device commands. While updates are
+pending, the visible dashboard refreshes with increasing delays up to 32 seconds.
+For sustained load, check PostgreSQL query time, JVM allocation and background queue pressure
 before increasing concurrency. Log uploads can return an error when the queue
 is full. A successful push request means the server accepted the work.
 If a bulk send fails, some devices may already have received it. Check

@@ -41,7 +41,8 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.function.Consumer;
 
 /**
@@ -108,8 +109,8 @@ public class PushApiResource {
             deviceDAO.forEachPushTarget(null, null, send);
         } else {
             // Resolve explicit targets before delivery so an access failure cannot cause a partial send.
-            var groups = new ArrayList<Integer>();
-            var devices = new ArrayList<Device>();
+            var groups = new LinkedHashSet<Integer>();
+            var devices = new LinkedHashMap<Integer, Device>();
             if (pushRequest.getGroups() != null) {
                 for (String name : pushRequest.getGroups()) {
                     Group group = groupDAO.getGroupByName(name);
@@ -120,12 +121,16 @@ public class PushApiResource {
             if (pushRequest.getDeviceNumbers() != null) {
                 for (String number : pushRequest.getDeviceNumbers()) {
                     Device device = deviceDAO.getDeviceByNumber(number);
-                    if (device != null) devices.add(device);
+                    if (device != null) devices.put(device.getId(), device);
                     else logger.warn("Push device not found: {}", number);
                 }
             }
-            groups.forEach(id -> deviceDAO.forEachPushTarget(id, null, send));
-            devices.forEach(send);
+            // The group query returns each device once, even across overlapping memberships.
+            deviceDAO.forEachGroupPushTarget(groups, device -> {
+                devices.remove(device.getId());
+                send.accept(device);
+            });
+            devices.values().forEach(send);
         }
         return Response.OK();
 

@@ -12,20 +12,6 @@ export class TasksDialogService {
   private dialog = inject(MatDialog);
   private tasksFacadeService = inject(TasksFacadeService);
 
-  openNewTaskDialog(): void {
-    this.dialog
-      .open(TaskDialog, { width: '600px' })
-      .afterClosed()
-      .pipe(
-        take(1),
-        filter(Boolean),
-        switchMap((data) => this.tasksFacadeService.createTask(data)),
-      )
-      .subscribe(() => {
-        this.tasksFacadeService.searchTasks();
-      });
-  }
-
   openDeleteDialog(taskId: number): void {
     this.dialog
       .open(ConfirmDialog, {
@@ -46,20 +32,11 @@ export class TasksDialogService {
       });
   }
 
-  openEditDialog(task: TTaskDTO): void {
+  openTaskDialog(task?: TTaskDTO): void {
     this.dialog
-      .open(TaskDialog, {
-        data: task,
-        width: '600px',
-      })
+      .open(TaskDialog, { data: task, width: '720px', maxWidth: '94vw' })
       .afterClosed()
-      .pipe(
-        take(1),
-        filter(Boolean),
-        switchMap((data) => this.tasksFacadeService.updateTask({ ...task, ...data })),
-      )
-      .subscribe(() => {
-        this.tasksFacadeService.searchTasks();
-      });
+      .pipe(take(1), filter(Boolean))
+      .subscribe(() => this.tasksFacadeService.searchTasks());
   }
 }

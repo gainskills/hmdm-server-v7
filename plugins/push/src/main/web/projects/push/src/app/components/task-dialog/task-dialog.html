@@ -1,5 +1,11 @@
 <hmdm-dialog-template>
   <push-task-form [formGroup]="formGroup"></push-task-form>
 
-  <hmdm-dialog-common-buttons (cancel)="onCancel()" (save)="onSave()"></hmdm-dialog-common-buttons>
+  <hmdm-dialog-common-buttons
+    dialog-actions
+    [isSaveDisabled]="saving()"
+    [isCancelDisabled]="saving()"
+    (cancel)="onCancel()"
+    (save)="onSave()"
+  ></hmdm-dialog-common-buttons>
 </hmdm-dialog-template>

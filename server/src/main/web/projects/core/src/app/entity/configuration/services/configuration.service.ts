@@ -42,25 +42,35 @@ export class ConfigurationService {
   }
 
   getConfigurationsPerApp(applicationId: number): Observable<TAppConfigurationDTO[]> {
-    return this.http
-      .get<
-        THttpResponse<TAppConfigurationDTO[]>
-      >(`rest/private/applications/configurations/${applicationId}`)
-      .pipe(map((response) => response.data));
+    return this.getAssignments(`rest/private/applications/configurations/${applicationId}`);
   }
 
   getConfigurationsPerVersion(versionId: number): Observable<TAppConfigurationDTO[]> {
-    return this.http
-      .get<
-        THttpResponse<TAppConfigurationDTO[]>
-      >(`rest/private/applications/version/${versionId}/configurations`)
-      .pipe(map((response) => response.data));
+    return this.getAssignments(`rest/private/applications/version/${versionId}/configurations`);
+  }
+
+  private getAssignments(url: string): Observable<TAppConfigurationDTO[]> {
+    return this.http.get<THttpResponse<TAppConfigurationDTO[]>>(url).pipe(
+      map((response) => {
+        if (response.status !== 'OK' || !Array.isArray(response.data)) {
+          throw new Error(response.message || 'Failed to load configurations');
+        }
+        return response.data;
+      }),
+    );
   }
 
   updateApplicationConfigurations(request: TLinkConfigurationsToAppRequest): Observable<void> {
     return this.http
       .post<THttpResponse<void>>('rest/private/applications/configurations', request)
-      .pipe(map(() => void 0));
+      .pipe(
+        map((response) => {
+          if (response.status !== 'OK') {
+            throw new Error(response.message || 'Failed to save configurations');
+          }
+          return void 0;
+        }),
+      );
   }
 
   updateApplicationVersionConfigurations(
@@ -68,7 +78,14 @@ export class ConfigurationService {
   ): Observable<void> {
     return this.http
       .post<THttpResponse<void>>('rest/private/applications/version/configurations', request)
-      .pipe(map(() => void 0));
+      .pipe(
+        map((response) => {
+          if (response.status !== 'OK') {
+            throw new Error(response.message || 'Failed to save configurations');
+          }
+          return void 0;
+        }),
+      );
   }
 
   searchConfigurations(term: string): Observable<TConfigurationDTO[]> {

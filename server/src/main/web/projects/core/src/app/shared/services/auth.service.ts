@@ -230,7 +230,10 @@ export class AuthService {
     this.isTwoFactorPending.set(false);
     return this.http.post<void>('rest/public/auth/logout', {}).pipe(
       take(1),
-      catchError(() => of(void 0)),
+      catchError((error) => {
+        if (error.status !== 403) this.snackbarService.warning('error.logout.unconfirmed');
+        return EMPTY;
+      }),
       finalize(() => {
         this.authStateService.isAuthenticated.next(false);
         this.router.navigate(['/auth/sign-in']);

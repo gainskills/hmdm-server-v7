@@ -32,6 +32,7 @@ import { LogsFacadeService } from '../../services/logs-facade.service';
   templateUrl: './main.html',
   styleUrl: './main.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [LogsFacadeService],
   imports: [
     MatCardModule,
     LoaderDirective,

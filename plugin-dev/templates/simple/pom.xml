@@ -27,13 +27,13 @@
 
     <artifactId>__PLUGIN_ID__</artifactId>
 
-    <!-- jar by default; war with the profile "war" (mvn install -P war) -->
+    <!-- The generator sets the default. The war profile overrides JAR packaging. -->
     <packaging>${plugin.packaging}</packaging>
     <version>0.1.0</version>
     <name>__PLUGIN_DESCRIPTION__</name>
 
     <properties>
-        <plugin.packaging>jar</plugin.packaging>
+        <plugin.packaging>__PLUGIN_PACKAGING__</plugin.packaging>
     </properties>
 
     <parent>
@@ -67,7 +67,11 @@
                             <goal>run</goal>
                         </goals>
                         <configuration>
+                            <exportAntProperties>true</exportAntProperties>
                             <target>
+                                <condition property="skip.war.zip" value="false" else="true">
+                                    <equals arg1="${project.packaging}" arg2="war"/>
+                                </condition>
                                 <copy todir="${basedir}/target/__PLUGIN_ID__-${project.version}">
                                     <fileset dir="${basedir}/src/main/web/dist/__PLUGIN_ID__/browser"/>
                                 </copy>
@@ -203,6 +207,40 @@
                     </execution>
                 </executions>
             </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <configuration>
+                    <webResources>
+                        <resource>
+                            <directory>conf</directory>
+                            <targetPath>META-INF</targetPath>
+                            <includes><include>context.xml</include></includes>
+                        </resource>
+                    </webResources>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-assembly-plugin</artifactId>
+                <version>3.7.1</version>
+                <executions>
+                    <execution>
+                        <id>war-zip</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>single</goal>
+                        </goals>
+                        <configuration>
+                            <skipAssembly>${skip.war.zip}</skipAssembly>
+                            <descriptors>
+                                <descriptor>src/assembly/war-zip.xml</descriptor>
+                            </descriptors>
+                            <appendAssemblyId>false</appendAssemblyId>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
 
@@ -231,43 +269,6 @@
             <properties>
                 <plugin.packaging>war</plugin.packaging>
             </properties>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-war-plugin</artifactId>
-                        <configuration>
-                            <webResources>
-                                <resource>
-                                    <directory>conf</directory>
-                                    <targetPath>META-INF</targetPath>
-                                    <includes><include>context.xml</include></includes>
-                                </resource>
-                            </webResources>
-                        </configuration>
-                    </plugin>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-assembly-plugin</artifactId>
-                        <version>3.7.1</version>
-                        <executions>
-                            <execution>
-                                <id>war-zip</id>
-                                <phase>package</phase>
-                                <goals>
-                                    <goal>single</goal>
-                                </goals>
-                                <configuration>
-                                    <descriptors>
-                                        <descriptor>src/assembly/war-zip.xml</descriptor>
-                                    </descriptors>
-                                    <appendAssemblyId>false</appendAssemblyId>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
         </profile>
     </profiles>
 

@@ -38,6 +38,7 @@ import java.util.stream.Collectors;
 @Singleton
 public class NotificationDAO {
 
+    private static final int DELIVERY_UPDATE_BATCH = 1000;
     private final NotificationMapper notificationMapper;
 
     /**
@@ -58,9 +59,11 @@ public class NotificationDAO {
     @Transactional
     public List<PushMessage> getPendingMessagesForDelivery(int deviceId) {
         final List<PushMessage> messages = this.notificationMapper.getPendingMessagesById(deviceId);
-        if (!messages.isEmpty()) {
-            final List<Integer> messageIds = messages.stream().map(PushMessage::getId).collect(Collectors.toList());
-            this.notificationMapper.markMessagesAsDelivered(messageIds);
+        // Keep one ordered delivery and transaction, with bounded PostgreSQL bind lists.
+        for (int start = 0; start < messages.size(); start += DELIVERY_UPDATE_BATCH) {
+            int end = Math.min(start + DELIVERY_UPDATE_BATCH, messages.size());
+            notificationMapper.markMessagesAsDelivered(messages.subList(start, end).stream()
+                    .map(PushMessage::getId).toList());
         }
         return messages;
     }

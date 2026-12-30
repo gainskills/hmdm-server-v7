@@ -208,11 +208,12 @@ export class DevicesFacadeService {
       .subscribe(() => this.deleteSelectedDevices(ids));
   }
 
-  deleteSelectedDevices(ids: number[]): void {
+  deleteSelectedDevices(ids: number[], onDeleted?: () => void): void {
     this.devicesService
       .deleteBulk(ids)
-      .pipe(take(1))
+      .pipe(take(1), filter(response => response.status === 'OK'))
       .subscribe(() => {
+        onDeleted?.();
         this.forceSearchDevices();
         this.settingsFacadeService.fetchSettings().subscribe();
         this.licenseService.refreshLicenses();

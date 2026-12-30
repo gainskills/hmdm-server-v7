@@ -156,6 +156,15 @@ public interface ApplicationMapper {
     @Delete({"DELETE FROM applications WHERE id=#{id}"})
     void removeApplicationById(@Param("id") Integer id);
 
+    @Select("""
+            SELECT ca.id, ca.configurationId, ca.action, ca.remove, COALESCE(ca.showIcon, a.showIcon) AS showIcon
+            FROM configurationApplications ca JOIN applications a ON a.id = ca.applicationId
+            WHERE ca.applicationId = #{appId}
+              AND ca.configurationId = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
+            ORDER BY ca.id FOR UPDATE OF ca
+            """)
+    List<ApplicationConfigurationLink> lockApplicationLinks(@Param("appId") int appId, @Param("ids") Integer[] ids);
+
     @Select({"SELECT configurationApplications.id       AS id, " +
             "       configurations.id                  AS configurationId, " +
             "       configurations.name                AS configurationName, " +
@@ -406,6 +415,32 @@ public interface ApplicationMapper {
             "WHERE id = #{id}")
     void recalculateLatestVersion(@Param("id") Integer applicationId);
 
+    @Select("""
+            SELECT configurationId FROM configurationApplications WHERE applicationId = #{appId}
+            UNION
+            SELECT c.id FROM configurations c JOIN applicationVersions v ON v.id IN (c.mainAppId, c.contentAppId)
+            WHERE v.applicationId = #{appId}
+            """)
+    List<Integer> findConfigurationIdsUsingApplication(@Param("appId") int appId);
+
+    @Select("SELECT DISTINCT id FROM (" +
+            "  SELECT configurationId AS id FROM configurationApplications WHERE applicationVersionId = #{versionId} " +
+            "  UNION " +
+            "  SELECT id FROM configurations WHERE mainAppId = #{versionId} OR contentAppId = #{versionId}" +
+            ") affected")
+    List<Integer> findConfigurationIdsUsingVersion(@Param("versionId") Integer versionId);
+
+    @Select("SELECT DISTINCT id FROM (" +
+            "  SELECT ca.configurationId AS id FROM configurationApplications ca " +
+            "  INNER JOIN configurations c ON c.id = ca.configurationId " +
+            "  WHERE ca.applicationId = #{appId} AND ca.action <> 2 AND c.autoUpdate IS TRUE " +
+            "  UNION " +
+            "  SELECT c.id FROM configurations c " +
+            "  INNER JOIN applicationVersions av ON av.id = c.mainAppId OR av.id = c.contentAppId " +
+            "  WHERE av.applicationId = #{appId} AND c.autoUpdate IS TRUE" +
+            ") affected")
+    List<Integer> findAutoUpdateConfigurationIdsForApplication(@Param("appId") Integer appId);
+
     @Update("UPDATE configurationApplications " +
             "SET applicationVersionId = #{newId} " +
             "WHERE applicationId = #{appId} " +
@@ -475,20 +510,20 @@ public interface ApplicationMapper {
             "AND NOT configurations.contentAppId IS NULL")
     int recheckConfigurationContentApplications(@Param("customerId") Integer customerId);
 
-    @Update("UPDATE configurations " +
-            "SET contentAppId = (" +
-            "                 SELECT ca.applicationVersionId " +
-            "                 FROM configurationApplications ca " +
-            "                 INNER JOIN applications apps ON apps.id = ca.applicationId " +
-            "                 WHERE ca.configurationId = configurations.id " +
-            "                 AND ca.action = 1 " +
-            "                 AND apps.pkg = (SELECT apps2.pkg " +
-            "                                 FROM applicationVersions av " +
-            "                                 INNER JOIN applications apps2 ON apps2.id = av.applicationId " +
-            "                                 WHERE av.id = configurations.contentAppId)" +
-            ") " +
-            "WHERE configurations.id = #{configurationId} " +
-            "AND NOT configurations.contentAppId IS NULL")
+    @Update("""
+            UPDATE configurations c
+            SET (contentAppId, kioskMode) = (
+                SELECT replacement.id, c.kioskMode AND replacement.id IS NOT NULL
+                FROM (SELECT (
+                    SELECT ca.applicationVersionId FROM configurationApplications ca
+                    JOIN applications a ON a.id = ca.applicationId
+                    JOIN applicationVersions v ON v.id = c.contentAppId
+                    JOIN applications old ON old.id = v.applicationId AND old.pkg = a.pkg
+                    WHERE ca.configurationId = c.id AND ca.action = 1
+                ) AS id) replacement
+            )
+            WHERE c.id = #{configurationId} AND c.contentAppId IS NOT NULL
+            """)
     int recheckConfigurationContentApplication(@Param("configurationId") Integer configurationId);
 
     @Update("UPDATE configurations " +

@@ -85,6 +85,8 @@ public class Device implements CustomerData, Serializable {
     @Schema(hidden = true)
     private String launcherVersion;
     @Schema(hidden = true)
+    private boolean skipLauncherVersionCheck;
+    @Schema(hidden = true)
     private String launcherPkg;
     @Schema(hidden = true)
     private String statusCode;
@@ -278,6 +280,14 @@ public class Device implements CustomerData, Serializable {
 
     public void setGroups(List<LookupItem> groups) {
         this.groups = groups;
+    }
+
+    public boolean isSkipLauncherVersionCheck() {
+        return skipLauncherVersionCheck;
+    }
+
+    public void setSkipLauncherVersionCheck(boolean skipLauncherVersionCheck) {
+        this.skipLauncherVersionCheck = skipLauncherVersionCheck;
     }
 
     public String getLauncherVersion() {

@@ -1,6 +1,6 @@
 import { inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
 import { PageEvent } from 'hmdm-ui-kit';
-import { finalize, Observable, take } from 'rxjs';
+import { finalize, Observable, Subscription, take } from 'rxjs';
 import { TMessageDTO } from '../types/message-dto.type';
 import { TMessageFormValue } from '../types/message-form.type';
 import { TSearchMessageRequest } from '../types/search-message-request.type';
@@ -15,6 +15,7 @@ export class PushFacadeService {
   private readonly _messages: WritableSignal<TMessageDTO[]> = signal([]);
   private readonly _totalItemsCount: WritableSignal<number> = signal(0);
 
+  private request?: Subscription;
   private searchTerm: string = '';
   private formData: TSearchMessagesFormValue | null = null;
   private pageData: PageEvent = { pageIndex: 0, pageSize: 50, length: 0 };
@@ -40,6 +41,7 @@ export class PushFacadeService {
   }
 
   searchMessages(): void {
+    this.request?.unsubscribe();
     this.isLoadingMessages.set(true);
 
     const body: TSearchMessageRequest = {
@@ -52,7 +54,7 @@ export class PushFacadeService {
       sortValue: 'createTime',
     };
 
-    this.pushService
+    this.request = this.pushService
       .search(body)
       .pipe(
         take(1),

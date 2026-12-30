@@ -3,6 +3,7 @@ package com.hmdm.rest.json;
 import java.util.List;
 
 public class SummaryResponse {
+    private boolean statusRefreshPending;
     private List<ChartItem> statusSummary;
     private List<ChartItem> installSummary;
     private long devicesTotal;
@@ -20,6 +21,14 @@ public class SummaryResponse {
     private List<Integer> appMismatchByConfig;
     private List<Integer> appSuccessByConfig;
 
+
+    public boolean isStatusRefreshPending() {
+        return statusRefreshPending;
+    }
+
+    public void setStatusRefreshPending(boolean statusRefreshPending) {
+        this.statusRefreshPending = statusRefreshPending;
+    }
 
     public List<ChartItem> getStatusSummary() {
         return statusSummary;

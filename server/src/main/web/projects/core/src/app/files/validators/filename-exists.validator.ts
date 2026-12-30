@@ -16,10 +16,8 @@ export function filenameExistsValidator(
       return null;
     }
 
-    const list = fileFacadeService.allFiles().length
-      ? fileFacadeService.allFiles()
-      : fileFacadeService.files();
-
-    return list.find((file) => file.filePath === control.value) ? { filenameExists: true } : null;
+    return fileFacadeService.allFiles().some((file) => file.filePath === control.value)
+      ? { filenameExists: true }
+      : null;
   };
 }

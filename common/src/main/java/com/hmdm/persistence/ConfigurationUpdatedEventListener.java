@@ -24,13 +24,12 @@ package com.hmdm.persistence;
 import com.hmdm.event.ConfigurationUpdatedEvent;
 import com.hmdm.event.EventListener;
 import com.hmdm.event.EventType;
-import com.hmdm.persistence.domain.Device;
 import com.hmdm.persistence.mapper.DeviceMapper;
 import com.hmdm.service.DeviceStatusService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * <p>A listener for {@link EventType#CONFIGURATION_UPDATED} events.</p>
@@ -57,14 +56,28 @@ public class ConfigurationUpdatedEventListener implements EventListener<Configur
      */
     @Override
     public void onEvent(ConfigurationUpdatedEvent event) {
-        final List<Device> configurationDevices = this.deviceMapper.getDeviceIdsBySoleConfigurationId(event.getConfigurationId());
-        configurationDevices.forEach(device -> {
-            try {
-                this.deviceStatusService.recalcDeviceStatuses(device.getId());
-            } catch (Exception e) {
-                logger.warn("Failed to recalculate statuses for device: {}", device.getId(), e);
+        scan(event.getConfigurationId(), Thread.currentThread()::isInterrupted);
+    }
+
+    /** Startup and recovery scans cover all configurations. */
+    public void scan(Integer configurationId, BooleanSupplier stopped) {
+        deviceStatusService.invalidateConfigurationBatches();
+        int after = 0;
+        while (!stopped.getAsBoolean()) {
+            var ids = configurationId == null ? deviceMapper.getDeviceIdsAfter(after)
+                    : deviceMapper.getConfigurationDeviceIdsAfter(configurationId, after);
+            if (ids.isEmpty()) return;
+            var batch = new DeviceStatusService.ConfigurationBatch();
+            for (int id : ids) {
+                if (stopped.getAsBoolean()) return;
+                try {
+                    deviceStatusService.recalcDeviceStatuses(id, batch);
+                } catch (Exception e) {
+                    logger.warn("Failed to recalculate statuses for device: {}", id, e);
+                }
             }
-        });
+            after = ids.getLast();
+        }
     }
 
     /**

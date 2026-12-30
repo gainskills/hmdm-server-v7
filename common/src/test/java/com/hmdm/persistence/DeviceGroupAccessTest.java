@@ -240,6 +240,11 @@ class DeviceGroupAccessTest {
             var mapper = session.getMapper(DeviceMapper.class);
             assertTrue(mapper.isDeviceInUserGroups(42, 1));
             assertFalse(mapper.isDeviceInUserGroups(42, 4));
+            assertEquals(List.of(1, 2), mapper.getPushTargetsForGroups(10, 43, new Integer[]{1, 2}, null, 0, 500)
+                    .stream().map(Device::getId).toList());
+            assertEquals(List.of(1), mapper.getPushTargetsForGroups(10, 42, new Integer[]{1, 2}, null, 0, 500)
+                    .stream().map(Device::getId).toList());
+            assertTrue(mapper.getPushTargetsForGroups(10, 43, new Integer[0], null, 0, 500).isEmpty());
             var visible = mapper.getPushTargets(10, 42, null, null, 0, 500);
             assertEquals(List.of(1), visible.stream().map(Device::getId).toList());
             assertEquals("old", visible.getFirst().getOldNumber());

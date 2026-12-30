@@ -1,5 +1,7 @@
-import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { DialogBase, DialogCommonButtons, DialogTemplate, MAT_DIALOG_DATA } from 'hmdm-ui-kit';
+import { finalize } from 'rxjs';
+import { TasksService } from '../../services/tasks.service';
 import { TaskFormConfig } from '../../config/task-form.config';
 import { toFormMessageType, toRequestMessageType } from '../../utils/message-type.util';
 import { TaskForm } from '../task-form/task-form';
@@ -15,6 +17,8 @@ export class TaskDialog extends DialogBase implements OnInit {
   private readonly taskFormConfig = inject(TaskFormConfig);
   private readonly data = inject(MAT_DIALOG_DATA);
 
+  private readonly tasks = inject(TasksService);
+  readonly saving = signal(false);
   formGroup = this.taskFormConfig.getFormGroup();
 
   ngOnInit(): void {
@@ -27,6 +31,7 @@ export class TaskDialog extends DialogBase implements OnInit {
   }
 
   override onSave(): void {
+    if (this.saving()) return;
     if (this.formGroup.invalid) {
       this.formGroup.markAllAsTouched();
       return;
@@ -34,9 +39,20 @@ export class TaskDialog extends DialogBase implements OnInit {
 
     const { customMessageType, ...value } = this.formGroup.getRawValue();
 
-    this.dialogRef.close({
-      ...value,
-      messageType: toRequestMessageType({ ...value, customMessageType }),
-    });
+    this.saving.set(true);
+    this.tasks
+      .save({
+        ...value,
+        id: this.data?.id,
+        messageType: toRequestMessageType({ ...value, customMessageType }),
+      })
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: (response) => {
+          if (response.status === 'OK') this.dialogRef.close(true);
+        },
+        // The shell interceptor displays the failure. Keep the inputs available for correction.
+        error: () => {},
+      });
   }
 }

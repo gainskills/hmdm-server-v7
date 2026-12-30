@@ -4,4 +4,17 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
+
+  &-name {
+    max-width: min(30vw, 20rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 480px) {
+    &-name {
+      display: none;
+    }
+  }
 }

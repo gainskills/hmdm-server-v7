@@ -7,4 +7,6 @@ export type TApplication = {
   version: string;
   action: number;
   url?: string;
+  urlArm64?: string;
+  urlArmeabi?: string;
 };

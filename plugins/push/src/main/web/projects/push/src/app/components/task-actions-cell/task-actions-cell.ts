@@ -18,6 +18,6 @@ export class TaskActionsCell extends BaseCellRenderer<TTaskDTO> {
   }
 
   onEditClick(): void {
-    this.tasksDialogService.openEditDialog(this.params().data);
+    this.tasksDialogService.openTaskDialog(this.params().data);
   }
 }

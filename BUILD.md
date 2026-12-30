@@ -55,6 +55,13 @@ ambiguous old numbers without marking messages delivered.
 - Grant `plugin_push_send` to users who create or edit scheduled commands.
   Deleting a schedule requires `plugin_push_delete`. Review roles that previously
   used history deletion permission to schedule commands.
+  Scheduled tasks use the Tomcat JVM's time zone. Check the startup log for
+  `Starting Push schedule task runner` and compare the server time in
+  `Saved scheduled push` with the intended run time. The five fields accept
+  a number, `*` or `*/n`. Sunday is 1. Missed minutes are not replayed.
+  A matching task logs `Processing scheduled message` with its ID. Push
+  history records each targeted device before delivery and does not confirm
+  that the device executed the command.
 - For `POST /rest/private/devices/search` and interactive Audit, Device Info,
   Device Log, Messaging, Push history and Push schedule searches, use a `pageSize`
   of 1 through 1,000 and a one-based `pageNum`. Invalid pages and offsets above
@@ -179,8 +186,10 @@ in the simple plugin template. Deploy the shell and remotes together.
 
     mvn install
 
-Note: this command takes a long time because of the front-end build.
-Subsequent builds will be much faster if only back-end is changed.
+Run one Maven build per checkout. Concurrent builds can remove each other's
+Node installation files under `target/node/tmp`. Use separate worktrees for
+parallel builds. If Node installation fails there, let other builds finish
+and retry the clean build below.
 
 For a clean build, run the following from the repository root. This removes
 previously packaged bundles and rebuilds the UI kit before its consumers.

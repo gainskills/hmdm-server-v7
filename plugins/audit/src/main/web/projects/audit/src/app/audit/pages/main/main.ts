@@ -1,6 +1,7 @@
 import {
   Component,
   inject,
+  viewChild,
   AfterViewInit,
   OnInit,
   signal,
@@ -49,6 +50,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
   ],
 })
 export class Main extends BaseComponent implements OnInit, AfterViewInit {
+  private readonly auditTable = viewChild(AuditTable);
   private readonly auditFacadeService = inject(AuditFacadeService);
   private readonly auditFormConfig = inject(AuditFormConfig);
 
@@ -60,7 +62,10 @@ export class Main extends BaseComponent implements OnInit, AfterViewInit {
   ngOnInit(): void {
     this.tableSearchControl.valueChanges
       .pipe(this.untilDestroyed(), debounceTime(300), distinctUntilChanged())
-      .subscribe(() => this.auditFacadeService.setUserFilter(this.tableSearchControl.value));
+      .subscribe(() => {
+        this.auditTable()?.table().resetPagination();
+        this.auditFacadeService.setUserFilter(this.tableSearchControl.value);
+      });
 
     this.formGroup.valueChanges.pipe(this.untilDestroyed()).subscribe(() => {
       const value: TAuditFormValue = this.formGroup.getRawValue();
@@ -70,6 +75,7 @@ export class Main extends BaseComponent implements OnInit, AfterViewInit {
       if (value.date?.start || value.date?.end) cnt++;
 
       this.activeFiltersCount.set(cnt);
+      this.auditTable()?.table().resetPagination();
       this.auditFacadeService.updateFormValue(value);
     });
   }

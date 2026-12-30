@@ -1036,6 +1036,7 @@
   "menu.panel.master": "Master Panel",
   "menu.panel.main": "Main panel",
   "menu.logout": "Log out",
+  "error.logout.unconfirmed": "The server could not confirm logout. Clear site data before leaving a shared device.",
   "menu.functions": "Functions",
   "menu.settings": "Settings",
   "menu.show.hints": "Show hints",

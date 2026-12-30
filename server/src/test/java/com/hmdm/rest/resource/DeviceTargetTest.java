@@ -2,6 +2,8 @@ package com.hmdm.rest.resource;
 
 import com.hmdm.notification.PushService;
 import com.hmdm.persistence.DeviceDAO;
+import com.hmdm.persistence.GroupDAO;
+import com.hmdm.persistence.domain.Group;
 import com.hmdm.persistence.domain.Device;
 import com.hmdm.persistence.domain.DeviceSearchRequest;
 import com.hmdm.persistence.domain.User;
@@ -42,7 +44,7 @@ class DeviceTargetTest {
         verifyNoInteractions(devices);
     }
 
-    @Test void broadcastUsesScopedPagesAndPreloadedDevices() {
+    private void initPushUser() {
         var user = new User();
         var permission = new UserRolePermission();
         permission.setName("push_api");
@@ -50,6 +52,37 @@ class DeviceTargetTest {
         role.setPermissions(List.of(permission));
         user.setUserRole(role);
         SecurityContext.init(user);
+    }
+
+    @Test void overlappingGroupsAndExplicitNumbersSendOncePerDevice() {
+        initPushUser();
+        try {
+            var target = new Device();
+            target.setId(42);
+            var group = new Group();
+            group.setId(1);
+            var groups = mock(GroupDAO.class);
+            when(groups.getGroupByName("fleet")).thenReturn(group);
+            when(devices.getDeviceByNumber("unit")).thenReturn(target);
+            doAnswer(call -> {
+                call.<Consumer<Device>>getArgument(1).accept(target);
+                return null;
+            }).when(devices).forEachGroupPushTarget(eq(java.util.Set.of(1)), any());
+            var push = mock(PushService.class);
+            var request = new PushRequest();
+            request.setMessageType("test");
+            request.setGroups(List.of("fleet", "fleet"));
+            request.setDeviceNumbers(List.of("unit", "unit"));
+            assertEquals(ResponseStatus.OK, new PushApiResource(push, devices, groups).sendPush(request).getStatus());
+            verify(push).send(any(), same(target));
+            verify(devices).forEachGroupPushTarget(eq(java.util.Set.of(1)), any());
+        } finally {
+            SecurityContext.release();
+        }
+    }
+
+    @Test void broadcastUsesScopedPagesAndPreloadedDevices() {
+        initPushUser();
         try {
             var target = new Device();
             target.setId(42);

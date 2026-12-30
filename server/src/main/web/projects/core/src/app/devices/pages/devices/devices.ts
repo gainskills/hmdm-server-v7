@@ -214,8 +214,9 @@ export class Devices extends BaseComponent implements OnInit, OnDestroy, AfterVi
       .afterClosed()
       .pipe(take(1), filter(Boolean))
       .subscribe(() => {
-        this.devicesFacadeService.deleteSelectedDevices(this.getSelectedDeviceIds());
-        this.selectedDevices.set([]);
+        this.devicesFacadeService.deleteSelectedDevices(this.getSelectedDeviceIds(), () => {
+          this.table.selection.clear();
+        });
       });
   }
 

@@ -178,7 +178,7 @@ class TenantOwnershipValidationTest {
     @Test
     void applicationDaoUpdateApplicationConfigurationsRejectsForeignConfig() {
         ApplicationMapper appMapper = mock(ApplicationMapper.class);
-        ApplicationDAO dao = new ApplicationDAO(appMapper, mock(CustomerDAO.class), "/tmp", "http://base", "http://trusted", mock(APKFileAnalyzer.class));
+        ApplicationDAO dao = new ApplicationDAO(appMapper, mock(CustomerDAO.class), "/tmp", "http://base", "http://trusted", mock(APKFileAnalyzer.class), mock(EventService.class));
 
         ApplicationConfigurationLink link = new ApplicationConfigurationLink();
         link.setApplicationId(3);

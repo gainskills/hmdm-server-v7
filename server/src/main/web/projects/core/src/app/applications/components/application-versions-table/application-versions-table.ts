@@ -14,7 +14,6 @@ import { MatButtonModule, MatIconModule, Table } from 'hmdm-ui-kit';
 import { map, switchMap, take, tap } from 'rxjs';
 import { TApplicationDTO } from '../../../entity/application/types/application-dto.type';
 import { ApplicationVersionsTableConfig } from '../../configuration/application-versions-table.config';
-import { ApplicationFacadeService } from '../../services/application-facade.service';
 import { VersionDialogService } from '../../services/version-dialog.service';
 import { VersionFacadeService } from '../../services/version-facade.service';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
@@ -38,7 +37,6 @@ import { SettingsFacadeService } from '../../../shared/services/settings-facade.
 })
 export class ApplicationVersionsTable implements OnInit {
   private readonly applicationsVersionsTableConfig = inject(ApplicationVersionsTableConfig);
-  private readonly applicationFacadeService = inject(ApplicationFacadeService);
   private readonly versionFacadeService = inject(VersionFacadeService);
   private readonly versionDialogService = inject(VersionDialogService);
   private readonly route: ActivatedRoute = inject(ActivatedRoute);
@@ -59,7 +57,7 @@ export class ApplicationVersionsTable implements OnInit {
           this.versionFacadeService.initApplicationId(applicationId);
         }),
         switchMap((applicationId) => {
-          return this.applicationFacadeService.getApplication(applicationId);
+          return this.versionFacadeService.getApplication(applicationId);
         }),
         take(1),
       )

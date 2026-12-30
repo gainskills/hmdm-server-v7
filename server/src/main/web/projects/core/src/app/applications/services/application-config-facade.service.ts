@@ -11,11 +11,13 @@ export class ApplicationConfigFacadeService {
   private readonly configService = inject(ConfigurationService);
   private readonly _configurations: WritableSignal<TAppConfigurationDTO[]> = signal([]);
   private readonly _loading = signal(false);
+  private readonly _loaded = signal(false);
   private readonly _error = signal<string | null>(null);
   private readonly _saving = signal(false);
 
   configurations = this._configurations.asReadonly();
   loading = this._loading.asReadonly();
+  loaded = this._loaded.asReadonly();
   error = this._error.asReadonly();
   saving = this._saving.asReadonly();
 
@@ -104,6 +106,7 @@ export class ApplicationConfigFacadeService {
 
   private loadConfigurations(applicationId: number): void {
     this._loading.set(true);
+    this._loaded.set(false);
     this._error.set(null);
 
     this.configService
@@ -113,6 +116,7 @@ export class ApplicationConfigFacadeService {
         next: (configs) => {
           // Store configurations as-is from API (preserve current action values)
           this._configurations.set(configs);
+          this._loaded.set(true);
           this._loading.set(false);
         },
         error: (error: any) => {
@@ -125,6 +129,7 @@ export class ApplicationConfigFacadeService {
 
   private loadVersionConfigurations(versionId: number, autoUpdateFromApplicationId?: number): void {
     this._loading.set(true);
+    this._loaded.set(false);
     this._error.set(null);
 
     // With "Auto update", the application's current links tell where it is installed
@@ -148,9 +153,11 @@ export class ApplicationConfigFacadeService {
                   { ...config, action: config.action ?? 0 },
             ),
           );
+          this._loaded.set(true);
           this._loading.set(false);
         },
         error: (error: any) => {
+          this._error.set('Failed to load configurations');
           this._loading.set(false);
           console.error('Error loading configurations:', error);
         },

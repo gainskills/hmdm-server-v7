@@ -21,6 +21,7 @@ import { RulesDialogService } from '../../services/rules-dialog.service';
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [RulesFacadeService, RulesDialogService],
   imports: [
     MatCardModule,
     TextInputComponent,
@@ -39,8 +40,7 @@ export class Settings {
   private readonly rulesDialogService = inject(RulesDialogService);
   private readonly snackBarService = inject(SnackBarService);
 
-  preserveControl = new FormControl(1, {
-    nonNullable: true,
+  preserveControl = new FormControl<number | null>({ value: null, disabled: true }, {
     validators: [Validators.required, Validators.min(1)],
   });
   isLoadingRules = this.rulesFacadeService.isLoadingRules;
@@ -51,13 +51,14 @@ export class Settings {
       const period = this.rulesFacadeService.logsPreservePeriod();
       if (period !== null) {
         this.preserveControl.setValue(period);
+        this.preserveControl.enable();
       }
     });
   }
 
   onPreserve(): void {
     this.preserveControl.markAsTouched();
-    if (this.preserveControl.invalid || this.isSaving()) {
+    if (!this.preserveControl.valid || this.isSaving()) {
       return;
     }
 

@@ -599,11 +599,22 @@ public class ApplicationResource {
             }
             logger.info("Application version configurations updated by user " +
                     SecurityContext.get().getCurrentUserName());
-            this.applicationDAO.updateApplicationVersionConfigurations(request, user);
+            java.util.Set<Integer> affected = this.applicationDAO.updateApplicationVersionConfigurationsAndReturnAffected(request, user);
+            java.util.Set<Integer> submittedIds = new java.util.HashSet<>();
+            java.util.Set<Integer> notifyIds = new java.util.LinkedHashSet<>();
             for (ApplicationVersionConfigurationLink configurationLink : request.getConfigurations()) {
+                submittedIds.add(configurationLink.getConfigurationId());
                 if (configurationLink.isNotify()) {
-                    this.pushService.notifyDevicesOnUpdate(configurationLink.getConfigurationId());
+                    notifyIds.add(configurationLink.getConfigurationId());
                 }
+            }
+            for (Integer affectedId : affected) {
+                if (!submittedIds.contains(affectedId)) {
+                    notifyIds.add(affectedId);
+                }
+            }
+            for (Integer configId : notifyIds) {
+                this.pushService.notifyDevicesOnUpdate(configId);
             }
 
             return Response.OK();

@@ -8,11 +8,11 @@ Tomcat 11. Deploy plugins built against the matching server modules.
 1. Run the plugin generator from the `plugin-dev` directory:
    - Linux / macOS: `./create-plugin-simple.sh` (requires `perl`)
    - Windows: `create-plugin-simple.bat`
-2. Answer the questions: plugin identifier, description, name, icon, whether the plugin has an action
+2. Answer the questions: plugin identifier, description, name, icon, packaging type, whether the plugin has an action
    for a device and a settings page, whether a separate settings permission is required, and the port
    for development.
 3. The script creates the plugin in `plugins/<id>` from the template `templates/simple`
-   and adds it to `plugins/pom.xml` and `server/pom.xml` (before the `@@PLUGIN-GENERATOR` markers).
+   and adds it to `plugins/pom.xml` and `server/pom.xml` before the `@@PLUGIN-GENERATOR` markers (a dependency in `server/pom.xml` is only added for JAR packaging).
 4. Build the project:
    ```
    cd ..
@@ -84,26 +84,18 @@ Recommendation: use this approach for free and open source plugins.
 
 ## Plugin packaging options
 
-The plugin packaging option is managed by the `<packaging>` tag in the plugin's `pom.xml` file.
-
-- JAR (default)
-The plugin is included in the Headwind MDM WAR file. This option (used by default) is recommended for development purposes. 
-
-- WAR
-The plugin is built as a standalone WAR with its context descriptor embedded.
+The generator defaults to a standalone WAR with an embedded context descriptor.
+Choose JAR to include the plugin in the server WAR. The generator activates the
+server dependency only for JAR packaging.
 
 ## Building as WAR
 
-The simple plugin template provides the `war` profile. The six built-in plugin
-POMs declare JAR packaging. Running `-P war` on those POMs alone will not build
-a standalone ZIP. Use matching standalone artifacts from your plugin distributor.
+Run the following command in the generated WAR plugin directory.
+For a generated JAR plugin, first disable its server dependency and use
+`mvn install -Pwar` instead. The six built-in JARs do not supply this profile.
 
-To build a plugin generated from the simple template as a WAR:
-- Remove the plugin dependency from `server/pom.xml`.
-- run the command
+    mvn install
 
-    mvn install -P war
-	
 The ZIP in `target` contains `webapps/plugins#<id>.war`. The build embeds
 `conf/context.xml` as `META-INF/context.xml` in the WAR. For a non-ROOT core,
 set `core.context.path` in `conf/context.xml` before building (see below).

@@ -319,8 +319,13 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
      * @param configurationId an ID of a configuration to upgrade application version for.
      * @param applicationId an ID of application to upgrade.
      */
-    @Transactional
     public void upgradeConfigurationApplication(Integer configurationId, Integer applicationId) {
+        upgradeConfigurationApplicationRecord(configurationId, applicationId);
+        eventService.fireEvent(new ConfigurationUpdatedEvent(configurationId));
+    }
+
+    @Transactional
+    protected void upgradeConfigurationApplicationRecord(Integer configurationId, Integer applicationId) {
         updateLinkedData(configurationId,
                 this.mapper::getConfigurationById,
                 configuration -> {

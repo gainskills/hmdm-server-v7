@@ -35,7 +35,13 @@ export class PersistFormDirective implements OnInit, OnDestroy {
     try {
       const savedData = localStorage.getItem(this.persistFormKey);
       if (savedData) {
-        const parsedData = JSON.parse(savedData);
+        const parsedData = JSON.parse(savedData, (key, value) => {
+          if (typeof value === 'string' && ['start', 'end', 'timeFrom', 'timeTo'].includes(key)) {
+            const date = new Date(value);
+            if (!Number.isNaN(date.getTime()) && date.toISOString() === value) return date;
+          }
+          return value;
+        });
         this.hmdmPersistForm.patchValue(parsedData);
       }
     } catch (error) {

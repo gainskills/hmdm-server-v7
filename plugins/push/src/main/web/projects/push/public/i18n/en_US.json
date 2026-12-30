@@ -42,7 +42,7 @@
   "plugin.push.schedule.tab.title": "Scheduled tasks",
   "plugin.push.schedule.not.found": "No scheduled tasks yet",
   "plugin.push.button.new.task": "New task",
-  "plugin.push.schedule.hint": "Enter minutes, hours, etc. to schedule the task. Use * or */x to schedule each time span. Days, weekdays and months start with 1, weekday 1 is Sunday.",
+  "plugin.push.schedule.hint": "Use server time (24-hour clock). Enter a number, * for every interval or */x for every x intervals. Days and months start at 1. Sunday is 1.",
   "plugin.push.invalid.mask": "Invalid value(s) in the schedule mask",
   "table.heading.plugin.push.comment": "Comment",
   "table.heading.plugin.push.scope": "Scope",

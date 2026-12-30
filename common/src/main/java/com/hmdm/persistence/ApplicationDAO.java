@@ -22,6 +22,7 @@
 package com.hmdm.persistence;
 
 import com.google.inject.Inject;
+import com.hmdm.event.EventService;
 
 import java.io.File;
 import java.io.IOException;
@@ -36,6 +37,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -69,6 +71,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
 
     private static final Logger log = LoggerFactory.getLogger(ApplicationDAO.class);
 
+    private final EventService eventService;
     private final ApplicationMapper mapper;
     private final CustomerDAO customerDAO;
     private final String filesDirectory;
@@ -81,13 +84,15 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
                           @Named("files.directory") String filesDirectory,
                           @Named("base.url") String baseUrl,
                           @Named("apk.trusted.url") String apkTrustedUrl,
-                          APKFileAnalyzer apkFileAnalyzer) {
+                          APKFileAnalyzer apkFileAnalyzer,
+                          EventService eventService) {
         this.mapper = mapper;
         this.customerDAO = customerDAO;
         this.filesDirectory = filesDirectory;
         this.baseUrl = baseUrl;
         this.apkTrustedUrl = apkTrustedUrl;
         this.apkFileAnalyzer = apkFileAnalyzer;
+        this.eventService = eventService;
     }
 
     public List<Application> getAllApplications() {
@@ -316,8 +321,12 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
      * @throws DuplicateApplicationException if another application record with same package ID and version already
      *         exists either for current or master customer account.
      */
-    @Transactional
     public void updateApplicationVersion(ApplicationVersion applicationVersion) {
+        eventService.fireConfigurationUpdates(updateApplicationVersionRecord(applicationVersion));
+    }
+
+    @Transactional
+    protected Set<Integer> updateApplicationVersionRecord(ApplicationVersion applicationVersion) {
         // The version is updated by its ID, so the stored version must belong to the submitted application;
         // otherwise a version of another customer's application could be changed
         final ApplicationVersion dbApplicationVersion = applicationVersion.getId() != null ?
@@ -360,15 +369,18 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
         }
 
         final Integer currentLatestVersionId = application.getLatestVersion();
+        final Set<Integer> affected = new LinkedHashSet<>(this.mapper.findConfigurationIdsUsingVersion(applicationVersion.getId()));
 
         this.mapper.updateApplicationVersion(applicationVersion);
         this.mapper.recalculateLatestVersion(application.getId());
 
         final Integer newLatestVersionId = this.mapper.findById(applicationVersion.getApplicationId()).getLatestVersion();
-        if (!java.util.Objects.equals(currentLatestVersionId, newLatestVersionId) && newLatestVersionId != null) {
+        if (!Objects.equals(currentLatestVersionId, newLatestVersionId) && newLatestVersionId != null) {
+            affected.addAll(this.mapper.findAutoUpdateConfigurationIdsForApplication(application.getId()));
             final ApplicationVersion newLatestVersion = this.mapper.findVersionById(newLatestVersionId);
             doAutoUpdateToApplicationVersion(newLatestVersion);
         }
+        return affected;
     }
 
     /**
@@ -483,97 +495,91 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
         }
     }
 
-    @Transactional
     public void updateApplicationConfigurations(LinkConfigurationsToAppRequest request) {
+        eventService.fireConfigurationUpdates(updateApplicationLinks(request));
+    }
+
+    // The background listener reads through a separate session, so dispatch after commit.
+    @Transactional
+    protected Set<Integer> updateApplicationLinks(LinkConfigurationsToAppRequest request) {
         if (request == null) {
             throw SecurityException.onApplicationAccessViolation(0);
         }
         final User currentUser = SecurityContext.get().getCurrentUser()
                 .orElseThrow(SecurityException::onAnonymousAccess);
         final int customerId = currentUser.getCustomerId();
-        final Set<Integer> appIds = new LinkedHashSet<>();
-        if (request.getApplicationId() <= 0) {
-            throw SecurityException.onApplicationAccessViolation(0);
+        int appId = request.getApplicationId();
+        if (appId <= 0 || mapper.countAccessibleApplications(customerId, new Integer[]{appId}) != 1) {
+            throw SecurityException.onApplicationAccessViolation(appId);
         }
-        appIds.add(request.getApplicationId());
-        final List<ApplicationConfigurationLink> requestedLinks = request.getConfigurations();
-        final Set<Integer> configIds = new LinkedHashSet<>();
-        if (requestedLinks != null) {
-            for (ApplicationConfigurationLink link : requestedLinks) {
-                if (link == null) {
-                    continue;
-                }
-                if (link.getConfigurationId() <= 0) {
-                    throw SecurityException.onConfigurationAccessViolation(0);
-                }
-                configIds.add(link.getConfigurationId());
-                if (link.getApplicationId() != 0) {
-                    if (link.getApplicationId() < 0) {
-                        throw SecurityException.onApplicationAccessViolation(0);
-                    }
-                    appIds.add(link.getApplicationId());
-                }
+        var requestedLinks = request.getConfigurations();
+        if (requestedLinks == null || requestedLinks.isEmpty()) return Set.of();
+
+        Set<Integer> configIds = new LinkedHashSet<>();
+        for (var link : requestedLinks) {
+            if (link == null) continue;
+            if (link.getApplicationId() != 0 && link.getApplicationId() != appId) {
+                throw SecurityException.onApplicationAccessViolation(link.getApplicationId());
             }
+            configIds.add(link.getConfigurationId());
         }
-        if (this.mapper.countAccessibleApplications(customerId, appIds.toArray(Integer[]::new)) != appIds.size()) {
-            throw SecurityException.onCustomerDataAccessViolation(customerId, request.getApplicationId(), "application");
-        }
-        if (!configIds.isEmpty()
-                && this.mapper.countAccessibleConfigurations(
-                        customerId, currentUser.getId(), configIds.toArray(Integer[]::new)) != configIds.size()) {
+        Integer[] ids = configIds.toArray(Integer[]::new);
+        if (mapper.countAccessibleConfigurations(customerId, currentUser.getId(), ids) != ids.length) {
             throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "configuration");
         }
-        if (requestedLinks == null || requestedLinks.isEmpty()) {
-            return;
+
+        var existing = mapper.lockApplicationLinks(appId, ids).stream()
+                .collect(Collectors.toMap(ApplicationConfigurationLink::getId, link -> link));
+        Map<Integer, ApplicationConfigurationLink> assigned = new HashMap<>();
+        existing.values().forEach(link -> assigned.put(link.getConfigurationId(), link));
+        Set<Integer> affected = new LinkedHashSet<>();
+        List<ApplicationConfigurationLink> newLinks = new ArrayList<>();
+        for (var link : requestedLinks) {
+            if (link == null || link.getAction() < 0 || (link.getId() == null && link.getAction() == 0)) continue;
+            // A retry after a lost response still carries a null link ID.
+            var previous = link.getId() == null ? assigned.get(link.getConfigurationId()) : existing.get(link.getId());
+            if (link.getId() != null && (previous == null || previous.getConfigurationId() != link.getConfigurationId())) {
+                throw SecurityException.onConfigurationAccessViolation(link.getConfigurationId());
+            }
+            if (previous != null && previous.getAction() == link.getAction()
+                    && previous.isRemove() == link.isRemove()
+                    && Objects.equals(previous.getShowIcon(), link.getShowIcon())) continue;
+            if (previous != null && link.getId() == null) {
+                throw SecurityException.onConfigurationAccessViolation(link.getConfigurationId());
+            }
+
+            if (link.getAction() == 1) {
+                mapper.deleteApplicationConfigurationLinksForSamePkg(appId, link.getConfigurationId());
+            }
+            if (previous == null) {
+                newLinks.add(link);
+                assigned.put(link.getConfigurationId(), link);
+            } else if (link.getAction() == 0) {
+                mapper.deleteAccessibleApplicationConfigurationLink(link.getId(), customerId, currentUser.getId());
+            } else {
+                mapper.updateAccessibleApplicationConfigurationLink(link, customerId, currentUser.getId());
+            }
+            affected.add(link.getConfigurationId());
         }
+        insertApplicationConfigurations(appId, newLinks);
+        recheckConfigurationApplications(affected);
+        return affected;
+    }
 
-        // Existing links are referenced by IDs from the client: restrict them to configurations accessible by the user
-        final List<ApplicationConfigurationLink> activeLinks = requestedLinks
-                .stream()
-                .filter(c -> c != null && c.getAction() == 1)
-                .collect(Collectors.toList());
-        if (!activeLinks.isEmpty()) {
-            activeLinks.forEach(link -> {
-                final int deletedCount = this.mapper.deleteApplicationConfigurationLinksForSamePkg(
-                        link.getApplicationId(), link.getConfigurationId()
-                );
-                log.debug("Deleted {} links to applications with same package as for application #{} for configuration #{}",
-                        deletedCount, link.getApplicationId(), link.getConfigurationId());
-            });
-        }
+    public void updateApplicationVersionConfigurations(LinkConfigurationsToAppVersionRequest request, User user) {
+        updateApplicationVersionConfigurationsAndReturnAffected(request, user);
+    }
 
-        final List<ApplicationConfigurationLink> deletedLinks = requestedLinks
-                .stream()
-                .filter(c -> c != null && c.getId() != null && c.getAction() == 0)
-                .collect(Collectors.toList());
-        deletedLinks.forEach(link -> {
-            this.mapper.deleteAccessibleApplicationConfigurationLink(link.getId(), customerId, currentUser.getId());
-        });
-
-        final List<ApplicationConfigurationLink> updatedLinks = requestedLinks
-                .stream()
-                .filter(c -> c != null && c.getId() != null && c.getAction() > 0)
-                .collect(Collectors.toList());
-        updatedLinks.forEach(link -> this.mapper.updateAccessibleApplicationConfigurationLink(link, customerId, currentUser.getId()));
-
-        final List<ApplicationConfigurationLink> newLinks = requestedLinks
-                .stream()
-                .filter(c -> c != null && c.getId() == null && c.getAction() > 0)
-                .collect(Collectors.toList());
-        this.insertApplicationConfigurations(request.getApplicationId(), newLinks);
-
-        SecurityContext.get().getCurrentUser().ifPresent(user -> {
-            this.mapper.recheckConfigurationMainApplications(user.getCustomerId());
-            this.mapper.recheckConfigurationContentApplications(user.getCustomerId());
-            this.mapper.recheckConfigurationKioskModes(user.getCustomerId());
-        });
-
+    public Set<Integer> updateApplicationVersionConfigurationsAndReturnAffected(
+            LinkConfigurationsToAppVersionRequest request, User user) {
+        Set<Integer> affected = updateVersionLinks(request, user);
+        eventService.fireConfigurationUpdates(affected);
+        return affected;
     }
 
     @Transactional
-    public void updateApplicationVersionConfigurations(LinkConfigurationsToAppVersionRequest request, User user) {
-        // Checked before anything changes: other versions are uninstalled from the requested configurations below
-        checkVersionConfigurationsAccess(request, user);
+    protected Set<Integer> updateVersionLinks(LinkConfigurationsToAppVersionRequest request, User user) {
+        Set<Integer> affected = checkVersionConfigurationsAccess(request, user);
         final int applicationVersionId = request.getApplicationVersionId();
         this.removeApplicationConfigurationsByVersionId(applicationVersionId, user);
 
@@ -585,26 +591,21 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
                 log.debug("Uninstalled {} application versions of application #{} ({}) for configuration #{} ({})",
                         uninstalledCount, link.getApplicationId(), link.getApplicationName(),
                         link.getConfigurationId(), link.getConfigurationName());
-
-                // Update the Main App and Content App references to refer to new application version (if necessary)
-//                final int mainAppUpdateCount
-//                        = this.mapper.syncConfigurationMainApplication(link.getConfigurationId(), applicationVersionId);
-//                log.debug("Synchronized {} main application versions of application #{} ({}) for configuration #{} ({})",
-//                        mainAppUpdateCount, link.getApplicationId(), link.getApplicationName(),
-//                        link.getConfigurationId(), link.getConfigurationName());
-//                final int contentAppUpdateCount
-//                        = this.mapper.syncConfigurationContentApplication(link.getConfigurationId(), applicationVersionId);
-//                log.debug("Synchronized {} content application versions of application #{} ({}) for configuration #{} ({})",
-//                        contentAppUpdateCount, link.getApplicationId(), link.getApplicationName(),
-//                        link.getConfigurationId(), link.getConfigurationName());
             }
         });
 
         this.insertApplicationVersionConfigurations(applicationVersionId, configurations);
+        recheckConfigurationApplications(affected);
+        return affected;
+    }
 
-        this.mapper.recheckConfigurationMainApplications(user.getCustomerId());
-        this.mapper.recheckConfigurationContentApplications(user.getCustomerId());
-        this.mapper.recheckConfigurationKioskModes(user.getCustomerId());
+    private void recheckConfigurationApplications(Set<Integer> configurationIds) {
+        for (Integer configId : configurationIds) {
+            if (configId != null) {
+                mapper.recheckConfigurationMainApplication(configId);
+                mapper.recheckConfigurationContentApplication(configId);
+            }
+        }
     }
 
     /**
@@ -614,7 +615,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
      *
      * @throws SecurityException if the version or any of the configurations is not accessible.
      */
-    void checkVersionConfigurationsAccess(LinkConfigurationsToAppVersionRequest request, User user) {
+    Set<Integer> checkVersionConfigurationsAccess(LinkConfigurationsToAppVersionRequest request, User user) {
         final int applicationVersionId = request.getApplicationVersionId();
         final ApplicationVersion applicationVersion = findApplicationVersionById(applicationVersionId);
         final Application application = applicationVersion != null ?
@@ -625,19 +626,26 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
         if (!application.isCommon() && application.getCustomerId() != user.getCustomerId()) {
             throw SecurityException.onApplicationAccessViolation(application);
         }
-        if (request.getConfigurations() == null) {
-            return;
+        // The version dialog omits removed links. Capture them before replacing the assignments.
+        Map<Integer, ApplicationVersionConfigurationLink> allowed = new HashMap<>();
+        Set<Integer> affected = new LinkedHashSet<>();
+        for (var candidate : mapper.getApplicationVersionConfigurationsWithCandidates(
+                user.getCustomerId(), user.getId(), application.getId(), applicationVersionId)) {
+            allowed.put(candidate.getConfigurationId(), candidate);
+            if (candidate.getId() != null) affected.add(candidate.getConfigurationId());
         }
-        final Set<Integer> allowedConfigurationIds = this.mapper.getApplicationVersionConfigurationsWithCandidates(
-                        user.getCustomerId(), user.getId(), application.getId(), applicationVersionId)
-                .stream()
-                .map(ApplicationVersionConfigurationLink::getConfigurationId)
-                .collect(Collectors.toSet());
         for (ApplicationVersionConfigurationLink link : request.getConfigurations()) {
-            if (!allowedConfigurationIds.contains(link.getConfigurationId())) {
+            var previous = allowed.get(link.getConfigurationId());
+            if (previous == null) {
                 throw SecurityException.onConfigurationAccessViolation(link.getConfigurationId());
             }
+            if (previous.getId() != null && previous.getAction() == link.getAction()) {
+                affected.remove(link.getConfigurationId());
+            } else {
+                affected.add(link.getConfigurationId());
+            }
         }
+        return affected;
     }
 
     public void removeApplicationConfigurationsByVersionId(Integer applicationVersionId, User user) {
@@ -758,8 +766,12 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
         }
     }
 
-    @Transactional
     public void turnApplicationIntoCommon_Transaction(Integer id, Map<File, File> filesToCopyCollector) {
+        eventService.fireConfigurationUpdates(convertToCommon(id, filesToCopyCollector));
+    }
+
+    @Transactional
+    protected Set<Integer> convertToCommon(Integer id, Map<File, File> filesToCopyCollector) {
         Application application = this.mapper.findById(id);
         if (application != null) {
             if (!application.isCommonApplication()) {
@@ -845,8 +857,10 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
 
                 // Evaluate the most recent version for new common app
                 this.mapper.recalculateLatestVersion(newCommonApplication.getId());
+                return new LinkedHashSet<>(mapper.findConfigurationIdsUsingApplication(newAppId));
             }
         }
+        return Set.of();
     }
 
     public void turnApplicationIntoCommon(Integer id) {
@@ -1052,8 +1066,18 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
      * @return an URL for the deleted application version.
      * @throws SecurityException if current user is not granted a permission to delete the specified application.
      */
-    @Transactional
+    private record VersionRemovalResult(String url, Set<Integer> affectedConfigIds) {}
+
+    private record VersionInsertResult(int versionId, Set<Integer> affectedConfigIds) {}
+
     public String removeApplicationVersionById(@NotNull Integer id) {
+        VersionRemovalResult result = removeApplicationVersionRecord(id);
+        eventService.fireConfigurationUpdates(result.affectedConfigIds());
+        return result.url();
+    }
+
+    @Transactional
+    protected VersionRemovalResult removeApplicationVersionRecord(@NotNull Integer id) {
         ApplicationVersion dbApplicationVersion = this.mapper.findVersionById(id);
         if (dbApplicationVersion != null) {
             if (dbApplicationVersion.isDeletionProhibited()) {
@@ -1080,6 +1104,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
                 throw new ApplicationReferenceExistsException(id, "configurations");
             }
 
+            final Set<Integer> affected = new LinkedHashSet<>();
             boolean usedAsMain = this.mapper.isApplicationVersionUsedAsMainApp(id);
             boolean usedAsContent = this.mapper.isApplicationVersionUsedAsContentApp(id);
             if (usedAsMain || usedAsContent) {
@@ -1094,6 +1119,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
                 if (replacementVersionId == null) {
                     throw new ApplicationReferenceExistsException(id, "configurations");
                 }
+                affected.addAll(this.mapper.findConfigurationIdsUsingVersion(id));
                 if (usedAsMain) {
                     if (shared) {
                         this.mapper.changeConfigurationsMainApplication(id, replacementVersionId);
@@ -1128,16 +1154,16 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
                 this.mapper.recalculateLatestVersion(dbApplication.getId());
                 final Application application = this.mapper.findById(dbApplication.getId());
                 if (application.getLatestVersion() != null) {
+                    affected.addAll(this.mapper.findAutoUpdateConfigurationIdsForApplication(dbApplication.getId()));
                     final ApplicationVersion latestVersion = this.mapper.findVersionById(application.getLatestVersion());
                     doAutoUpdateToApplicationVersion(latestVersion);
                 }
             }
 
-
-            return dbApplicationVersion.getUrl();
+            return new VersionRemovalResult(dbApplicationVersion.getUrl(), affected);
         }
 
-        return null;
+        return new VersionRemovalResult(null, Set.of());
     }
 
     /**
@@ -1173,8 +1199,14 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
      *         exists either for current or master customer account.
      * @throws CommonAppAccessException if target application is common and current user is not a super-admin.
      */
-    @Transactional
     public int insertApplicationVersion(ApplicationVersion applicationVersion) {
+        VersionInsertResult result = insertApplicationVersionRecord(applicationVersion);
+        eventService.fireConfigurationUpdates(result.affectedConfigIds());
+        return result.versionId();
+    }
+
+    @Transactional
+    protected VersionInsertResult insertApplicationVersionRecord(ApplicationVersion applicationVersion) {
         log.debug("Entering #insertApplicationVersion: application = {}", applicationVersion);
 
         final Application existingApplication = findById(applicationVersion.getApplicationId());
@@ -1245,6 +1277,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
 
         // The user may wish to add the same application and version when he moves
         // the application from h-mdm.com to his own server
+        final Set<Integer> affected = new LinkedHashSet<>();
         int duplicateVersionId = getDuplicateAppVersion(existingApplication, applicationVersion);
         if (duplicateVersionId > 0) {
             applicationVersion.setId(duplicateVersionId);
@@ -1258,6 +1291,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
                     applicationVersion.setUrlArm64(existingVersion.getUrlArm64());
                 }
             }
+            affected.addAll(this.mapper.findConfigurationIdsUsingVersion(duplicateVersionId));
             this.mapper.updateApplicationVersion(applicationVersion);
         } else {
             this.mapper.insertApplicationVersion(applicationVersion);
@@ -1268,10 +1302,11 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
         final Application refreshedExistingApplication = findById(applicationVersion.getApplicationId());
         final Integer latestVersionId = refreshedExistingApplication.getLatestVersion();
         if (latestVersionId != null && latestVersionId.equals(applicationVersion.getId())) {
+            affected.addAll(this.mapper.findAutoUpdateConfigurationIdsForApplication(existingApplication.getId()));
             doAutoUpdateToApplicationVersion(applicationVersion);
         }
 
-        return applicationVersion.getId();
+        return new VersionInsertResult(applicationVersion.getId(), affected);
     }
 
     private String translateAppVersionUrl(ApplicationVersion appVersion,

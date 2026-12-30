@@ -456,7 +456,7 @@ export class DeviceTableConfig {
 
     return configApplications.map((configApp) => {
       // Applications without URL are system apps and they are not checked
-      if (!configApp.selected || !configApp.url) {
+      if (!configApp.selected || !(configApp.url || configApp.urlArm64 || configApp.urlArmeabi)) {
         return configApp;
       }
 
@@ -624,14 +624,15 @@ export class DeviceTableConfig {
     const required = data.requiredLauncherVersion;
     const isMismatch =
       Boolean(data.launcherPkg) &&
-      Boolean(required) &&
+      !data.skipLauncherVersionCheck &&
+      !!required &&
       required !== '0' &&
-      installed !== required;
+      !this.isVersionUpToDate(installed, required);
 
     return {
       text: installed,
       tone: isMismatch ? 'mismatch' : undefined,
-      tooltip: isMismatch ? `${installed} ≠ ${required}` : undefined,
+      tooltip: isMismatch ? `${installed} < ${required}` : undefined,
     };
   }
 

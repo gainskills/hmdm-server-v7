@@ -37,6 +37,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Calendar;
 import java.util.List;
+import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -98,6 +99,7 @@ public class PushScheduleTaskModule implements PluginTaskModule {
      */
     @Override
     public void init() {
+        logger.info("Starting Push schedule task runner (server timezone: {})", TimeZone.getDefault().getID());
         // Poll every 30s and deduplicate by wall-clock minute so scheduler jitter cannot skip a minute.
         taskRunner.submitRepeatableTask(this::sendScheduledMessages, 30, 30, TimeUnit.SECONDS);
     }
@@ -114,7 +116,13 @@ public class PushScheduleTaskModule implements PluginTaskModule {
                 return;
             }
             List<PluginPushSchedule> taskList = pushScheduleDAO.findMatchingTime(now);
-            lastProcessedMinute.set(currentMinute);
+            long previous = lastProcessedMinute.getAndSet(currentMinute);
+            if (previous >= 0 && currentMinute > previous + 1) {
+                logger.warn("Push scheduler missed {} minute(s) before {}. Skipped commands will not be replayed.",
+                        currentMinute - previous - 1, now.toInstant());
+            }
+            logger.debug("Push schedule check at {} in {} matched {} task(s)",
+                    now.toInstant(), now.getTimeZone().getID(), taskList.size());
             for (PluginPushSchedule task : taskList) {
                 try {
                     sendScheduledMessage(task);
@@ -132,8 +140,8 @@ public class PushScheduleTaskModule implements PluginTaskModule {
         if (task == null || task.getScope() == null) {
             return;
         }
-        logger.info("Processing scheduled message: type {}, customer {}, scope {}, device {}, group {}, config {}",
-                task.getMessageType(), task.getCustomerId(), task.getScope(),
+        logger.info("Processing scheduled message {}: type {}, customer {}, scope {}, device {}, group {}, config {}",
+                task.getId(), task.getMessageType(), task.getCustomerId(), task.getScope(),
                 task.getDeviceId(), task.getGroupId(), task.getConfigurationId());
 
         if ("device".equals(task.getScope())) {

@@ -30,7 +30,6 @@ import {
 import { DeviceTableConfig } from '../../configuration/devices-table.config';
 import { SearchDevicesFormConfig } from '../../configuration/search-devices-form.config';
 import { DEVICE_ONLINE_STATUS_OPTIONS } from '../../const/device-online-status-options.const';
-import { DEVICE_STATUS_OPTIONS } from '../../const/device-status-options.const';
 import { CUSTOM_TIME_VALUE, DEVICE_TIME_OPTIONS } from '../../const/device-time-options.const';
 import { INSTALLATION_STATUS_OPTIONS } from '../../const/installation-status-options.const';
 import { KIOSK_MODE_OPTIONS } from '../../const/kiosk-mode-options.const';
@@ -69,7 +68,6 @@ export class DevicesForm implements OnInit {
   configurations = this.devicesFacadeService.configurations;
   kioskModeOptions = KIOSK_MODE_OPTIONS;
   mdmModeOptions = MDM_MODE_OPTIONS;
-  statusOptions = DEVICE_STATUS_OPTIONS;
   onlineStatusOptions = DEVICE_ONLINE_STATUS_OPTIONS;
   timeOptions = DEVICE_TIME_OPTIONS;
   installationStatusOptions = INSTALLATION_STATUS_OPTIONS;

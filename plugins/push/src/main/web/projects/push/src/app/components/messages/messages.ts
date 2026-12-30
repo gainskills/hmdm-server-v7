@@ -32,6 +32,7 @@ import { SearchForm } from '../search-form/search-form';
   templateUrl: './messages.html',
   styleUrl: './messages.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [PushFacadeService, PushDialogService],
   imports: [
     MatTabsModule,
     TranslatePipe,
@@ -100,6 +101,10 @@ export class Messages extends BaseComponent implements OnInit {
         this.table?.resetPagination();
         this.pushFacadeService.setSearchTerm(this.tableSearchControl.value);
       });
+  }
+
+  refresh(): void {
+    this.pushFacadeService.searchMessages();
   }
 
   onNewMessageClick(): void {

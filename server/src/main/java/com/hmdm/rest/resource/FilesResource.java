@@ -51,7 +51,7 @@ import java.io.InputStream;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Date;
 import java.util.LinkedList;
@@ -186,23 +186,11 @@ public class FilesResource {
 
             if (!dbFile.isExternal()) {
                 String storedPath = dbFile.getFilePath();
-                String subdir = customer.getFilesDir();
-                File root = subdir == null || subdir.isEmpty() ? baseDirectory : new File(baseDirectory, subdir);
-
                 try {
                     File resolved = FileUtil.resolveCustomerFile(customer, filesDirectory, storedPath);
                     logger.info("File {} is removed by user {}", storedPath, SecurityContext.get().getCurrentUserName());
                     uploadedFileDAO.remove(dbFile.getId());
-                    if (resolved != null && resolved.isFile()) {
-                        for (UploadedFile other : uploadedFileDAO.getAll()) {
-                            if (!other.isExternal() && other.getFilePath() != null && resolved.equals(
-                                    FileUtil.resolveDownloadFile(root.getPath(), other.getFilePath()
-                                            .replace('\\', '/').replaceFirst("^/+", "")))) {
-                                return Response.OK();
-                            }
-                        }
-                        Files.delete(resolved.toPath());
-                    }
+                    deleteUnreferencedFile(customer, resolved);
                     return Response.OK();
                 } catch (IOException e) {
                     logger.error("Failed to remove file {}", storedPath, e);
@@ -314,6 +302,84 @@ public class FilesResource {
         }).orElse(Response.PERMISSION_DENIED());
     }
 
+    private void deleteUnreferencedFile(Customer customer, File resolved) throws IOException {
+        if (resolved == null || !resolved.isFile()) return;
+        String subdir = customer.getFilesDir();
+        File root = StringUtil.isEmpty(subdir) ? baseDirectory : new File(baseDirectory, subdir);
+        for (UploadedFile other : uploadedFileDAO.getAll()) {
+            if (!other.isExternal() && other.getFilePath() != null && resolved.equals(
+                    FileUtil.resolveDownloadFile(root.getPath(), other.getFilePath()
+                            .replace('\\', '/').replaceFirst("^/+", "")))) {
+                return;
+            }
+        }
+        Files.delete(resolved.toPath());
+    }
+
+    private Response replaceFileContent(Customer customer, UploadedFile stored, UploadedFile replacement) {
+        String upload = replacement.getTmpPath();
+        if (!FileUtil.isUploadedTmpFile(upload, System.getProperty("java.io.tmpdir"))) {
+            return Response.PERMISSION_DENIED();
+        }
+        if (StringUtil.isEmpty(replacement.getFilePath())) {
+            replacement.setFilePath(FileUtil.getNameFromTmpPath(upload));
+        }
+        File original = stored.isExternal() ? null
+                : FileUtil.resolveCustomerFile(customer, filesDirectory, stored.getFilePath());
+        File destination = FileUtil.resolveCustomerFile(customer, filesDirectory, replacement.getFilePath());
+        if (destination == null || !FileUtil.isSafePath(replacement.getFilePath())) {
+            return Response.PERMISSION_DENIED();
+        }
+        boolean samePath = destination.equals(original);
+        if (!samePath && destination.exists()) return Response.FILE_EXISTS();
+
+        var target = destination.toPath();
+        try {
+            Files.createDirectories(target.getParent());
+            var staged = Files.createTempFile(target.getParent(), ".upload-", ".tmp");
+            try {
+                Files.copy(new File(upload).toPath(), staged, StandardCopyOption.REPLACE_EXISTING);
+                replacement.setUploadTime(Files.getLastModifiedTime(staged).toMillis());
+                if (samePath && destination.isFile()) {
+                    // Keep a rollback copy until the metadata update succeeds.
+                    var backup = Files.createTempFile(target.getParent(), ".previous-", ".tmp");
+                    try {
+                        Files.copy(target, backup, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+                        Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                    } catch (IOException e) {
+                        Files.deleteIfExists(backup);
+                        throw e;
+                    }
+                    try {
+                        uploadedFileDAO.update(replacement);
+                    } catch (RuntimeException e) {
+                        Files.move(backup, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                        throw e;
+                    }
+                    Files.delete(backup);
+                } else {
+                    Files.move(staged, target);
+                    try {
+                        uploadedFileDAO.update(replacement);
+                    } catch (RuntimeException e) {
+                        Files.deleteIfExists(target);
+                        throw e;
+                    }
+                    if (!samePath) deleteUnreferencedFile(customer, original);
+                }
+            } finally {
+                Files.deleteIfExists(staged);
+            }
+            Files.deleteIfExists(new File(upload).toPath());
+            return Response.OK();
+        } catch (java.nio.file.FileAlreadyExistsException e) {
+            return Response.FILE_EXISTS();
+        } catch (IOException e) {
+            logger.error("Could not replace uploaded file {}", stored.getId(), e);
+            return Response.ERROR("error.file.save");
+        }
+    }
+
     private Response updateFileInternal(UploadedFile uploadedFile) {
         return SecurityContext.get().getCurrentUser().map(u -> {
             Customer customer = customerDAO.findById(u.getCustomerId());
@@ -329,41 +395,8 @@ public class FilesResource {
                     uploadedFile.setFilePath("");
                 }
                 String oldFilePath = dbFile.getFilePath() != null ? dbFile.getFilePath() : "";
-                boolean replacedContent = false;
                 if (!StringUtil.isEmpty(uploadedFile.getTmpPath())) {
-                    // Only an uploaded temp file may replace the content; checked before the old file is deleted
-                    if (!FileUtil.isUploadedTmpFile(uploadedFile.getTmpPath(), System.getProperty("java.io.tmpdir"))) {
-                        logger.error("Attempt to update a file with unsafe tmp path: " + uploadedFile.getTmpPath());
-                        return Response.PERMISSION_DENIED();
-                    }
-                    // Renew the file content - remove the old file (if local) and overwrite with the new content
-                    if (!oldFilePath.isEmpty()) {
-                        FileUtil.deleteFile(customer, filesDirectory, oldFilePath);
-                    }
-                    String targetSubdir = !oldFilePath.isEmpty() ? dbFile.getSubdir() : uploadedFile.getSubdir();
-                    String targetName = !oldFilePath.isEmpty() ? dbFile.getFileName() : uploadedFile.getFileName();
-                    if (StringUtil.isEmpty(targetName)) {
-                        targetName = FileUtil.getNameFromTmpPath(uploadedFile.getTmpPath());
-                        while (targetName.startsWith("/")) {
-                            targetName = targetName.substring(1);
-                        }
-                        if (StringUtil.isEmpty(uploadedFile.getFilePath())) {
-                            uploadedFile.setFilePath(targetName);
-                        }
-                    }
-                    File movedFile = FileUtil.moveFile(customer, filesDirectory, targetSubdir,
-                            uploadedFile.getTmpPath(), targetName);
-                    if (movedFile == null) {
-                        return Response.ERROR("error.file.save");
-                    }
-                    replacedContent = true;
-                    try {
-                        BasicFileAttributes attrs = Files.readAttributes(movedFile.toPath(), BasicFileAttributes.class);
-                        uploadedFile.setUploadTime(attrs.lastModifiedTime().toMillis());
-                    } catch (IOException e) {
-                        logger.error("Failed to read updated file attributes", e);
-                        return Response.INTERNAL_ERROR();
-                    }
+                    return replaceFileContent(customer, dbFile, uploadedFile);
                 }
                 if (!oldFilePath.isEmpty() && !oldFilePath.equals(uploadedFile.getFilePath())) {
                     if (!FileUtil.isSafePath(uploadedFile.getFilePath())) {
@@ -377,7 +410,7 @@ public class FilesResource {
                         logger.error("Failed to move a file to path: " + uploadedFile.getFilePath());
                         return Response.ERROR("error.file.save");
                     }
-                } else if (oldFilePath.isEmpty() && !replacedContent) {
+                } else if (oldFilePath.isEmpty()) {
                     return Response.ERROR("error.file.save");
                 }
             }

@@ -114,7 +114,7 @@ public class PushScheduleDAO extends AbstractDAO<PluginPushSchedule> {
      */
     public void insert(PluginPushSchedule message) throws Exception {
         if (!prepareAllMasks(message)) {
-            throw new Exception("Invalid format");
+            throw new InvalidScheduleException();
         }
         SecurityContext.get().getCurrentUser().ifPresent(user -> {
             message.setCustomerId(user.getCustomerId());
@@ -129,7 +129,7 @@ public class PushScheduleDAO extends AbstractDAO<PluginPushSchedule> {
      */
     public void update(PluginPushSchedule message) throws Exception {
         if (!prepareAllMasks(message)) {
-            throw new Exception("Invalid format");
+            throw new InvalidScheduleException();
         }
         SecurityContext.get().getCurrentUser().ifPresent(user -> {
             message.setCustomerId(user.getCustomerId());
@@ -178,6 +178,9 @@ public class PushScheduleDAO extends AbstractDAO<PluginPushSchedule> {
                 filter.setMessageFilter(term);
             }
         }
+    }
+
+    public static final class InvalidScheduleException extends Exception {
     }
 
     private static boolean prepareAllMasks(PluginPushSchedule message) {

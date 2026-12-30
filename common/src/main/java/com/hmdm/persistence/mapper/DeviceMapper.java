@@ -73,6 +73,22 @@ public interface DeviceMapper {
 
     Device getDeviceById(@Param("id") Integer id);
 
+    // A status scan needs the configured launcher, but not device group rows.
+    @Select("""
+            SELECT d.id, d.configurationId, d.info, a.pkg AS launcherPkg, v.version AS launcherVersion
+            FROM devices d
+            JOIN configurations c ON c.id = d.configurationId AND c.customerId = d.customerId
+            LEFT JOIN applicationVersions v ON v.id = c.mainAppId
+            LEFT JOIN applications a ON a.id = v.applicationId
+                AND (a.customerId = d.customerId OR EXISTS (
+                    SELECT 1 FROM customers owner WHERE owner.id = a.customerId AND owner.master))
+                AND NOT EXISTS (
+                    SELECT 1 FROM configurationApplicationParameters p
+                    WHERE p.configurationId = c.id AND p.applicationId = a.id AND p.skipVersionCheck)
+            WHERE d.id = #{id}
+            """)
+    Device getDeviceForStatus(@Param("id") int id);
+
     @Select({"SELECT * FROM devices " +
             "WHERE configurationId = #{configurationId} AND customerId = #{customerId}"})
     List<Device> getAllConfigurationDevices(@Param("configurationId") int configurationId,
@@ -87,9 +103,15 @@ public interface DeviceMapper {
             "WHERE customerId = #{customerId}"})
     List<Device> getAllCustomerDevices(@Param("customerId") int customerId);
 
-    List<Device> getPushTargets(@Param("customerId") int customerId, @Param("userId") Integer userId,
-                                @Param("groupId") Integer groupId, @Param("configurationId") Integer configurationId,
-                                @Param("afterId") int afterId, @Param("limit") int limit);
+    default List<Device> getPushTargets(int customerId, Integer userId, Integer groupId,
+                                        Integer configurationId, int afterId, int limit) {
+        return getPushTargetsForGroups(customerId, userId, groupId == null ? null : new Integer[]{groupId},
+                configurationId, afterId, limit);
+    }
+
+    List<Device> getPushTargetsForGroups(@Param("customerId") int customerId, @Param("userId") Integer userId,
+                                         @Param("groupIds") Integer[] groupIds, @Param("configurationId") Integer configurationId,
+                                         @Param("afterId") int afterId, @Param("limit") int limit);
 
     List<Device> getAllDevices(DeviceSearchRequest deviceSearchRequest);
 
@@ -247,8 +269,25 @@ public interface DeviceMapper {
                              @Param("filesStatus") DeviceConfigFilesStatus deviceConfigFilesStatus,
                              @Param("appsStatus") DeviceApplicationsStatus deviceApplicatiosStatus);
 
+    @Select("""
+            SELECT EXISTS (
+                SELECT 1 FROM devices d JOIN users u ON u.id = #{userId}
+                WHERE d.customerId = #{customerId}
+                  AND (d.configurationId = ANY(#{configs,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
+                       OR d.id = ANY(#{devices,typeHandler=org.apache.ibatis.type.ArrayTypeHandler}))
+                  AND (u.allDevicesAvailable OR EXISTS (
+                      SELECT 1 FROM deviceGroups dg JOIN userDeviceGroupsAccess a ON a.groupId = dg.groupId
+                      JOIN groups g ON g.id = dg.groupId AND g.customerId = d.customerId
+                      WHERE dg.deviceId = d.id AND a.userId = u.id)))
+            """)
+    boolean hasVisiblePendingDevices(@Param("userId") int userId, @Param("customerId") int customerId,
+                                     @Param("configs") Integer[] configs, @Param("devices") Integer[] devices);
+
     @Select("SELECT id FROM devices")
     List<Integer> getAllDeviceIds();
+
+    @Select("SELECT id FROM devices WHERE configurationId = #{configurationId} AND id > #{after} ORDER BY id LIMIT 250")
+    List<Integer> getConfigurationDeviceIdsAfter(@Param("configurationId") int configurationId, @Param("after") int after);
 
     @Select("SELECT id FROM devices WHERE id > #{after} ORDER BY id LIMIT 250")
     List<Integer> getDeviceIdsAfter(@Param("after") int after);

@@ -21,6 +21,7 @@ import { TasksTable } from '../tasks-table/tasks-table';
   templateUrl: './tasks.html',
   styleUrl: './tasks.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [TasksFacadeService, TasksDialogService],
   imports: [
     LoaderDirective,
     MatCardModule,
@@ -53,6 +54,6 @@ export class Tasks extends BaseComponent implements OnInit {
   }
 
   onNewTaskClick(): void {
-    this.tasksDialogService.openNewTaskDialog();
+    this.tasksDialogService.openTaskDialog();
   }
 }
