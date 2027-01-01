@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { THttpPageableResponse, THttpResponse } from 'hmdm-ui-kit';
-import { map, Observable } from 'rxjs';
+import { filter, map, Observable } from 'rxjs';
 import { TMessageDTO } from '../types/message-dto.type';
 import { TMessageFormValue } from '../types/message-form.type';
 import { TSearchRequestBody } from '../types/search-request-body.type';
@@ -18,17 +18,13 @@ export class MessagesService {
         THttpPageableResponse<TMessageDTO>
       >('rest/private/plugin-messaging/search', body)
       .pipe(
-        map((response) => ({
-          items: response.data.items,
-          totalItemsCount: response.data.totalItemsCount,
-        })),
+        filter(response => response?.status === 'OK'),
+        map(response => response.data),
       );
   }
 
-  sendMessage(body: TMessageFormValue): Observable<void> {
-    return this.http
-      .post<THttpResponse<void>>('rest/private/plugin-messaging/send', body)
-      .pipe(map((res) => res.data));
+  sendMessage(body: TMessageFormValue): Observable<THttpResponse<void>> {
+    return this.http.post<THttpResponse<void>>('rest/private/plugin-messaging/send', body);
   }
 
   purgeMessages(days: number): Observable<boolean> {

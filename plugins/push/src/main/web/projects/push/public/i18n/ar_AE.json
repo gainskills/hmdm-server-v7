@@ -3,6 +3,7 @@
   "breadcrumb.plugin.push.main": "دفع الرسائل",
   "plugin.push.settings.title": "إعدادات البرنامج المساعد Push",
   "plugin.push.settings.message.purge.period": "مسح رسائل الدفع الأقدم من (أيام)",
+  "plugin.push.settings.message.purge.confirm": "هل تريد حذف الرسائل الأقدم من {{days}} يومًا؟",
   "plugin.push.settings.message.purge.button": "تطهير",
   "plugin.push.settings.message.purge.success": "تم حذف رسائل Push القديمة",
   "format.date.plugin.push.createTime": "dd/MM/yyyy HH:mm:ss",

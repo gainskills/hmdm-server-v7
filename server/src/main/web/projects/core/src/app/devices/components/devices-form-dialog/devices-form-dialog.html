@@ -5,6 +5,8 @@
   ></core-device-form>
 
   <hmdm-dialog-common-buttons
+    [isSaveDisabled]="savePending() || !formData"
+    [isCancelDisabled]="savePending()"
     dialog-actions
     (cancel)="onCancel()"
     (save)="onSave()"

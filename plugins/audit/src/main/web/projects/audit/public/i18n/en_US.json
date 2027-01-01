@@ -19,7 +19,7 @@
   "plugin.audit.action.version.config": "Version configurations changed",
   "plugin.audit.action.update.design": "Design settings updated",
   "plugin.audit.action.update.user.roles": "User role settings updated",
-  "plugin.audit.action.update.language": "Language settings updated",
+  "plugin.audit.action.update.language": "General and language settings updated",
   "plugin.audit.action.update.plugins": "Plugin settings updated",
   "plugin.audit.action.update.user": "User updated",
   "plugin.audit.action.remove.user": "User removed",
@@ -41,5 +41,8 @@
   "table.heading.plugin.audit.ipAddress": "IP",
   "table.heading.plugin.audit.action": "Action",
   "table.heading.plugin.audit.payload": "Payload",
-  "notfound.common.plugin.audit.logs": "No audit log records found. Try a different query."
+  "notfound.common.plugin.audit.logs": "No audit log records found. Try a different query.",
+  "table.heading.plugin.audit.result": "Result",
+  "plugin.audit.result.success": "Success",
+  "plugin.audit.result.error": "Error"
 }

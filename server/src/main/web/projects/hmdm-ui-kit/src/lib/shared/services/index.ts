@@ -14,8 +14,6 @@ export * from './groups-autocomplete.service';
 
 export * from './file-download.service';
 
-export * from './global-loading.service';
-
 export * from './snack-bar.service';
 
 export * from './rebranding.service';

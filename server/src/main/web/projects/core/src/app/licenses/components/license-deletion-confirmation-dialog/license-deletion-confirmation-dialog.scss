@@ -1,5 +1,5 @@
 .dialog {
-  padding: 24px;
+  padding: 20px 24px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -8,7 +8,7 @@
   &-content {
     max-height: 72vh;
     overflow: auto;
-    padding-right: 4px;
+    padding: 4px 6px 4px 2px;
   }
 
   &-actions {

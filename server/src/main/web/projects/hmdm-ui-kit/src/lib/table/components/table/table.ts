@@ -16,7 +16,6 @@ import {
   effect,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
@@ -34,7 +33,6 @@ import { TranslatePipe } from '@ngx-translate/core';
   styleUrl: './table.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule,
     MatTableModule,
     MatPaginatorModule,
     NgComponentOutlet,
@@ -52,6 +50,7 @@ export class Table<T = any> implements OnInit {
   config: InputSignal<TTableConfig<T>> = input.required<TTableConfig<T>>();
   data: InputSignal<T[]> = input.required<T[]>();
   totalItems: InputSignal<number> = input<number>(0);
+  readonly activeSort = input<TTableSortState | null>(null);
 
   defaultPageSizeOptions = [5, 10, 20];
   defaultPageSize = 10;
@@ -94,8 +93,6 @@ export class Table<T = any> implements OnInit {
 
   constructor() {
     effect(() => {
-      const config = this.config();
-
       this.initializeSortState();
     });
   }
@@ -154,12 +151,16 @@ export class Table<T = any> implements OnInit {
     }
   }
 
-  getSortIcon(columnDef: string): string {
-    const sort = this.sortState().find((s) => s.sortBy === columnDef);
+  getAriaSort(columnDef: string): 'ascending' | 'descending' | null {
+    const direction = this.sortState().find((s) => s.sortBy === columnDef)?.sortDir;
+    return direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : null;
+  }
 
-    if (sort?.sortDir === 'asc') {
+  getSortIcon(columnDef: string): string {
+    const sort = this.getAriaSort(columnDef);
+    if (sort === 'ascending') {
       return 'arrow_upward';
-    } else if (sort?.sortDir === 'desc') {
+    } else if (sort === 'descending') {
       return 'arrow_downward';
     }
     return 'unfold_more';
@@ -187,7 +188,7 @@ export class Table<T = any> implements OnInit {
       const inputs = {
         params: {
           data,
-          value: column.field ? data[column.field] : null,
+          value: column.field ? this.getNestedValue(data, column.field as string) : null,
           rowIndex,
           column,
           provided: {
@@ -201,7 +202,7 @@ export class Table<T = any> implements OnInit {
     return {
       params: {
         data,
-        value: column.field ? data[column.field] : null,
+        value: column.field ? this.getNestedValue(data, column.field as string) : null,
         rowIndex,
         column,
         provided: {
@@ -270,12 +271,13 @@ export class Table<T = any> implements OnInit {
   }
 
   private initializeSortState(): void {
+    const active = this.activeSort();
     this.sortState.set(
       this.config()
         .columns.filter((col: TColumnConfig) => col.sortable)
         .map((col: TColumnConfig) => ({
           sortBy: this.getColumnDef(col),
-          sortDir: null,
+          sortDir: active?.sortBy === this.getColumnDef(col) ? active.sortDir : null,
         })),
     );
   }

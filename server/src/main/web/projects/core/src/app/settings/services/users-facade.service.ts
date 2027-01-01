@@ -1,5 +1,5 @@
 import { computed, effect, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
-import { finalize, forkJoin, map, Observable, Subscription, switchMap, take } from 'rxjs';
+import { defer, filter, finalize, forkJoin, map, Observable, Subscription, switchMap, take } from 'rxjs';
 import { TOption } from 'hmdm-ui-kit';
 import { TRoleDTO } from '../../entity/role/types/role-dto.type';
 import { UserService } from '../../entity/user/services/user.service';
@@ -131,7 +131,10 @@ export class UsersFacadeService {
   }
 
   impersonateUser(userId: number): Observable<void> {
-    return this.userService.impersonateUser(userId);
+    return defer(() => {
+      const isCurrent = this.authService.beginIdentityTransition();
+      return this.userService.impersonateUser(userId).pipe(filter(isCurrent));
+    });
   }
 
   private updateUserWithoutPassword(user: TUserDTO, value: TUserFormValue): Observable<TUserDTO> {

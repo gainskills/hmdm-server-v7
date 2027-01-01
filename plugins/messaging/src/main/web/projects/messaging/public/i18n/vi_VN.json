@@ -3,6 +3,7 @@
   "breadcrumb.plugin.messaging.main": "Tin nhắn",
   "plugin.messaging.settings.title": "Cài đặt plugin \"Tin nhắn\"",
   "plugin.messaging.settings.message.purge.period": "Xóa tin nhắn cũ hơn (ngày)",
+  "plugin.messaging.settings.message.purge.confirm": "Xóa tin nhắn cũ hơn {{days}} ngày?",
   "plugin.messaging.settings.message.purge.button": "Xóa",
   "plugin.messaging.settings.message.purge.success": "Tin nhắn cũ đã được xóa",
   "format.date.plugin.messaging.createTime": "dd/MM/yyyy HH:mm:ss",

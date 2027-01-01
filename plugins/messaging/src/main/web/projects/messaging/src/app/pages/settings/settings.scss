@@ -2,14 +2,14 @@
   &-content {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-end;
     gap: 12px;
-    margin: 12px auto 0;
     width: 100%;
-    max-width: 440px;
+    max-width: 480px;
   }
 
   &-input {
-    flex: 1 1 220px;
+    flex: 1 1 240px;
     min-width: 0;
   }
 }

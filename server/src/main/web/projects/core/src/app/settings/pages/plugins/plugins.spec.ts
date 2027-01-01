@@ -76,6 +76,34 @@ describe('Plugin availability', () => {
 
   afterEach(() => http.verify());
 
+  it('hides absent xtra without losing its disabled preference on save', () => {
+    page.ngOnInit();
+    http.expectOne(base + 'active').flush({
+      status: 'OK', data: [...active.data, { id: 2, identifier: 'xtra', name: 'More Plugins' }],
+    });
+    http.expectOne(base + 'available').flush(active);
+    expect(page.plugins().map(p => p.identifier)).toEqual(['audit']);
+    page.onSave();
+    const save = http.expectOne(base + 'disabled');
+    expect(save.request.body).toEqual([2]);
+    save.flush({ status: 'OK' });
+    http.expectOne(base + 'available').flush(active);
+  });
+
+  it('keeps a loaded More Plugins remote available', () => {
+    const original = (window as any).__DYNPLUGINS__;
+    try {
+      (window as any).__DYNPLUGINS__ = [{ identifier: 'xtra' }];
+      page.ngOnInit();
+      const result = {status: 'OK', data: [{id: 2, identifier: 'xtra', name: 'More Plugins'}]};
+      http.expectOne(base + 'active').flush(result);
+      http.expectOne(base + 'available').flush(result);
+      expect(page.plugins()[0].enabled).toBeTrue();
+    } finally {
+      (window as any).__DYNPLUGINS__ = original;
+    }
+  });
+
   it('shares the menu request on a direct settings load', () => {
     TestBed.inject(PluginsStateService).loadForUser(7).subscribe();
     page.ngOnInit();
@@ -237,6 +265,17 @@ describe('Plugin availability', () => {
       expect(page.plugins()[0].enabled).toBeFalse();
     });
   }
+
+  it('allows an authenticated token link but preserves an existing forced-reset token', () => {
+    const state=TestBed.inject(AuthStateService);
+    const route={routeConfig:{path:'reset-password'},queryParamMap:convertToParamMap({token:'email-link'})} as ActivatedRouteSnapshot;
+    const result=TestBed.runInInjectionContext(()=>isAnonymousGuard(route,{} as RouterStateSnapshot));
+    if(result instanceof Observable) result.subscribe(value=>expect(value).toBeTrue());
+    else expect(result).toBeTrue();
+    state.pendingPasswordReset.next({token:'forced-link'});
+    const forced=TestBed.runInInjectionContext(()=>isAnonymousGuard(route,{} as RouterStateSnapshot));
+    expect(String(forced)).toBe('/auth/reset-password?token=forced-link');
+  });
 
   it('redirects pending password reset with token across auth and plugin guards before auth emits', () => {
     const authState = TestBed.inject(AuthStateService);

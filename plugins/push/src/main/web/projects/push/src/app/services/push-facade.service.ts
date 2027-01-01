@@ -1,8 +1,8 @@
-import { inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
+import { DestroyRef, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PageEvent } from 'hmdm-ui-kit';
-import { finalize, Observable, Subscription, take } from 'rxjs';
+import { finalize, Subscription, take } from 'rxjs';
 import { TMessageDTO } from '../types/message-dto.type';
-import { TMessageFormValue } from '../types/message-form.type';
 import { TSearchMessageRequest } from '../types/search-message-request.type';
 import { TSearchMessagesFormValue } from '../types/search-messages-form.type';
 import { PushService } from './push.service';
@@ -24,17 +24,10 @@ export class PushFacadeService {
   readonly messages: Signal<TMessageDTO[]> = this._messages.asReadonly();
   readonly totalItemsCount: Signal<number> = this._totalItemsCount.asReadonly();
 
-  constructor() {
-    this.searchMessages();
-  }
+  private readonly destroyRef = inject(DestroyRef);
 
-  setSearchTerm(term: string): void {
+  setFilters(formData: TSearchMessagesFormValue, term: string): void {
     this.searchTerm = term;
-    this.pageData = { pageIndex: 0, pageSize: this.pageData.pageSize, length: 0 };
-    this.searchMessages();
-  }
-
-  setFormData(formData: TSearchMessagesFormValue): void {
     this.formData = formData;
     this.pageData = { pageIndex: 0, pageSize: this.pageData.pageSize, length: 0 };
     this.searchMessages();
@@ -58,19 +51,16 @@ export class PushFacadeService {
       .search(body)
       .pipe(
         take(1),
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.isLoadingMessages.set(false)),
       )
-      .subscribe((response) => {
-        this._messages.set(response.items);
-        this._totalItemsCount.set(response.totalItemsCount);
+      .subscribe({
+        next: (response) => {
+          this._messages.set(response.items);
+          this._totalItemsCount.set(response.totalItemsCount);
+        },
+        error: () => {},
       });
-  }
-
-  sendMessage(body: TMessageFormValue): Observable<void> {
-    this.isLoadingMessages.set(true);
-    return this.pushService
-      .pushMessage(body)
-      .pipe(finalize(() => this.isLoadingMessages.set(false)));
   }
 
   updatePage($event: PageEvent): void {

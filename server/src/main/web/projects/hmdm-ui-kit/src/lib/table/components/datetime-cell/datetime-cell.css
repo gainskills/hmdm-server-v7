@@ -1,3 +1,4 @@
 .cell {
   text-wrap: nowrap;
+  font-variant-numeric: tabular-nums;
 }

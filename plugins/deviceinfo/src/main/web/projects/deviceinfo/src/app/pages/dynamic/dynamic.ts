@@ -1,7 +1,6 @@
 import { Component, inject, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
-  MatCardHeader,
   MatCardModule,
   MatExpansionModule,
   TranslatePipe,
@@ -22,8 +21,8 @@ import { SearchFormConfig } from '../../config/search-form.config';
   templateUrl: './dynamic.html',
   styleUrl: './dynamic.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [DetailsFacadeService],
   imports: [
-    MatCardHeader,
     TranslatePipe,
     MatCardModule,
     DynamicTable,
@@ -45,11 +44,9 @@ export class Dynamic extends BaseComponent implements OnInit {
 
   formGroup = this.searchFormConfig.getFormGroup();
   isLoadingDetails = this.detailsFacadeService.isLoadingDynamic;
-  deviceName = '';
 
   ngOnInit(): void {
     const deviceName = this.activatedRoute.snapshot.paramMap.get('deviceName') ?? '';
-    this.deviceName = deviceName;
     if (deviceName) {
       this.detailsFacadeService.setDeviceNumber(deviceName, this.formGroup.getRawValue());
     }

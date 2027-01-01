@@ -4,13 +4,13 @@
   gap: 2px;
 
   &__name {
-    font-size: 14px;
-    line-height: 1.4;
+    font-size: var(--hmdm-text-base, 0.875rem);
+    line-height: var(--hmdm-leading-normal, 1.45);
   }
 
   &__pkg {
-    font-size: 13px;
-    color: var(--color-text-secondary, #717171);
-    line-height: 1.3;
+    font-size: var(--hmdm-text-sm, 0.8125rem);
+    color: var(--hmdm-ink-muted, #5a6f7b);
+    line-height: var(--hmdm-leading-tight, 1.3);
   }
 }

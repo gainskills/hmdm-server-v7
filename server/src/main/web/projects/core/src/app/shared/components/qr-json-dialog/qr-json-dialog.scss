@@ -36,7 +36,7 @@
   &-double {
     display: grid;
     column-gap: 16px;
-    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
     max-width: 100%;
   }
 
@@ -59,7 +59,6 @@
   &-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 16px;
-    margin-top: 24px;
+    gap: 12px;
   }
 }

@@ -7,10 +7,15 @@
         [filtersTemplate]="filtersTemplate"
         [activeFiltersCount]="activeFiltersCount()"
         [showSearchButton]="false"
+        (searchClick)="searchNow.next()"
       ></hmdm-search-container>
 
       <ng-template #filtersTemplate>
-        <push-search-form [formGroup]="formGroup"></push-search-form>
+        <push-search-form
+          persistFormKey="push-messages-search-form"
+          [hmdmPersistForm]="formGroup"
+          [formGroup]="formGroup"
+        ></push-search-form>
       </ng-template>
 
       <button matButton="filled" class="card-btn primary" (click)="onNewMessageClick()">

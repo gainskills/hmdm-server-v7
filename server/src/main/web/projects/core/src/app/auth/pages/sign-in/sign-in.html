@@ -5,8 +5,13 @@
     (cancel)="showTwoFactorInput = false">
   </core-two-factor>
 } @else {
-  <form class="auth-form" [formGroup]="formGroup">
-    <h1 class="auth-title">{{ 'signin.title' | translate }}</h1>
+  <form class="auth-form" [formGroup]="formGroup" (ngSubmit)="onSignIn()">
+    <h2 class="auth-title">{{ 'signin.title' | translate }}</h2>
+    @if (optionsLoadFailed) {
+      <p role="alert">{{ 'auth.options.failed' | translate }}</p>
+      <button matButton type="button" (click)="loadOptions()">{{ 'button.retry' | translate }}</button>
+    }
+    @if (mfaExpired) { <p role="alert">{{ 'auth.mfa.expired' | translate }}</p> }
 
     <hmdm-text-input [label]="'login.username' | translate" formControlName="login"></hmdm-text-input>
 
@@ -16,15 +21,17 @@
       formControlName="password"
     ></hmdm-text-input>
 
-    <button matButton="filled" class="primary" (click)="onSignIn()">
-      {{ 'signin.title' | translate }}
-    </button>
+    <div class="auth-actions">
+      <button matButton="filled" class="primary" type="submit" [disabled]="isSubmitting || isOptionsLoading || optionsLoadFailed || !authOptions()">
+        {{ 'signin.title' | translate }}
+      </button>
 
-    @if (authOptions()?.recover) {
-      <a class="auth-link" routerLink="/auth/forgot-password">{{
+      @if (authOptions()?.recover) {
+        <a matButton routerLink="/auth/forgot-password">{{
           'login.password.recovery' | translate
         }}</a>
-    }
+      }
+    </div>
 
     @if (rebranding().signupLink) {
       <p class="auth-signup">

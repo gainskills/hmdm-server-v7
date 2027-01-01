@@ -12,8 +12,9 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { debounceTime, takeUntil, tap } from 'rxjs';
-import { BaseControlValueAccessor, TOption } from '../../../public-api';
+import { debounceTime, distinctUntilChanged, takeUntil, tap } from 'rxjs';
+import { BaseControlValueAccessor } from '../../shared/base/control-value-accessor';
+import { TOption } from '../../shared/types/option.type';
 import { BaseAutocompleteService } from '../../shared/base/base-autocomplete.service';
 import { ErrorMessage } from '../error-message/error-message';
 import { HelpTooltip } from '../help-tooltip/help-tooltip.component';
@@ -58,6 +59,7 @@ export class AsyncSelectSearch<R = unknown>
           }
         }),
         debounceTime(300),
+        distinctUntilChanged(),
         takeUntil(this.$destroyRef),
       )
       .subscribe((option) => {

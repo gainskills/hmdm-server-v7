@@ -103,6 +103,7 @@ export class Updates implements OnInit {
         },
         error: () => {
           this.isUpdating.set(false);
+          this.completeMessage.set('');
           this.errorMessage.set(this.translate.instant('errors.action_failed'));
         },
       });

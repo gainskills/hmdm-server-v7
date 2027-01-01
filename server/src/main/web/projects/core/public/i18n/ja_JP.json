@@ -1,4 +1,10 @@
 {
+  "button.retry": "再試行",
+  "auth.options.failed": "ログイン設定を読み込めませんでした。再試行してからログインしてください。",
+  "auth.mfa.expired": "認証セッションが終了しました。続行するには再度ログインしてください。",
+  "auth.mfa.qr.failed": "登録用QRコードを読み込めませんでした。再試行するか、ログインに戻ってください。",
+  "auth.reset.invalid": "この再設定リンクは無効または期限切れです。新しいリンクをリクエストしてください。",
+  "auth.reset.failed": "再設定の設定を読み込めませんでした。再試行するか、ログインに戻ってください。",
   "ui.notset": "(未設定)",
 
   "cache.messageOutdated": "古いバージョンのアプリケーションを使用しています - 動作上の問題を回避するためにページを再読み込みしてください。",
@@ -319,6 +325,9 @@
   "table.filtering.no.selected.group": "グループが選択されていません",
   "table.filtering.no.selected.permission": "権限が選択されていません",
   "table.empty": "データがありません",
+  "table.select.all": "すべての行を選択",
+  "table.select.row": "{{number}} 行目を選択",
+  "table.sort.by": "{{column}}で並べ替え",
 
   "success.admin.created": "管理者アカウントが作成されました:\n {{adminCredentials}}",
   "dialog.admin.credentials.title": "管理者アカウントが作成されました",
@@ -854,6 +863,7 @@
   "form.two.factor.auth.title": "二要素認証",
   "form.two.factor.auth.hint": "サインアップを完了するには、モバイル デバイスに認証アプリをインストールし、QR コードをスキャンし、確認コードを生成して入力してください。",
   "form.two.factor.auth.code.invalid": "確認コードが無効です!",
+  "form.two.factor.auth.retry.later": "認証が一時的に制限されています。最大5分待ってから、再度ログインしてお試しください。",
   "form.two.factor.auth.code": "検証コード",
   "form.two.factor.auth.code.hint": "認証アプリからの 6 桁のコード",
   "form.two.factor.auth.code.error": "コードは 6 桁の数字である必要があります",
@@ -1044,6 +1054,7 @@
   "menu.panel.master": "マスターパネル",
   "menu.panel.main": "メインパネル",
   "menu.logout": "ログアウト",
+  "error.logout.unconfirmed": "サーバーでログアウトを確認できませんでした。共有デバイスを離れる前にサイトデータを消去してください。",
   "menu.functions": "関数",
   "menu.settings": "設定",
   "menu.show.hints": "ヒントを表示",

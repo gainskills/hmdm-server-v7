@@ -1,6 +1,8 @@
 import { Component, inject, Signal, ChangeDetectionStrategy } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { DevicesService } from '../../../entity/device/services/devices.service';
 import { TranslatePipe } from '@ngx-translate/core';
 import { DialogBase, DialogCommonButtons, DialogTemplate, Selector, TOption } from 'hmdm-ui-kit';
 import { ConfigurationBulkFormConfig } from '../../configuration/configuration-bulk-form.config';
@@ -21,6 +23,8 @@ import { DevicesFacadeService } from '../../services/devices-facade.service';
   ],
 })
 export class ConfigurationBulkDialog extends DialogBase {
+  private readonly ids = inject<number[]>(MAT_DIALOG_DATA);
+  private readonly devices = inject(DevicesService);
   private readonly deviceFacadeService = inject(DevicesFacadeService);
   private readonly configurationBulkFormConfig = inject(ConfigurationBulkFormConfig);
 
@@ -28,6 +32,8 @@ export class ConfigurationBulkDialog extends DialogBase {
   formGroup = this.configurationBulkFormConfig.getFormGroup();
 
   override onSave(): void {
-    this.dialogRef.close(this.formGroup.value);
+    const { configurationId } = this.formGroup.getRawValue();
+    if (configurationId == null) return;
+    this.submitAndClose(this.devices.configurationBulk({ ids: this.ids, configurationId }));
   }
 }

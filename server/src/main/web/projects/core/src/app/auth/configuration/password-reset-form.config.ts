@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { FormGroup, NonNullableFormBuilder, Validators } from '@angular/forms';
 import { matchValueValidator } from 'hmdm-ui-kit';
 import { SettingsFacadeService } from '../../shared/services/settings-facade.service';
+import { TSettingsDTO } from '../../entity/settings/types/settings-dto.type';
 import { TPasswordResetForm } from '../types/password-reset-form.type';
 
 @Injectable({
@@ -11,10 +12,10 @@ export class PasswordResetFormConfig {
   private readonly fb: NonNullableFormBuilder = inject(NonNullableFormBuilder);
   private readonly settingsFacadeService = inject(SettingsFacadeService);
 
-  getFormGroup(): FormGroup<TPasswordResetForm> {
+  getFormGroup(settings: TSettingsDTO): FormGroup<TPasswordResetForm> {
     return this.fb.group<TPasswordResetForm>({
       newPassword: this.fb.control('', {
-        validators: this.settingsFacadeService.getPasswordValidators(),
+        validators: this.settingsFacadeService.getPasswordValidators(settings),
       }),
       confirm: this.fb.control('', [
         Validators.required,

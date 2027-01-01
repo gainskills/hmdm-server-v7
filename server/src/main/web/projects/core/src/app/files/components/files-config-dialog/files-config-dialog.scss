@@ -2,19 +2,19 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 24px;
-  padding: 16px;
-  border: 1px solid #e0e0e0;
-  border-radius: 4px;
-  background-color: #f9f9f9;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--hmdm-border, #d8e2e6);
+  border-radius: var(--hmdm-radius-sm, 6px);
+  background-color: var(--hmdm-surface-subtle, #f5f8f9);
 
   &-name {
     font-weight: 500;
-    color: #666;
+    color: var(--hmdm-ink-muted, #5a6f7b);
   }
 
   &-value {
     font-weight: 600;
-    color: #333;
+    color: var(--hmdm-ink, #172730);
   }
 }

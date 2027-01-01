@@ -1,7 +1,8 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { take } from 'rxjs';
-import { BaseComponent } from '../../../../public-api';
+import { finalize, Observable, take } from 'rxjs';
+import type { THttpResponse } from '../../../shared/types/http-response.type';
+import { BaseComponent } from '../../../shared/base/component';
 import { ConfirmDialog } from '../../components/confirm-dialog/confirm-dialog';
 
 @Component({
@@ -14,6 +15,7 @@ export abstract class DialogBase extends BaseComponent {
   protected readonly dialogRef: MatDialogRef<DialogBase> = inject(MatDialogRef<DialogBase>);
 
   onCancel(): void {
+    if (this.savePending()) return;
     if (this.requireConfirmation()) {
       this.dialog
         .open(ConfirmDialog)
@@ -36,6 +38,25 @@ export abstract class DialogBase extends BaseComponent {
   }
 
   abstract onSave(): void;
+
+  readonly savePending = signal(false);
+
+  protected submitAndClose(request: Observable<THttpResponse<unknown>>): void {
+    if (this.savePending()) return;
+    this.savePending.set(true);
+    const previousDisableClose = this.dialogRef.disableClose;
+    this.dialogRef.disableClose = true;
+    request.pipe(take(1), this.untilDestroyed(), finalize(() => {
+      this.savePending.set(false);
+      this.dialogRef.disableClose = previousDisableClose;
+    })).subscribe({
+      next: response => {
+        if (response?.status === 'OK') this.dialogRef.close(true);
+      },
+      // The response interceptor reports the failure. Keep the draft for correction.
+      error: () => {},
+    });
+  }
 
   private closeDialog(): void {
     this.dialogRef.close();

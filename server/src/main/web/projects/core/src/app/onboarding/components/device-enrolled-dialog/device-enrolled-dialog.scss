@@ -1,9 +1,8 @@
 .enrolled {
   display: flex;
-  gap: 24px;
+  gap: 20px;
   align-items: flex-start;
-  // Space below the dialog title
-  margin-top: 16px;
+  line-height: var(--hmdm-leading-normal, 1.45);
 
   &-picture {
     flex-shrink: 0;
@@ -14,17 +13,17 @@
   }
 
   &-text p {
-    margin: 0 0 16px;
+    margin: 0 0 12px;
   }
 
   &-summary {
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 8px 16px;
-    margin: 0 0 16px;
+    margin: 0;
 
     dt {
-      opacity: 0.7;
+      color: var(--hmdm-ink-muted, #5a6f7b);
     }
 
     dd {
@@ -38,5 +37,5 @@
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
-  margin-top: 16px;
+  gap: 12px;
 }

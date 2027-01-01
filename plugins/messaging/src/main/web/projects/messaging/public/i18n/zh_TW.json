@@ -3,6 +3,7 @@
   "breadcrumb.plugin.messaging.main": "信息",
   "plugin.messaging.settings.title": " \"信息傳遞\"插件的設置",
   "plugin.messaging.settings.message.purge.period": "清除早於（天）的郵件",
+  "plugin.messaging.settings.message.purge.confirm": "要刪除超過 {{days}} 天的訊息嗎？",
   "plugin.messaging.settings.message.purge.button": "清除",
   "plugin.messaging.settings.message.purge.success": "舊信息已刪除",
   "format.date.plugin.messaging.createTime": "dd/MM/yyyy HH:mm:ss",

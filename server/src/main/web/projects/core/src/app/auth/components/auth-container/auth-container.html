@@ -1,27 +1,29 @@
 <div class="container">
-  <div class="container-logo">
-    <img class="container-img" [src]="logoUrl" alt="App Logo" />
-    <h1>{{ rebranding().appName }}</h1>
-  </div>
-
-  <div class="container-block">
-    <ng-content></ng-content>
-  </div>
-
-  @if (rebranding().legacyUrl) {
-    <div class="legacy-url">
-      <span class="description">{{'legacy.url.description' | translate}}</span>
-      <a
-        [href]="rebranding().legacyUrl"
-        target="_blank"
-        rel="noopener noreferrer"
-        matButton
-        class="button"
-      >{{'legacy.url.button' | translate}}</a>
+  <main class="container-content">
+    <div class="container-logo">
+      <img class="container-img" [src]="logoUrl" alt="" />
+      <h1>{{ rebranding().appName }}</h1>
     </div>
-  }
 
-  <div class="container-footer">
+    <div class="container-block">
+      <ng-content></ng-content>
+    </div>
+
+    @if (rebranding().legacyUrl) {
+      <div class="legacy-url">
+        <span class="description">{{'legacy.url.description' | translate}}</span>
+        <a
+          [href]="rebranding().legacyUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          matButton
+          class="button"
+        >{{'legacy.url.button' | translate}}</a>
+      </div>
+    }
+  </main>
+
+  <footer class="container-footer">
     <p>
       {{ rebranding().appName }} {{ 'app.description' | translate }}. &copy; {{ currentYear }}
       <a [href]="rebranding().vendorLink" target="_blank" rel="noopener noreferrer">{{ rebranding().vendorName }}</a>
@@ -35,7 +37,7 @@
         <a routerLink="/privacy">{{ 'cookieNotice.footerLink' | translate }}</a>
       }
     </p>
-  </div>
+  </footer>
 
   <core-cookie-notice></core-cookie-notice>
 </div>

@@ -1,8 +1,4 @@
 <mat-card class="card">
-  <mat-card-header>
-    <mat-card-title>{{ 'plugin.devicelog.settings.title' | translate }}</mat-card-title>
-  </mat-card-header>
-
   <mat-card-content class="card-content">
     <hmdm-text-input
       class="card-input"
@@ -13,6 +9,7 @@
 
     <button
       matButton="filled"
+      type="button"
       class="primary"
       [disabled]="!preserveControl.valid || isSaving()"
       (click)="onPreserve()"

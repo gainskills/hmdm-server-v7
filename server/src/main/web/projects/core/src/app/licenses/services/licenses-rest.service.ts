@@ -1,8 +1,9 @@
-import {inject, Injectable, signal, WritableSignal} from '@angular/core';
+import {inject, Injectable, linkedSignal, signal, WritableSignal} from '@angular/core';
 import {HttpClient, HttpHeaders} from '@angular/common/http';
 import {TLicensesRestAPI, TLicensesRestDTO} from '../types/licenses-rest-dto.type';
-import {finalize, map, take} from 'rxjs';
+import {finalize, take} from 'rxjs';
 import {LicenseService} from '../../auth/services/license.service';
+import {UserStateService} from '../../shared/services/user-state.service';
 import {SnackBarService, THttpResponse} from 'hmdm-ui-kit';
 
 @Injectable({providedIn: 'root'})
@@ -10,26 +11,34 @@ export class LicensesRestService {
   private readonly http = inject(HttpClient);
   private readonly licenseService = inject(LicenseService);
   private readonly snackBarService = inject(SnackBarService);
+  private readonly session = inject(UserStateService).session;
   private readonly licensesRestUrl = 'rest/private/plugin/license';
 
-  private _licensesData: WritableSignal<TLicensesRestDTO[]> = signal<TLicensesRestDTO[]>([]);
+  private readonly _licensesData = linkedSignal({
+    source: this.session,
+    computation: (): TLicensesRestDTO[] => [],
+  });
   licensesData = this._licensesData.asReadonly();
   private _licensesLoading: WritableSignal<boolean> = signal<boolean>(false);
   licensesLoading = this._licensesLoading.asReadonly();
 
   getLicensesData() {
+    const session = this.session();
+    if (!session) return;
     this._licensesLoading.set(true);
 
     this.http.get<TLicensesRestAPI>(`${this.licensesRestUrl}/search`)
     .pipe(
       take(1),
-      map(value => value.data),
       finalize(() => this._licensesLoading.set(false)),
     )
     .subscribe({
       next: (value) => {
-        this._licensesData.set(value);
-      }
+        if (session === this.session() && value?.status === 'OK') {
+          this._licensesData.set(value.data ?? []);
+        }
+      },
+      error: () => {},
     });
   }
 
@@ -42,12 +51,13 @@ export class LicensesRestService {
     )
     .subscribe({
       next: (value) => {
-        if (value?.status !== 'ERROR') {
+        if (value?.status === 'OK') {
           this.snackBarService.success('success.operation.completed');
           this.getLicensesData();
           this.licenseService.refreshLicenses();
         }
-      }
+      },
+      error: () => {},
     });
   }
 
@@ -61,12 +71,13 @@ export class LicensesRestService {
     )
     .subscribe({
       next: (value) => {
-        if (value?.status !== 'ERROR') {
+        if (value?.status === 'OK') {
           this.snackBarService.success('success.operation.completed');
           this.getLicensesData();
           this.licenseService.refreshLicenses();
         }
-      }
+      },
+      error: () => {},
     });
   }
 }

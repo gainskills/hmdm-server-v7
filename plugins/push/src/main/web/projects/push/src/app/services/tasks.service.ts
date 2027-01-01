@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { THttpPageableResponse, THttpResponse } from 'hmdm-ui-kit';
-import { map, Observable } from 'rxjs';
+import { filter, map, Observable } from 'rxjs';
 import { TSearchTasksRequest } from '../types/search-tasks-request.type';
 import { TTaskDTO } from '../types/task-dto.type';
 import { TTaskFormValue } from '../types/task-form.type';
@@ -16,10 +16,8 @@ export class TasksService {
     return this.http
       .post<THttpPageableResponse<TTaskDTO>>('rest/private/plugin-push/searchTasks', body)
       .pipe(
-        map((response) => ({
-          items: response.data.items,
-          totalItemsCount: response.data.totalItemsCount,
-        })),
+        filter(response => response?.status === 'OK'),
+        map(response => response.data),
       );
   }
 
@@ -32,6 +30,6 @@ export class TasksService {
   delete(taskId: number): Observable<void> {
     return this.http
       .delete<THttpResponse<void>>(`rest/private/plugin-push/task/${taskId}`)
-      .pipe(map((response) => response.data));
+      .pipe(filter(response => response?.status === 'OK'), map(response => response.data));
   }
 }

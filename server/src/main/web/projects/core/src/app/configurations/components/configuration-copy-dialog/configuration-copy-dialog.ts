@@ -30,6 +30,7 @@ export class ConfigurationCopyDialog extends DialogBase implements OnInit {
   private readonly configurationCopyFormConfig = inject(ConfigurationCopyFormConfig);
   private readonly data = inject(MAT_DIALOG_DATA);
 
+  readonly configurationName: string = this.data?.name ?? '';
   formGroup: FormGroup<TConfigurationCopyForm> = this.configurationCopyFormConfig.getFormGroup();
 
   ngOnInit(): void {

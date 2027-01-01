@@ -1,4 +1,10 @@
 {
+  "button.retry": "重試",
+  "auth.options.failed": "無法載入登入設定。請重試後再登入。",
+  "auth.mfa.expired": "驗證工作階段已結束。請重新登入以繼續。",
+  "auth.mfa.qr.failed": "無法載入註冊 QR 碼。請重試或返回登入頁面。",
+  "auth.reset.invalid": "此重設連結無效或已過期。請申請新連結。",
+  "auth.reset.failed": "無法載入重設設定。請重試或返回登入頁面。",
   "ui.notset": "(未設置)",
 
   "cache.messageOutdated": "您正在使用過時版本的應用程式 - 請重新載入頁面以避免操作問題。",
@@ -319,6 +325,9 @@
   "table.filtering.no.selected.group": "未選擇組合",
   "table.filtering.no.selected.permission": "未選擇權限",
   "table.empty": "沒有可用數據",
+  "table.select.all": "選取所有列",
+  "table.select.row": "選取第 {{number}} 列",
+  "table.sort.by": "依{{column}}排序",
 
   "success.admin.created": "管理員帳戶已創建:\n {{adminCredentials}}",
   "dialog.admin.credentials.title": "管理員帳戶已創建",
@@ -854,6 +863,7 @@
   "form.two.factor.auth.title": "雙因素身份驗證",
   "form.two.factor.auth.hint": "要完成註冊，請在您的移動設備上安裝身份驗證器應用程序，掃描二維碼，生成並輸入驗證碼。",
   "form.two.factor.auth.code.invalid": "驗證碼無效！",
+  "form.two.factor.auth.retry.later": "驗證暫時受限。請等待最多五分鐘，然後重新登入並重試。",
   "form.two.factor.auth.code": "驗證碼",
   "form.two.factor.auth.code.hint": "來自驗證器應用程序的 6 位代碼",
   "form.two.factor.auth.code.error": "代碼必須是6位數字",
@@ -1045,6 +1055,7 @@
   "menu.panel.master": "主面板",
   "menu.panel.main": "主面板",
   "menu.logout": "登出",
+  "error.logout.unconfirmed": "伺服器無法確認登出。離開共用裝置前請清除網站資料。",
   "menu.functions": "其他功能",
   "menu.settings": "設置",
   "menu.show.hints": "顯示提示",

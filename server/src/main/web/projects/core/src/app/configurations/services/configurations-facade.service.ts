@@ -1,8 +1,9 @@
-import { computed, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
-import { take } from 'rxjs';
+import { computed, inject, Injectable, linkedSignal, Signal } from '@angular/core';
+import { Subscription, take } from 'rxjs';
 import { ConfigurationService } from '../../entity/configuration/services/configuration.service';
 import { TConfigurationDTO } from '../../entity/configuration/types/configuration-dto.type';
 import { ConfigurationService as SharedConfigurationService } from '../../shared/services/configuration.service';
+import { UserStateService } from '../../shared/services/user-state.service';
 import { TConfigurationCopyFormValue } from '../types/configuration-copy-form.type';
 
 @Injectable({
@@ -11,9 +12,14 @@ import { TConfigurationCopyFormValue } from '../types/configuration-copy-form.ty
 export class ConfigurationsFacadeService {
   private readonly configurationsService = inject(ConfigurationService);
   private readonly sharedConfigurationService = inject(SharedConfigurationService);
+  private readonly session = inject(UserStateService).session;
+  private request?: Subscription;
 
-  private readonly _configurations: WritableSignal<TConfigurationDTO[]> = signal([]);
-  private readonly term: WritableSignal<string> = signal('');
+  private readonly _configurations = linkedSignal({
+    source: this.session,
+    computation: (): TConfigurationDTO[] => [],
+  });
+  private readonly term = linkedSignal({ source: this.session, computation: () => '' });
 
   configurations: Signal<TConfigurationDTO[]> = this._configurations.asReadonly();
   tableData: Signal<TConfigurationDTO[]> = computed(() => {
@@ -26,11 +32,19 @@ export class ConfigurationsFacadeService {
   }
 
   searchConfigurations(): void {
-    this.configurationsService
+    const session = this.session();
+    if (!session) return;
+    this.request?.unsubscribe();
+    this.request = this.configurationsService
       .searchConfigurations('')
       .pipe(take(1))
-      .subscribe((configurations) => {
-        this._configurations.set(configurations);
+      .subscribe({
+        next: (configurations) => {
+          if (session === this.session()) {
+            this._configurations.set(configurations ?? []);
+          }
+        },
+        error: () => {},
       });
   }
 
@@ -38,9 +52,12 @@ export class ConfigurationsFacadeService {
     this.configurationsService
       .deleteConfiguration(id)
       .pipe(take(1))
-      .subscribe(() => {
-        this.searchConfigurations();
-        this.sharedConfigurationService.fetchAll();
+      .subscribe({
+        next: () => {
+          this.searchConfigurations();
+          this.sharedConfigurationService.fetchAll();
+        },
+        error: () => {},
       });
   }
 
@@ -48,9 +65,12 @@ export class ConfigurationsFacadeService {
     this.configurationsService
       .copyConfiguration(id, value)
       .pipe(take(1))
-      .subscribe(() => {
-        this.searchConfigurations();
-        this.sharedConfigurationService.fetchAll();
+      .subscribe({
+        next: () => {
+          this.searchConfigurations();
+          this.sharedConfigurationService.fetchAll();
+        },
+        error: () => {},
       });
   }
 }

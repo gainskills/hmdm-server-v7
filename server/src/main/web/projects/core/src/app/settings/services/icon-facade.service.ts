@@ -1,19 +1,22 @@
-import { computed, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
-import { finalize, take } from 'rxjs';
+import { computed, inject, Injectable, linkedSignal, Signal, signal, WritableSignal } from '@angular/core';
+import { finalize, Subscription, take } from 'rxjs';
 import { TOption } from 'hmdm-ui-kit';
 import { IconService } from '../../entity/icon/services/icon.service';
 import { TCreateIconRequest } from '../../entity/icon/types/create-icon-request.type';
 import { TIconDto } from '../../entity/icon/types/icon-dto.type';
+import { UserStateService } from '../../shared/services/user-state.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class IconFacadeService {
   private readonly iconService: IconService = inject(IconService);
-  private readonly _icons: WritableSignal<TIconDto[]> = signal<TIconDto[]>([]);
-  private readonly _allIcons: WritableSignal<TIconDto[]> = signal<TIconDto[]>([]);
+  private readonly session = inject(UserStateService).session;
+  private request?: Subscription;
+  private readonly _icons = linkedSignal({ source: this.session, computation: (): TIconDto[] => [] });
+  private readonly _allIcons = linkedSignal({ source: this.session, computation: (): TIconDto[] => [] });
   private readonly _isLoading: WritableSignal<boolean> = signal<boolean>(false);
-  private searchTerm: WritableSignal<string> = signal('');
+  private readonly searchTerm = linkedSignal({ source: this.session, computation: () => '' });
 
   icons: Signal<TIconDto[]> = this._icons.asReadonly();
   iconsOptions: Signal<TOption<number>[]> = computed(() =>
@@ -37,9 +40,12 @@ export class IconFacadeService {
     this.iconService
       .createIcon(data)
       .pipe(take(1))
-      .subscribe(() => {
-        this.searchIcons();
-        this.updateAllIcons();
+      .subscribe({
+        next: () => {
+          this.searchIcons();
+          this.updateAllIcons();
+        },
+        error: () => {},
       });
   }
 
@@ -47,9 +53,12 @@ export class IconFacadeService {
     this.iconService
       .updateIcon(data)
       .pipe(take(1))
-      .subscribe(() => {
-        this.searchIcons();
-        this.updateAllIcons();
+      .subscribe({
+        next: () => {
+          this.searchIcons();
+          this.updateAllIcons();
+        },
+        error: () => {},
       });
   }
 
@@ -57,27 +66,38 @@ export class IconFacadeService {
     this.iconService
       .deleteIcon(iconId)
       .pipe(take(1))
-      .subscribe(() => {
-        this.searchIcons();
-        this.updateAllIcons();
+      .subscribe({
+        next: () => {
+          this.searchIcons();
+          this.updateAllIcons();
+        },
+        error: () => {},
       });
   }
 
   updateAllIcons(): void {
+    const session = this.session();
+    if (!session) return;
     this.iconService
       .searchIcons()
       .pipe(take(1))
       .subscribe({
         next: (icons) => {
-          this._allIcons.set(icons);
+          if (session === this.session()) {
+            this._allIcons.set(icons ?? []);
+          }
         },
+        error: () => {},
       });
   }
 
   private searchIcons(initial: boolean = false): void {
+    const session = this.session();
+    if (!session) return;
+    this.request?.unsubscribe();
     this._isLoading.set(true);
 
-    this.iconService
+    this.request = this.iconService
       .searchIcons(this.searchTerm())
       .pipe(
         take(1),
@@ -85,12 +105,14 @@ export class IconFacadeService {
       )
       .subscribe({
         next: (icons) => {
-          this._icons.set(icons);
+          if (session !== this.session()) return;
+          this._icons.set(icons ?? []);
 
           if (initial) {
-            this._allIcons.set(icons);
+            this._allIcons.set(icons ?? []);
           }
         },
+        error: () => {},
       });
   }
 }

@@ -1,12 +1,5 @@
 <div class="settings">
-  <div class="settings-toolbar">
-    <button matButton="filled" class="primary" (click)="onSave()">
-      <mat-icon>check</mat-icon>
-      {{ 'button.save' | translate }}
-    </button>
-  </div>
-
-  <form class="settings-form" [formGroup]="formGroup">
+  <form class="settings-form" [formGroup]="formGroup" (ngSubmit)="onSave()">
     <mat-card>
       <mat-card-title class="settings-title">{{
         'form.settings.lang.title' | translate
@@ -92,18 +85,31 @@
             [options]="passwordStrengthOptions"
           ></hmdm-selector>
 
-          <hmdm-checkbox
-            formControlName="passwordReset"
-            [label]="'form.settings.misc.password.reset' | translate"
-          ></hmdm-checkbox>
-
           <hmdm-selector
             formControlName="idleLogout"
             [label]="'form.settings.misc.idle.logout' | translate"
             [options]="logoutOptions"
           ></hmdm-selector>
         </div>
+
+        <div class="settings-checks">
+          <hmdm-checkbox
+            formControlName="passwordReset"
+            [label]="'form.settings.misc.password.reset' | translate"
+          ></hmdm-checkbox>
+
+          <hmdm-checkbox
+            formControlName="twoFactor"
+            [label]="'form.two.factor.auth.title' | translate"
+          ></hmdm-checkbox>
+        </div>
       </mat-card-content>
     </mat-card>
+
+    <div class="settings-actions">
+      <button matButton="filled" type="submit" class="primary">
+        {{ 'button.save' | translate }}
+      </button>
+    </div>
   </form>
 </div>

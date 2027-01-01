@@ -1,7 +1,10 @@
-<hmdm-dialog-template>
+<hmdm-dialog-template [title]="'plugin.push.button.newMessage' | translate">
   <push-message-form [formGroup]="formGroup"></push-message-form>
 
   <hmdm-dialog-common-buttons
+    dialog-actions
+    [isSaveDisabled]="savePending()"
+    [isCancelDisabled]="savePending()"
     (cancel)="onCancel()"
     (save)="onSave()"
     saveText="plugin.push.button.send"

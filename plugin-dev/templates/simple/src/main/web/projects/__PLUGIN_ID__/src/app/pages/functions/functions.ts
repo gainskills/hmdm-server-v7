@@ -9,7 +9,7 @@ import { MatCardModule, TranslatePipe } from 'hmdm-ui-kit';
   selector: '__PLUGIN_ID__-functions',
   templateUrl: './functions.html',
   styleUrl: './functions.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatCardModule, TranslatePipe],
 })
 export class Functions {

@@ -22,7 +22,7 @@ type TBreadcrumbItem = {
   selector: 'core-header',
   templateUrl: './header.html',
   styleUrl: './header.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatToolbarModule, MatButtonModule, MatIconModule, RouterLink, TranslatePipe, User],
 })
 export class Header {

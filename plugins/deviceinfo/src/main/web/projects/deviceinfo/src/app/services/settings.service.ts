@@ -21,6 +21,9 @@ export class SettingsService {
       .get<
         THttpResponse<TSettingsDTO>
       >('rest/private/plugin-deviceinfo/settings')
-      .pipe(map((response) => response.data));
+      .pipe(map((response) => {
+        if (response.status !== 'OK' || !response.data) throw new Error(response.message || 'Failed to load settings');
+        return response.data;
+      }));
   }
 }

@@ -1,4 +1,10 @@
 {
+  "button.retry": "重试",
+  "auth.options.failed": "无法加载登录设置。请重试后再登录。",
+  "auth.mfa.expired": "验证会话已结束。请重新登录以继续。",
+  "auth.mfa.qr.failed": "无法加载注册二维码。请重试或返回登录页面。",
+  "auth.reset.invalid": "此重置链接无效或已过期。请申请新链接。",
+  "auth.reset.failed": "无法加载重置设置。请重试或返回登录页面。",
   "ui.notset": "（未设置）",
 
   "cache.messageOutdated": "您正在使用过时版本的应用程序 - 请重新加载页面以避免操作问题。",
@@ -319,6 +325,9 @@
   "table.filtering.no.selected.group": "未选择组合",
   "table.filtering.no.selected.permission": "未选择权限",
   "table.empty": "没有可用数据",
+  "table.select.all": "选择所有行",
+  "table.select.row": "选择第 {{number}} 行",
+  "table.sort.by": "按{{column}}排序",
 
   "success.admin.created": "管理员帐户已创建:\n {{adminCredentials}}",
   "dialog.admin.credentials.title": "管理员帐户已创建",
@@ -854,6 +863,7 @@
   "form.two.factor.auth.title": "双因素身份验证",
   "form.two.factor.auth.hint": "要完成注册，请在您的移动设备上安装身份验证器应用程序，扫描二维码，生成并输入验证码。",
   "form.two.factor.auth.code.invalid": "验证码无效！",
+  "form.two.factor.auth.retry.later": "验证暂时受限。请等待最多五分钟，然后重新登录并重试。",
   "form.two.factor.auth.code": "验证码",
   "form.two.factor.auth.code.hint": "来自验证器应用程序的 6 位代码",
   "form.two.factor.auth.code.error": "代码必须是6位数字",
@@ -1045,6 +1055,7 @@
   "menu.panel.master": "主面板",
   "menu.panel.main": "主面板",
   "menu.logout": "登出",
+  "error.logout.unconfirmed": "服务器无法确认退出登录。离开共享设备前请清除网站数据。",
   "menu.functions": "其他功能",
   "menu.settings": "设置",
   "menu.show.hints": "显示提示",

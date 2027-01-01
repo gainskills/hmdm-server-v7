@@ -43,10 +43,9 @@ export class DynamicTable {
             {
               field: 'latestUpdateTime',
               title: 'plugin.deviceinfo.title.time',
+              width: '168px',
+              maxWidth: '168px',
               cellRenderer: DatetimeCell,
-              cellRendererParams: {
-                timeFormat: 'dd.MM.yyyy HH:mm:ss',
-              },
             },
             ...keys.map((key) => ({
               field: key,

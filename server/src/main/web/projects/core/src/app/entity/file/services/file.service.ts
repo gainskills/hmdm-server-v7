@@ -1,14 +1,20 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpEvent, HttpEventType, HttpResponse, HttpUploadProgressEvent } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { THttpResponse } from 'hmdm-ui-kit';
-import { map, Observable, switchMap } from 'rxjs';
-import { environment } from '../../../../environments/environment';
+import { filter, map, Observable, switchMap } from 'rxjs';
 import { TFilesFormValue } from '../../../files/types/files-form.type';
 import { TFileUploadResult } from '../../application/types/file-upload-result.type';
 import { TCreateFileRequest } from '../types/create-file.request.type';
 import { TFileConfigDTO } from '../types/file-config-dto.type';
 import { TFileDTO } from '../types/file-dto.type';
 import { TLimitResponse } from '../types/limit-response.type';
+
+function requireOk<T>(response: THttpResponse<T>): T {
+  if (response?.status !== 'OK') {
+    throw new Error(response?.message || 'Request failed');
+  }
+  return response.data;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -39,11 +45,7 @@ export class FileService {
 
           return this.http
             .post<THttpResponse<TFileDTO>>('rest/private/web-ui-files/update', request)
-            .pipe(
-              map((response) => {
-                return response.data;
-              }),
-            );
+            .pipe(map(requireOk));
         }),
       );
     } else {
@@ -57,28 +59,20 @@ export class FileService {
 
       return this.http
         .post<THttpResponse<TFileDTO>>('rest/private/web-ui-files/update', request)
-        .pipe(
-          map((response) => {
-            return response.data;
-          }),
-        );
+        .pipe(map(requireOk));
     }
   }
 
   updateFile(file: TFileDTO): Observable<TFileDTO> {
-    return this.http.post<THttpResponse<TFileDTO>>('rest/private/web-ui-files/update', file).pipe(
-      map((response) => {
-        return response.data;
-      }),
-    );
+    return this.http
+      .post<THttpResponse<TFileDTO>>('rest/private/web-ui-files/update', file)
+      .pipe(map(requireOk));
   }
 
   deleteFile(file: TFileDTO): Observable<void> {
-    return this.http.post<THttpResponse<void>>(`rest/private/web-ui-files/remove`, file).pipe(
-      map((response) => {
-        return response.data;
-      }),
-    );
+    return this.http
+      .post<THttpResponse<void>>(`rest/private/web-ui-files/remove`, file)
+      .pipe(map(requireOk));
   }
 
   getFileConfigurations(fileId: number): Observable<TFileConfigDTO[]> {
@@ -93,7 +87,7 @@ export class FileService {
         configurations,
         fileId,
       })
-      .pipe(map((response) => response.data));
+      .pipe(map(requireOk));
   }
 
   getStorageLimit(): Observable<TLimitResponse> {
@@ -108,49 +102,33 @@ export class FileService {
 
     return this.http
       .post<THttpResponse<TFileUploadResult>>('rest/private/web-ui-files/raw', formData)
-      .pipe(map((response) => response.data));
+      .pipe(map(requireOk));
   }
 
   uploadFileWithProgress(file: File): Observable<number | TFileUploadResult> {
-    return new Observable<number | TFileUploadResult>((observer) => {
-      const formData = new FormData();
-      formData.append('file', file);
+    const formData = new FormData();
+    formData.append('file', file);
 
-      const xhr = new XMLHttpRequest();
-
-      xhr.upload.addEventListener('progress', (event) => {
-        if (event.lengthComputable) {
-          observer.next(Math.round((event.loaded / event.total) * 100));
-        }
-      });
-
-      xhr.addEventListener('load', () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          try {
-            const response: THttpResponse<TFileUploadResult> = JSON.parse(xhr.responseText);
-            if (response.status === 'ERROR') {
-              observer.error(new Error(response.message ?? undefined));
-            } else {
-              observer.next(response.data);
-              observer.complete();
-            }
-          } catch {
-            observer.error(new Error('Invalid upload response'));
+    return this.http
+      .post<THttpResponse<TFileUploadResult>>('rest/private/web-ui-files/raw', formData, {
+        reportProgress: true,
+        observe: 'events',
+      })
+      .pipe(
+        filter(
+          (
+            event: HttpEvent<THttpResponse<TFileUploadResult>>,
+          ): event is HttpUploadProgressEvent | HttpResponse<THttpResponse<TFileUploadResult>> =>
+            (event.type === HttpEventType.UploadProgress && !!event.total) ||
+            event.type === HttpEventType.Response,
+        ),
+        map((event) => {
+          if (event.type === HttpEventType.UploadProgress) {
+            return Math.round((event.loaded / (event.total || 1)) * 100);
           }
-        } else {
-          observer.error(new Error(`Upload failed with status ${xhr.status}`));
-        }
-      });
-
-      xhr.addEventListener('error', () => observer.error(new Error('Upload failed')));
-      xhr.addEventListener('abort', () => observer.error(new Error('Upload aborted')));
-
-      xhr.open('POST', `${environment.baseApiUrl}rest/private/web-ui-files/raw`);
-      xhr.withCredentials = true;
-      xhr.send(formData);
-
-      return () => xhr.abort();
-    });
+          return requireOk(event.body as THttpResponse<TFileUploadResult>);
+        }),
+      );
   }
 
   createFileFromUpload(
@@ -168,6 +146,6 @@ export class FileService {
 
     return this.http
       .post<THttpResponse<TFileDTO>>('rest/private/web-ui-files/update', request)
-      .pipe(map((response) => response.data));
+      .pipe(map(requireOk));
   }
 }

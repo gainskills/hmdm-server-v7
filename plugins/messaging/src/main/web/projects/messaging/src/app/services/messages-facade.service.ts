@@ -1,8 +1,8 @@
-import { inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
+import { DestroyRef, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PageEvent } from 'hmdm-ui-kit';
-import { finalize, Observable, take } from 'rxjs';
+import { finalize, Subscription, take } from 'rxjs';
 import { TMessageDTO } from '../types/message-dto.type';
-import { TMessageFormValue } from '../types/message-form.type';
 import { TSearchMessagesFormValue } from '../types/search-messages-form.type';
 import { TSearchRequestBody } from '../types/search-request-body.type';
 import { MessagesService } from './messages.service';
@@ -23,23 +23,18 @@ export class MessagesFacadeService {
   readonly messages: Signal<TMessageDTO[]> = this._messages.asReadonly();
   readonly totalItemsCount: Signal<number> = this._totalItemsCount.asReadonly();
 
-  constructor() {
-    this.searchMessages();
-  }
+  private readonly destroyRef = inject(DestroyRef);
+  private request?: Subscription;
 
-  setSearchTerm(term: string): void {
+  setFilters(formData: TSearchMessagesFormValue, term: string): void {
     this.searchTerm = term;
-    this.pageData = { pageIndex: 0, pageSize: this.pageData.pageSize, length: 0 };
-    this.searchMessages();
-  }
-
-  setFormData(formData: TSearchMessagesFormValue): void {
     this.formData = formData;
     this.pageData = { pageIndex: 0, pageSize: this.pageData.pageSize, length: 0 };
     this.searchMessages();
   }
 
   searchMessages(): void {
+    this.request?.unsubscribe();
     this.isLoadingMessages.set(true);
 
     const body: TSearchRequestBody = {
@@ -47,29 +42,26 @@ export class MessagesFacadeService {
       dateTo: this.formData?.dateRange?.end || null,
       deviceFilter: this.formData?.deviceFilter || '',
       messageFilter: this.searchTerm || '',
-      status: this.formData?.status || 0,
+      status: this.formData?.status ?? -1,
       pageNum: this.pageData.pageIndex + 1,
       pageSize: this.pageData.pageSize,
-      sortValue: 'date_desc',
+      sortValue: 'createTime',
     };
 
-    this.messagesService
+    this.request = this.messagesService
       .search(body)
       .pipe(
         take(1),
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.isLoadingMessages.set(false)),
       )
-      .subscribe((response) => {
-        this._messages.set(response.items);
-        this._totalItemsCount.set(response.totalItemsCount);
+      .subscribe({
+        next: (response) => {
+          this._messages.set(response.items);
+          this._totalItemsCount.set(response.totalItemsCount);
+        },
+        error: () => {},
       });
-  }
-
-  sendMessage(body: TMessageFormValue): Observable<void> {
-    this.isLoadingMessages.set(true);
-    return this.messagesService
-      .sendMessage(body)
-      .pipe(finalize(() => this.isLoadingMessages.set(false)));
   }
 
   updatePage($event: PageEvent): void {

@@ -1,4 +1,10 @@
 {
+  "button.retry": "Tentar novamente",
+  "auth.options.failed": "Não foi possível carregar as definições de acesso. Tente novamente antes de iniciar sessão.",
+  "auth.mfa.expired": "A sessão de verificação terminou. Inicie sessão novamente para continuar.",
+  "auth.mfa.qr.failed": "Não foi possível carregar o código QR de registo. Tente novamente ou volte ao início de sessão.",
+  "auth.reset.invalid": "Esta ligação é inválida ou expirou. Peça uma nova ligação.",
+  "auth.reset.failed": "Não foi possível carregar as definições de reposição. Tente novamente ou volte ao início de sessão.",
   "ui.notset": "(não definido)",
 
   "cache.messageOutdated": "Está a usar uma versão desatualizada da aplicação - recarregue a página para evitar problemas operacionais.",
@@ -318,6 +324,9 @@
   "table.filtering.no.selected.group": "Nenhum grupo selecionado",
   "table.filtering.no.selected.permission": "Nenhuma permissão selecionada",
   "table.empty": "Nenhum dado disponível",
+  "table.select.all": "Selecionar todas as linhas",
+  "table.select.row": "Selecionar a linha {{number}}",
+  "table.sort.by": "Ordenar por {{column}}",
 
   "success.admin.created": "Conta de administrador criada:\n {{adminCredentials}}",
   "dialog.admin.credentials.title": "Conta de administrador criada",
@@ -853,6 +862,7 @@
   "form.two.factor.auth.title": "Autenticação de dois fatores",
   "form.two.factor.auth.hint": "Para concluir sua inscrição, instale o aplicativo Authenticator em seu dispositivo móvel, escaneie o código QR, gere e insira o código de verificação.",
   "form.two.factor.auth.code.invalid": "O código de verificação é inválido!",
+  "form.two.factor.auth.retry.later": "A verificação está temporariamente limitada. Aguarde até cinco minutos, volte a iniciar sessão e tente novamente.",
   "form.two.factor.auth.code": "Código de verificação",
   "form.two.factor.auth.code.hint": "código de 6 dígitos do aplicativo autenticador",
   "form.two.factor.auth.code.error": "O código deve ser um número de 6 dígitos",
@@ -1044,6 +1054,7 @@
   "menu.panel.master": "Painel Master",
   "menu.panel.main": "Painel principal",
   "menu.logout": "Deslogar",
+  "error.logout.unconfirmed": "O servidor não conseguiu confirmar o término da sessão. Limpe os dados do site antes de deixar um dispositivo partilhado.",
   "menu.functions": "Funções",
   "menu.settings": "Ajustes",
   "menu.show.hints": "Mostrar dicas",

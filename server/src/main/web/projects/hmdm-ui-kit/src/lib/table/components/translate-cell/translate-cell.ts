@@ -6,7 +6,7 @@ import { BaseCellRenderer } from '../../base/base-cell-renderer';
   selector: 'hmdm-translate-cell',
   templateUrl: './translate-cell.html',
   styleUrl: './translate-cell.css',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe],
 })
 export class TranslateCell extends BaseCellRenderer {}

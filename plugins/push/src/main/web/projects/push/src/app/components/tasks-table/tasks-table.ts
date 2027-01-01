@@ -1,4 +1,4 @@
-import { Component, inject, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, effect, inject, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { PageEvent, Table } from 'hmdm-ui-kit';
 import { TasksTableConfig } from '../../config/tasks-table.config';
 import { TasksFacadeService } from '../../services/tasks-facade.service';
@@ -19,6 +19,13 @@ export class TasksTable {
   tableConfig = this.tasksTableConfig.getConfig();
   tableData = this.tasksFacadeService.tasks;
   totalItemsCount = this.tasksFacadeService.totalItemsCount;
+
+  constructor() {
+    effect(() => {
+      const page = this.tasksFacadeService.pageIndex();
+      this.table?.currentPageIndex.set(page);
+    });
+  }
 
   onPageChange($event: PageEvent): void {
     this.tasksFacadeService.updatePage($event);

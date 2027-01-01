@@ -4,6 +4,7 @@
       <hmdm-search-container
         persistKey="push-tasks-search-control"
         [searchControl]="tableSearchControl"
+        (searchClick)="searchNow.next()"
         [showFiltersButton]="false"
       ></hmdm-search-container>
 

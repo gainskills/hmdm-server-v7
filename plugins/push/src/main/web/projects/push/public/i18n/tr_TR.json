@@ -3,6 +3,7 @@
 	"breadcrumb.plugin.push.main": "Push mesajları",
 	"plugin.push.settings.title": "\"Push\" eklentisinin ayarları",
 	"plugin.push.settings.message.purge.period": "(gün)den eski Push mesajlarını temizle",
+	"plugin.push.settings.message.purge.confirm": "{{days}} günden eski mesajlar silinsin mi?",
 	"plugin.push.settings.message.purge.button": "Temizle",
 	"plugin.push.settings.message.purge.success": "Eski Push mesajları silindi",
 	"format.date.plugin.push.createTime": "dd/MM/yyyy HH:mm:ss",

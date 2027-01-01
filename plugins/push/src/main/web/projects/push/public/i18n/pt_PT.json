@@ -3,6 +3,7 @@
   "breadcrumb.plugin.push.main": "Mensagens push",
   "plugin.push.settings.title": "Configurações do plugin \"Push\"",
   "plugin.push.settings.message.purge.period": "Eliminar mensagens Push anteriores a (dias)",
+  "plugin.push.settings.message.purge.confirm": "Eliminar mensagens com mais de {{days}} dias?",
   "plugin.push.settings.message.purge.button": "Limpar",
   "plugin.push.settings.message.purge.success": "As mensagens Push antigas foram excluídas",
   "format.date.plugin.push.createTime": "dd/MM/yyyy HH:mm:ss",

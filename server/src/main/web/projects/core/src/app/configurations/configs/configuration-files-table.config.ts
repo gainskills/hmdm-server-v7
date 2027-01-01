@@ -28,10 +28,16 @@ export class ConfigurationFilesTableConfig {
         {
           field: 'replaceVariables',
           title: 'table.heading.file.variable',
+          width: '96px',
+          maxWidth: '96px',
+          headerAlign: 'center',
           cellRenderer: BooleanCell,
         },
         {
           title: 'table.heading.file.remove',
+          width: '88px',
+          maxWidth: '88px',
+          headerAlign: 'center',
           cellRenderer: ConfigurationFileRemoveCell,
         },
         {

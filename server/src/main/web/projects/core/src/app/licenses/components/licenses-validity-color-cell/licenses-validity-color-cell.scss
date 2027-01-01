@@ -5,14 +5,14 @@
   align-items: center;
   justify-content: flex-start;
   word-break: break-all;
-  color: #1A1B1F;
+  color: var(--hmdm-ink, #172730);
 
   &.expiring {
-    color: #ED554DFF;
+    color: var(--hmdm-danger, #c93b3b);
   }
 
   &.invalid {
-    color: #A7A7A7FF;
+    color: var(--hmdm-ink-muted, #5a6f7b);
   }
 
   @include mat.icon-button-overrides(

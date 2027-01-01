@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -28,6 +29,7 @@ import { TDevice } from '../../types/device.type';
   styleUrl: './actions-cell.scss',
 })
 export class ActionsCell extends BaseCellRenderer<TDevice, null> {
+  protected readonly breakpoints = inject(BreakpointObserver);
   private readonly deviceTableService = inject(DevicesTableService);
   private readonly qrFacadeService = inject(QrFacadeService);
   private readonly router = inject(Router);

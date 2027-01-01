@@ -65,6 +65,7 @@ export class DevicesForm implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   groups = this.devicesFacadeService.groups;
+  readonly filterScope = this.devicesFacadeService.filterScope;
   configurations = this.devicesFacadeService.configurations;
   kioskModeOptions = KIOSK_MODE_OPTIONS;
   mdmModeOptions = MDM_MODE_OPTIONS;

@@ -3,6 +3,7 @@
   "breadcrumb.plugin.push.main": "プッシュ メッセージ",
   "plugin.push.settings.title": "\"Push\" プラグインの設定",
   "plugin.push.settings.message.purge.period": "(日) より古いプッシュ メッセージをパージする",
+  "plugin.push.settings.message.purge.confirm": "{{days}}日より古いメッセージを削除しますか？",
   "plugin.push.settings.message.purge.button": "パージ",
   "plugin.push.settings.message.purge.success": "古いプッシュ メッセージは削除されました",
   "format.date.plugin.push.createTime": "dd/MM/yyyy HH:mm:ss",

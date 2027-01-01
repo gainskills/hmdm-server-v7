@@ -4,7 +4,7 @@
   </div>
 } @else if (!tokenValid) {
   <div class="auth-form">
-    <h1 class="auth-title">{{ 'signup.token.invalid.title' | translate }}</h1>
+    <h2 class="auth-title">{{ 'signup.token.invalid.title' | translate }}</h2>
     <p class="auth-description">{{ 'signup.token.invalid.description' | translate }}</p>
     <a matButton="outlined" routerLink="/auth/sign-up">
       {{ 'login.signup' | translate }}
@@ -12,15 +12,15 @@
   </div>
 } @else if (isComplete) {
   <div class="auth-form">
-    <h1 class="auth-title">{{ 'signup.finalized.title' | translate }}</h1>
+    <h2 class="auth-title">{{ 'signup.finalized.title' | translate }}</h2>
     <p class="auth-description">{{ 'signup.finalized.description' | translate }}</p>
     <a matButton="filled" class="primary" routerLink="/auth/sign-in">
       {{ 'button.login' | translate }}
     </a>
   </div>
 } @else {
-  <form class="auth-form" [formGroup]="formGroup!">
-    <h1 class="auth-title">{{ 'signup.complete.title' | translate }}</h1>
+  <form class="auth-form" [formGroup]="formGroup!" (ngSubmit)="onSubmit()">
+    <h2 class="auth-title">{{ 'signup.complete.title' | translate }}</h2>
 
     <div class="auth-row">
       <hmdm-text-input
@@ -73,7 +73,7 @@
       formControlName="description"
     ></hmdm-textarea-input>
 
-    <button matButton="filled" class="primary" (click)="onSubmit()" [disabled]="isSubmitting">
+    <button matButton="filled" class="primary" type="submit" [disabled]="isSubmitting">
       {{ (isSubmitting ? 'signup.progress' : 'signup.submit') | translate }}
     </button>
   </form>

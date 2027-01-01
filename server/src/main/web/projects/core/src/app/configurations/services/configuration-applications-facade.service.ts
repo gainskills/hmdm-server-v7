@@ -1,7 +1,8 @@
-import { computed, effect, inject, Injectable, signal, WritableSignal } from '@angular/core';
+import { computed, effect, inject, Injectable, linkedSignal, signal, untracked, WritableSignal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ConfirmDialog, SnackBarService, TOption, TTableSortState } from 'hmdm-ui-kit';
-import { filter, finalize, map, Observable, of, switchMap, take, tap } from 'rxjs';
+import { filter, finalize, map, Observable, of, Subject, Subscription, switchMap, take, takeUntil, tap } from 'rxjs';
+import { UserStateService } from '../../shared/services/user-state.service';
 import { ApplicationService } from '../../entity/application/services/application.service';
 import { TApplicationDTO } from '../../entity/application/types/application-dto.type';
 import { TVersionDTO } from '../../entity/application/types/version-dto.type';
@@ -25,12 +26,19 @@ export class ConfigurationAppsFacadeService {
   private applicationService = inject(ApplicationService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBarService = inject(SnackBarService);
+  private readonly session = inject(UserStateService).session;
+  private readonly editor = this.configurationDetailsFacadeService.editor;
+  private loadRequest?: Subscription;
+  private readonly editorChanged = new Subject<void>();
+  private readonly loadedEditor = signal<symbol | null>(null);
+  readonly applicationsReady = computed(() => this.loadedEditor() === this.editor());
+  readonly loadFailed = linkedSignal({ source: this.editor, computation: () => false });
   private searchTerm: WritableSignal<string> = signal('');
 
   private readonly showSystemApps: WritableSignal<boolean> = signal(false);
   private readonly _sortState: WritableSignal<TTableSortState | null> = signal(null);
-  private readonly _applications: WritableSignal<TApplicationDTO[]> = signal([]);
-  private readonly _allApplications: WritableSignal<TApplicationDTO[]> = signal([]);
+  private readonly _applications = linkedSignal({ source: this.editor, computation: (): TApplicationDTO[] => [] });
+  private readonly _allApplications = linkedSignal({ source: this.session, computation: (): TApplicationDTO[] => [] });
   // Versions of each app, loaded the first time its version picker is opened after the
   // configuration loads
   private readonly versionsCache = new Map<number, TVersionDTO[]>();
@@ -130,18 +138,33 @@ export class ConfigurationAppsFacadeService {
   });
 
   constructor() {
-    effect(() => {
-      const id = this.configurationDetailsFacadeService.configurationId();
+    effect((onCleanup) => {
+      const editor = this.editor();
+      // Creation assigns an ID within the same editor; do not reload over newer assignments.
+      const id = untracked(this.configurationDetailsFacadeService.configurationId);
       this.configurationDetailsFacadeService.reloadTrigger();
+      this.editorChanged.next();
+      this.versionsCache.clear();
 
       if (id) {
         this.loadApplications(id);
       } else {
         this._applications.set([]);
+        this.isLoadingApplications.set(false);
+        this.loadedEditor.set(editor);
       }
+      onCleanup(() => this.loadRequest?.unsubscribe());
     });
 
-    this.loadAllApplications();
+    effect((onCleanup) => {
+      const session = this.session();
+      if (!session) return;
+      const request = this.applicationService.search('').pipe(take(1)).subscribe({
+        next: (apps) => { if (session === this.session()) this._allApplications.set(apps); },
+        error: () => {},
+      });
+      onCleanup(() => request.unsubscribe());
+    });
   }
 
   setTableSearch(value: string): void {
@@ -149,18 +172,26 @@ export class ConfigurationAppsFacadeService {
   }
 
   loadApplications(configurationId: number): void {
+    this.loadRequest?.unsubscribe();
+    const editor = this.editor();
+    this.loadedEditor.set(null);
+    this.loadFailed.set(false);
     this.isLoadingApplications.set(true);
     this.versionsCache.clear();
 
-    this.configurationService
+    this.loadRequest = this.configurationService
       .getConfigurationApps(configurationId)
       .pipe(
         take(1),
-        finalize(() => this.isLoadingApplications.set(false)),
+        finalize(() => { if (editor === this.editor()) this.isLoadingApplications.set(false); }),
       )
-      .subscribe((apps) => {
+      .subscribe({ next: (apps) => {
+        if (editor !== this.editor()) return;
         this._applications.set(apps);
-      });
+        this.loadedEditor.set(editor);
+      }, error: () => {
+        if (editor === this.editor()) this.loadFailed.set(true);
+      } });
   }
 
   getActionOptions(app: TApplicationDTO): TOption<number>[] {
@@ -306,14 +337,17 @@ export class ConfigurationAppsFacadeService {
   // Versions the app's row can be switched to, newest first. A version with no file can't be
   // installed, and one that another row of the same app already uses would make two rows claim it
   getVersionOptions(app: TApplicationDTO): Observable<TVersionDTO[]> {
+    const editor = this.editor();
     const cached = this.versionsCache.get(app.id);
     const versions$ = cached
       ? of(cached)
       : this.applicationService
           .getVersionsByApplicationId(app.id)
-          .pipe(tap((versions) => this.versionsCache.set(app.id, versions)));
+          .pipe(tap((versions) => { if (editor === this.editor()) this.versionsCache.set(app.id, versions); }));
 
     return versions$.pipe(
+      takeUntil(this.editorChanged),
+      filter(() => editor === this.editor()),
       map((versions) =>
         versions.filter(
           (version) =>
@@ -372,6 +406,7 @@ export class ConfigurationAppsFacadeService {
   // to the app's latest version at once (as in v5), then the configuration is reloaded.
   // Unsaved changes would be lost by that reload, so they have to be saved first
   upgradeApplication(app: TApplicationDTO): void {
+    const editor = this.editor();
     const configurationId = this.configurationDetailsFacadeService.configurationId();
     if (!configurationId) {
       return;
@@ -396,14 +431,16 @@ export class ConfigurationAppsFacadeService {
       .afterClosed()
       .pipe(
         take(1),
+        takeUntil(this.editorChanged),
         filter(Boolean),
+        filter(() => editor === this.editor()),
         switchMap(() =>
           this.configurationService.upgradeConfigurationApplication(configurationId, app.id),
         ),
       )
       .subscribe((response) => {
         // Errors are shown by the response interceptor
-        if (response.status === 'OK') {
+        if (response.status === 'OK' && editor === this.editor()) {
           this.configurationDetailsFacadeService.setCurrentConfigurationId(configurationId);
         }
       });
@@ -431,12 +468,4 @@ export class ConfigurationAppsFacadeService {
     return !app.system && app.type === 'app';
   }
 
-  private loadAllApplications(): void {
-    this.applicationService
-      .search('')
-      .pipe(take(1))
-      .subscribe((apps) => {
-        this._allApplications.set(apps);
-      });
-  }
 }

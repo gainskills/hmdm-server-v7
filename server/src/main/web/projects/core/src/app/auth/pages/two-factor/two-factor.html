@@ -1,12 +1,17 @@
-<div class="two-factor-container">
-  <h3 class="auth-title">{{'two.factor.plugin.title' | translate}}</h3>
+<form class="two-factor-container" [formGroup]="formGroup" (ngSubmit)="onVerify()">
+  <h2 class="auth-title">{{'two.factor.plugin.title' | translate}}</h2>
 
   @if (isSetup()) {
-    <img src="{{qrUrl()}}" class="qr">
+    @if (!qrFailed()) {
+      <img [src]="qrUrl()" class="qr" [alt]="'two.factor.plugin.title' | translate" (error)="qrFailed.set(true)">
+    } @else {
+      <p role="alert">{{ 'auth.mfa.qr.failed' | translate }}</p>
+      <button matButton type="button" (click)="retryQr()">{{ 'button.retry' | translate }}</button>
+    }
     <span class="qr-desc">{{'two.factor.plugin.qr.description' | translate}}</span>
   }
 
-  <h4 class="input-title">{{'two.factor.plugin.verification.code' | translate}}</h4>
+  <h3 class="input-title">{{'two.factor.plugin.verification.code' | translate}}</h3>
 
   <div class="auth-input-wrapper">
     <hmdm-text-input
@@ -18,8 +23,9 @@
   </div>
 
   <div class="auth-buttons">
-    <button [disabled]="codeControl.invalid" matButton="filled" class="primary" (click)="onVerify()">
+    <button type="submit" [disabled]="codeControl.invalid || isSubmitting" matButton="filled" class="primary">
       {{'two.factor.plugin.verify' | translate}}
     </button>
+    <button type="button" matButton (click)="onCancel()">{{ 'button.cancel' | translate }}</button>
   </div>
-</div>
+</form>

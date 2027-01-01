@@ -1,4 +1,10 @@
 {
+  "button.retry": "Thử lại",
+  "auth.options.failed": "Không tải được cài đặt đăng nhập. Vui lòng thử lại trước khi đăng nhập.",
+  "auth.mfa.expired": "Phiên xác thực đã kết thúc. Vui lòng đăng nhập lại để tiếp tục.",
+  "auth.mfa.qr.failed": "Không tải được mã QR đăng ký. Hãy thử lại hoặc quay lại trang đăng nhập.",
+  "auth.reset.invalid": "Liên kết đặt lại không hợp lệ hoặc đã hết hạn. Hãy yêu cầu liên kết mới.",
+  "auth.reset.failed": "Không tải được cài đặt đặt lại mật khẩu. Hãy thử lại hoặc quay lại trang đăng nhập.",
   "ui.notset": "(chưa đặt)",
 
   "cache.messageOutdated": "Bạn đang sử dụng phiên bản cũ của ứng dụng - tải lại trang để tránh các sự cố hoạt động.",
@@ -309,6 +315,9 @@
   "table.filtering.no.selected.group": "Chưa chọn nhóm nào",
   "table.filtering.no.selected.permission": "Chưa chọn quyền nào",
   "table.empty": "Không có dữ liệu",
+  "table.select.all": "Chọn tất cả các hàng",
+  "table.select.row": "Chọn hàng {{number}}",
+  "table.sort.by": "Sắp xếp theo {{column}}",
 
   "success.admin.created": "Tài khoản quản trị viên đã được tạo:\n {{adminCredentials}}",
   "dialog.admin.credentials.title": "Tài khoản quản trị viên đã được tạo",
@@ -888,6 +897,7 @@
   "form.two.factor.auth.title": "Xác thực hai yếu tố",
   "form.two.factor.auth.hint": "Để hoàn tất đăng ký, hãy cài ứng dụng Authenticator trên điện thoại, quét mã QR, tạo và nhập mã xác thực.",
   "form.two.factor.auth.code.invalid": "Mã xác thực không hợp lệ!",
+  "form.two.factor.auth.retry.later": "Xác thực tạm thời bị giới hạn. Vui lòng đợi tối đa năm phút, sau đó đăng nhập và thử lại.",
   "form.two.factor.auth.code": "Mã xác thực",
   "form.two.factor.auth.code.hint": "Mã 6 chữ số từ ứng dụng Authenticator",
   "form.two.factor.auth.code.error": "Mã phải là số 6 chữ số",
@@ -1079,6 +1089,7 @@
   "menu.panel.master": "Bảng chính (Master Panel)",
   "menu.panel.main": "Bảng chính",
   "menu.logout": "Đăng xuất",
+  "error.logout.unconfirmed": "Máy chủ không thể xác nhận đăng xuất. Hãy xóa dữ liệu trang web trước khi rời khỏi thiết bị dùng chung.",
   "menu.functions": "Chức năng",
   "menu.settings": "Cài đặt",
   "menu.show.hints": "Hiển thị gợi ý",

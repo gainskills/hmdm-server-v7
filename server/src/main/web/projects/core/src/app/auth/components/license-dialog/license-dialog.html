@@ -6,7 +6,7 @@
       } @else {
         {{
           'missing.license.expires.in'
-            | translate: { days: $safeNavigationMigration(pluginLicenseKeyData()?.expiryDays) }
+            | translate: { days: pluginLicenseKeyData()?.expiryDays }
         }}
       }
     </h4>
@@ -27,7 +27,7 @@
     @if (pluginLicenseKeyData()?.purchaseLink) {
       <a
         matButton
-        [href]="$safeNavigationMigration(pluginLicenseKeyData()?.purchaseLink)"
+        [href]="pluginLicenseKeyData()?.purchaseLink"
         target="_blank"
         rel="noopener noreferrer"
       >

@@ -26,27 +26,26 @@
   }
 
   &-header {
-    font-size: 16px;
-    line-height: 1.3;
+    font-size: var(--hmdm-text-md, 0.9375rem);
+    line-height: var(--hmdm-leading-tight, 1.3);
     margin: 0 0 4px;
   }
 
   &-divider {
-    margin-top: 16px;
-    margin-bottom: 16px;
+    margin: 12px 0;
   }
 
   &-actions {
-    margin-top: 16px;
     display: flex;
     justify-content: flex-end;
+    gap: 12px;
   }
 
   &-plugins-list {
     display: flex;
     flex-wrap: wrap;
     gap: 0 4px;
-    font-size: 14px;
-    line-height: 1.5;
+    font-size: var(--hmdm-text-base, 0.875rem);
+    line-height: var(--hmdm-leading-normal, 1.45);
   }
 }

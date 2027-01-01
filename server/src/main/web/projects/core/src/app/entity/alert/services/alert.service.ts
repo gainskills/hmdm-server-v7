@@ -18,4 +18,10 @@ export class AlertService {
       map((response) => response.data)
     );
   }
+
+  exportAlerts(body: TAlertBodyDTO) {
+    return this.http.post('rest/private/alert/export', { ...body, export: true }, {
+      responseType: 'arraybuffer',
+    });
+  }
 }

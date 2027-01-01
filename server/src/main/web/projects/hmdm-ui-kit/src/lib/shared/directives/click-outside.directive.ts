@@ -1,15 +1,14 @@
-import { Directive, ElementRef, EventEmitter, HostListener, Output } from '@angular/core';
+import { Directive, ElementRef, EventEmitter, inject, NgZone, OnDestroy, OnInit, Output } from '@angular/core';
 
 @Directive({
   selector: '[appClickOutside]',
 })
-export class ClickOutsideDirective {
+export class ClickOutsideDirective implements OnInit, OnDestroy {
   @Output() clickOutside = new EventEmitter<void>();
 
-  constructor(private elementRef: ElementRef) {}
-
-  @HostListener('document:click', ['$event'])
-  public onClick(event: MouseEvent): void {
+  private readonly elementRef = inject(ElementRef);
+  private readonly ngZone = inject(NgZone);
+  private readonly handleClick = (event: MouseEvent): void => {
     const target = event.target as HTMLElement;
 
     if (!target || !(target instanceof HTMLElement)) {
@@ -23,8 +22,18 @@ export class ClickOutsideDirective {
 
     const clickedInside = this.elementRef.nativeElement.contains(target);
     if (!clickedInside) {
-      this.clickOutside.emit();
+      this.ngZone.run(() => this.clickOutside.emit());
     }
+  };
+
+  ngOnInit(): void {
+    this.ngZone.runOutsideAngular(() => {
+      document.addEventListener('click', this.handleClick);
+    });
+  }
+
+  ngOnDestroy(): void {
+    document.removeEventListener('click', this.handleClick);
   }
 
   private isWithinCdkOverlay(element: HTMLElement): boolean {

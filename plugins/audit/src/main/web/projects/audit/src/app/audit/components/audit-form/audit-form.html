@@ -11,6 +11,13 @@
     [options]="auditActionOptions"
   ></hmdm-selector>
 
+  <hmdm-selector
+    formControlName="errorCode"
+    label="{{ 'table.heading.plugin.audit.result' | translate }}"
+    [optional]="true"
+    [options]="auditResultOptions"
+  ></hmdm-selector>
+
   <hmdm-date-range
     formControlName="date"
     label="{{ 'table.heading.plugin.audit.dateTime' | translate }}"

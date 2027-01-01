@@ -64,38 +64,17 @@
           <table>
             <tr>
               <td>{{ 'summary.devices.active' | translate }}:</td>
-              <td class="blue-value">
-                {{
-                  dashboardFacadeService.getSummaryCount(
-                    dashboardFacadeService.summary()?.statusSummary,
-                    'green'
-                  )
-                }}
-              </td>
+              <td class="blue-value">{{ dashboardFacadeService.activeDevicesCount() }}</td>
             </tr>
 
             <tr>
               <td>{{ 'summary.devices.offline' | translate }}:</td>
-              <td class="red-value">
-                {{
-                  dashboardFacadeService.getSummaryCount(
-                    dashboardFacadeService.summary()?.statusSummary,
-                    'red'
-                  )
-                }}
-              </td>
+              <td class="red-value">{{ dashboardFacadeService.offlineDevicesCount() }}</td>
             </tr>
 
             <tr>
               <td>{{ 'summary.devices.idle' | translate }}:</td>
-              <td class="yellow-value">
-                {{
-                  dashboardFacadeService.getSummaryCount(
-                    dashboardFacadeService.summary()?.statusSummary,
-                    'yellow'
-                  )
-                }}
-              </td>
+              <td class="yellow-value">{{ dashboardFacadeService.idleDevicesCount() }}</td>
             </tr>
           </table>
         </div>
@@ -132,38 +111,17 @@
           <table>
             <tr>
               <td>{{ 'summary.devices.installation.failed' | translate }}:</td>
-              <td class="red-value">
-                {{
-                  dashboardFacadeService.getSummaryCount(
-                    dashboardFacadeService.summary()?.installSummary,
-                    'FAILURE'
-                  )
-                }}
-              </td>
+              <td class="red-value">{{ dashboardFacadeService.installFailedCount() }}</td>
             </tr>
 
             <tr>
               <td>{{ 'summary.devices.version.mismatch' | translate }}:</td>
-              <td class="yellow-value">
-                {{
-                  dashboardFacadeService.getSummaryCount(
-                    dashboardFacadeService.summary()?.installSummary,
-                    'VERSION_MISMATCH'
-                  )
-                }}
-              </td>
+              <td class="yellow-value">{{ dashboardFacadeService.installMismatchCount() }}</td>
             </tr>
 
             <tr>
               <td>{{ 'summary.devices.installation.completed' | translate }}:</td>
-              <td class="blue-value">
-                {{
-                  dashboardFacadeService.getSummaryCount(
-                    dashboardFacadeService.summary()?.installSummary,
-                    'SUCCESS'
-                  )
-                }}
-              </td>
+              <td class="blue-value">{{ dashboardFacadeService.installCompletedCount() }}</td>
             </tr>
           </table>
         </div>

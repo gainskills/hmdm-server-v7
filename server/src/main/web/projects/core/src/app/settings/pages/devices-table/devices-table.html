@@ -6,11 +6,6 @@
       [label]="'form.settings.common.role' | translate"
       [options]="roleOptions()"
     ></hmdm-selector>
-
-    <button matButton="filled" class="primary" (click)="onSave()">
-      <mat-icon>check</mat-icon>
-      {{ 'button.save' | translate }}
-    </button>
   </div>
 
   <mat-divider></mat-divider>
@@ -45,6 +40,12 @@
             [label]="settings()?.customPropertyName3 || ''"
           ></hmdm-checkbox>
         }
+      </div>
+
+      <div class="settings-actions">
+        <button matButton="filled" type="button" class="primary" (click)="onSave()">
+          {{ 'button.save' | translate }}
+        </button>
       </div>
     </form>
   </mat-card-content>

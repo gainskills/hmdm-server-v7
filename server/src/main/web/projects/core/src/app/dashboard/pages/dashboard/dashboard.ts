@@ -13,7 +13,7 @@ import { DashboardFacadeService } from '../../services/dashboard-facade.service'
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
   imports: [TranslatePipe, Chart],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [DashboardFacadeService],
 })
 export class Dashboard {

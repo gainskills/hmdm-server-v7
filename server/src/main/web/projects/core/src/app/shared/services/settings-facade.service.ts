@@ -104,34 +104,11 @@ export class SettingsFacadeService {
     );
   }
 
-  getPasswordValidators(): ValidatorFn[] {
-    const validators = [Validators.required];
-    const settings = this.settings();
-
-    if (!settings) {
-      return validators;
-    }
-
-    if (settings.passwordLength > 0) {
-      validators.push(Validators.minLength(settings.passwordLength));
-    }
-
-    if (settings.passwordStrength >= 1) {
-      validators.push(
-        patternMessageValidator(REGEX.hasLowercase, 'hasLowercase'),
-        patternMessageValidator(REGEX.hasUppercase, 'hasUppercase'),
-        patternMessageValidator(REGEX.hasDigit, 'hasDigit'),
-      );
-    }
-    if (settings.passwordStrength >= 2) {
-      validators.push(patternMessageValidator(REGEX.specialChar, 'specialChar'));
-    }
-
-    return validators;
+  getPasswordValidators(settings = this.settings()): ValidatorFn[] {
+    return [Validators.required, ...this.getPasswordStrengthValidators(settings)];
   }
 
-  getPasswordStrengthValidators(): ValidatorFn[] {
-    const settings = this.settings();
+  getPasswordStrengthValidators(settings = this.settings()): ValidatorFn[] {
     const validators: ValidatorFn[] = [];
 
     if (!settings) {

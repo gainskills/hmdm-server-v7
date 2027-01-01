@@ -2,9 +2,9 @@
 .cell {
   width: 100%;
   display: flex;
-  gap: 8px;
+  gap: 4px;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: flex-end;
 
   @include mat.icon-button-overrides(
     (

@@ -1,7 +1,8 @@
-import { inject, Injectable, signal, WritableSignal } from '@angular/core';
-import { finalize, Observable, take } from 'rxjs';
+import { inject, Injectable, linkedSignal, signal, WritableSignal } from '@angular/core';
+import { finalize, Observable, Subscription, take } from 'rxjs';
 import { GroupsService } from '../../entity/group/services/group.service';
 import { TGroupDTO } from '../../entity/group/types/group-dto.type';
+import { UserStateService } from '../../shared/services/user-state.service';
 import { TGroupFormValue } from '../types/group-form.type';
 
 @Injectable({
@@ -9,9 +10,11 @@ import { TGroupFormValue } from '../types/group-form.type';
 })
 export class GroupFacadeService {
   private readonly groupService = inject(GroupsService);
+  private readonly session = inject(UserStateService).session;
+  private request?: Subscription;
 
-  private readonly _groups: WritableSignal<TGroupDTO[]> = signal([]);
-  private readonly _searchTerm: WritableSignal<string> = signal('');
+  private readonly _groups = linkedSignal({ source: this.session, computation: (): TGroupDTO[] => [] });
+  private readonly _searchTerm = linkedSignal({ source: this.session, computation: () => '' });
 
   groups = this._groups.asReadonly();
   isLoadingGroups: WritableSignal<boolean> = signal(false);
@@ -38,16 +41,24 @@ export class GroupFacadeService {
   }
 
   searchGroups(): void {
+    const session = this.session();
+    if (!session) return;
+    this.request?.unsubscribe();
     this.isLoadingGroups.set(true);
 
-    this.groupService
+    this.request = this.groupService
       .searchGroups(this._searchTerm())
       .pipe(
         take(1),
         finalize(() => this.isLoadingGroups.set(false)),
       )
-      .subscribe((groups) => {
-        this._groups.set(groups);
+      .subscribe({
+        next: (groups) => {
+          if (session === this.session()) {
+            this._groups.set(groups ?? []);
+          }
+        },
+        error: () => {},
       });
   }
 }

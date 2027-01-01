@@ -1,15 +1,17 @@
 <div class="search">
   <mat-card class="table" [hmdmLoader]="isLoadingDevices() || isLoadingSettings()">
     <mat-card-title class="table-header">
-      <hmdm-search-container
-        class="table-search"
-        persistKey="devices-search-control"
-        [searchControl]="tableSearchControl"
-        [activeFiltersCount]="activeFiltersCnt()"
-        [filtersTemplate]="filtersTemplate"
-        (searchClick)="onSearchClick()"
-        (toggleFilters)="toggleSearchMenu()"
-      ></hmdm-search-container>
+      @for (search of searchControls(); track search.session) {
+        <hmdm-search-container
+          class="table-search"
+          [persistKey]="'devices-search-control:' + search.scope"
+          [searchControl]="search.control"
+          [activeFiltersCount]="activeFiltersCnt()"
+          [filtersTemplate]="filtersTemplate"
+          (searchClick)="onSearchClick()"
+          (toggleFilters)="toggleSearchMenu()"
+        ></hmdm-search-container>
+      }
 
       <ng-template #filtersTemplate>
         <core-devices-form [showMore]="true" (valueChange)="onFormValueChange($event)">
@@ -17,6 +19,16 @@
       </ng-template>
 
       <div class="table-actions">
+        <button
+          matButton="outlined"
+          class="table-actions-btn"
+          [disabled]="isExporting() || isLoadingDevices()"
+          (click)="onExportClick()"
+        >
+          <mat-icon>download</mat-icon>
+          {{ 'button.export' | translate }}
+        </button>
+
         <button
           *hmdmHasPermission="'edit_devices'"
           matButton="outlined"
@@ -67,6 +79,7 @@
         <hmdm-table
           #table
           [config]="tableConfig"
+          [activeSort]="activeSort()"
           [data]="tableData()"
           [totalItems]="totalItems()"
           (pageChange)="onTablePageChange($event)"

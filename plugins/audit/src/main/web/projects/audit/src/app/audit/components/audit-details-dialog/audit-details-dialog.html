@@ -5,7 +5,7 @@
     <dl class="audit-meta">
       <div class="audit-meta-row">
         <dt class="audit-meta-term">{{ 'table.heading.plugin.audit.dateTime' | translate }}</dt>
-        <dd class="audit-meta-value audit-meta-tabular">{{ date() | date: 'medium' }}</dd>
+        <dd class="audit-meta-value audit-meta-tabular">{{ date() | date: datetimeFormat }}</dd>
       </div>
 
       <div class="audit-meta-row">
@@ -21,6 +21,15 @@
       <div class="audit-meta-row">
         <dt class="audit-meta-term">{{ 'table.heading.plugin.audit.action' | translate }}</dt>
         <dd class="audit-meta-value">{{ data.action | translate }}</dd>
+      </div>
+
+      <div class="audit-meta-row">
+        <dt class="audit-meta-term">{{ 'table.heading.plugin.audit.result' | translate }}</dt>
+        <dd class="audit-meta-value">
+          <span class="audit-result-badge" [class.audit-result-badge--error]="!isSuccess">
+            {{ (isSuccess ? 'plugin.audit.result.success' : 'plugin.audit.result.error') | translate }}
+          </span>
+        </dd>
       </div>
     </dl>
 

@@ -1,7 +1,7 @@
 <div class="privacy">
-  <div class="privacy-content">
+  <main class="privacy-content">
     <div class="privacy-logo">
-      <img class="privacy-img" [src]="logoUrl" alt="App Logo" />
+      <img class="privacy-img" [src]="logoUrl" alt="" />
       <h1>{{ rebranding().appName }}</h1>
     </div>
 
@@ -28,12 +28,12 @@
         {{ 'cookieNotice.details.back' | translate }}
       </button>
     </div>
-  </div>
+  </main>
 
-  <div class="privacy-footer">
+  <footer class="privacy-footer">
     <p>
       {{ rebranding().appName }} {{ 'app.description' | translate }}. &copy; {{ currentYear }}
       <a [href]="rebranding().vendorLink" target="_blank" rel="noopener noreferrer">{{ rebranding().vendorName }}</a>
     </p>
-  </div>
+  </footer>
 </div>

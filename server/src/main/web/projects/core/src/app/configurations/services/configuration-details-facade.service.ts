@@ -1,5 +1,5 @@
-import { computed, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
-import { take } from 'rxjs';
+import { computed, effect, inject, Injectable, linkedSignal, Signal, signal, WritableSignal } from '@angular/core';
+import { finalize, Subscription, take } from 'rxjs';
 import { ConfigurationService } from '../../entity/configuration/services/configuration.service';
 import { TAppSettingsDTO } from '../../entity/configuration/types/app-settings-dto.type';
 import { TConfigurationDTO } from '../../entity/configuration/types/configuration-dto.type';
@@ -8,6 +8,7 @@ import { TConfigurationCommonFormValue } from '../types/configuration-common-for
 import { TConfigurationDesignFormValue } from '../types/configuration-design-form.type';
 import { TConfigurationMDMFormValue } from '../types/configuration-mdm-form.type';
 import { ConfigurationService as SharedConfigurationService } from '../../shared/services/configuration.service';
+import { UserStateService } from '../../shared/services/user-state.service';
 import { SnackBarService } from 'hmdm-ui-kit';
 
 @Injectable({
@@ -17,14 +18,45 @@ export class ConfigurationDetailsFacadeService {
   private readonly configurationService = inject(ConfigurationService);
   private readonly sharedConfigurationService = inject(SharedConfigurationService);
   private readonly snackBarService = inject(SnackBarService);
-  private readonly _configurationId: WritableSignal<number | null> = signal(null);
-  private readonly _currentConfiguration: WritableSignal<TConfigurationDTO | null> = signal(null);
+  private readonly session = inject(UserStateService).session;
+  private loadRequest?: Subscription;
+  private readonly _editor = linkedSignal({ source: this.session, computation: () => Symbol() });
+  readonly editor = this._editor.asReadonly();
+  private readonly _detailsReady = linkedSignal({ source: this.editor, computation: () => false });
+  readonly detailsReady = this._detailsReady.asReadonly();
+  readonly loadFailed = linkedSignal({ source: this.editor, computation: () => false });
+  readonly isSaving = linkedSignal({ source: this.editor, computation: () => false });
+  private editRevision = 0;
+  private readonly _configurationId = linkedSignal({
+    source: this.session,
+    computation: (): number | null => null,
+  });
+  private readonly _currentConfiguration = linkedSignal({
+    source: this.session,
+    computation: (): TConfigurationDTO | null => null,
+  });
   private readonly _reloadTrigger: WritableSignal<number> = signal(0);
-  private readonly _hasUnsavedChanges: WritableSignal<boolean> = signal(false);
+  private readonly _hasUnsavedChanges = linkedSignal({
+    source: this.session,
+    computation: () => false,
+  });
 
   private configurationCommonValue: TConfigurationCommonFormValue | null = null;
   private configurationDesignValue: TConfigurationDesignFormValue | null = null;
   private configurationMDMValue: TConfigurationMDMFormValue | null = null;
+
+  constructor() {
+    let previousSession = this.session();
+    effect(() => {
+      const session = this.session();
+      if (session === previousSession) return;
+      previousSession = session;
+      this.loadRequest?.unsubscribe();
+      this.configurationCommonValue = null;
+      this.configurationDesignValue = null;
+      this.configurationMDMValue = null;
+    });
+  }
 
   currentConfiguration = this._currentConfiguration.asReadonly();
   configurationId = this._configurationId.asReadonly();
@@ -51,10 +83,14 @@ export class ConfigurationDetailsFacadeService {
   });
 
   markUnsavedChanges(): void {
+    this.editRevision++;
     this._hasUnsavedChanges.set(true);
   }
 
   setCurrentConfigurationId(id: number | null): void {
+    this._editor.set(Symbol());
+    this.editRevision = 0;
+    this._currentConfiguration.set(null);
     this._hasUnsavedChanges.set(false);
     // This service lives for the whole session: drop the tab values kept from the configuration
     // edited before, otherwise saving this one would copy them onto it
@@ -64,12 +100,24 @@ export class ConfigurationDetailsFacadeService {
     this._configurationId.set(id);
     this._reloadTrigger.update((v) => v + 1);
 
+    this.loadRequest?.unsubscribe();
     if (id) {
-      this.configurationService.getConfigurationsById(id).subscribe((config) => {
-        this._currentConfiguration.set(config);
-      });
+      const editor = this.editor();
+      this.loadRequest = this.configurationService
+        .getConfigurationsById(id)
+        .pipe(take(1))
+        .subscribe({
+          next: (config) => {
+            if (editor === this.editor()) {
+              this._currentConfiguration.set(config);
+              this._detailsReady.set(true);
+            }
+          },
+          error: () => { if (editor === this.editor()) this.loadFailed.set(true); },
+        });
     } else {
       this._currentConfiguration.set(null);
+      this._detailsReady.set(true);
     }
   }
 
@@ -297,20 +345,37 @@ export class ConfigurationDetailsFacadeService {
   }
 
   saveConfiguration(configuration: TConfigurationDTO): void {
+    if (!this.detailsReady() || this.isSaving()) return;
+    const editor = this.editor();
+    const revision = this.editRevision;
+    this.isSaving.set(true);
     this.configurationService
       .updateConfiguration(configuration)
-      .pipe(take(1))
-      .subscribe((saved) => {
-        if (!saved) {
+      .pipe(take(1), finalize(() => { if (editor === this.editor()) this.isSaving.set(false); }))
+      .subscribe({ next: (saved) => {
+        if (!saved || editor !== this.editor()) {
           return;
         }
 
         this.sharedConfigurationService.fetchAll();
 
         this._configurationId.set(saved.id ?? null);
+        if (revision !== this.editRevision) {
+          // A successful creation still assigned an ID. Keep it without reverting
+          // form changes made while the save was pending.
+          this._currentConfiguration.set({
+            ...saved,
+            ...this._currentConfiguration(),
+            ...this.configurationCommonValue,
+            ...this.configurationDesignValue,
+            ...this.configurationMDMValue,
+            id: saved.id,
+          });
+          return;
+        }
         this._currentConfiguration.set(saved);
         this._hasUnsavedChanges.set(false);
-      });
+      }, error: () => {} });
   }
 
   updateFile(file: TConfigurationFileDTO): void {

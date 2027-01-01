@@ -21,7 +21,7 @@ import {
   SearchContainer,
   TranslatePipe,
 } from 'hmdm-ui-kit';
-import { debounceTime, distinctUntilChanged, interval, tap } from 'rxjs';
+import { debounce, distinctUntilChanged, EMPTY, fromEvent, interval, merge, of, startWith, Subject, switchMap, tap, timer } from 'rxjs';
 import { LogsTable } from '../../components/logs-table/logs-table';
 import { LogsSearchForm } from '../../components/search-form/search-form';
 import { SearchMessagesFormConfig } from '../../config/search-logs-form.config';
@@ -60,24 +60,30 @@ export class Main extends BaseComponent implements OnInit {
   formGroup = this.searchMessagesFormConfig.getFormGroup();
   activeFiltersCount: WritableSignal<number> = signal(0);
 
+  readonly searchNow = new Subject<void>();
+
   ngOnInit(): void {
     if (this.activatedRoute.snapshot.queryParams['deviceNumber']) {
       const value = this.activatedRoute.snapshot.queryParams['deviceNumber'];
 
-      setTimeout(() => {
-        this.formGroup.patchValue({
-          deviceFilter: value,
-        });
-      });
+      timer(0).pipe(this.untilDestroyed()).subscribe(() => this.formGroup.patchValue({ deviceFilter: value }));
     }
 
-    interval(60_000)
-      .pipe(this.untilDestroyed())
-      .subscribe(() => this.logsFacadeService.silentUpdateLogs());
-
-    this.formGroup.valueChanges
+    fromEvent(document, 'visibilitychange')
       .pipe(
+        startWith(null),
+        switchMap(() => document.hidden ? EMPTY : interval(60_000)),
         this.untilDestroyed(),
+      )
+      .subscribe(() => this.logsFacadeService.searchLogs(true));
+
+    merge(
+      this.formGroup.valueChanges,
+      this.tableSearchControl.valueChanges.pipe(distinctUntilChanged()),
+      this.searchNow,
+    )
+      .pipe(
+        startWith(null),
         tap(() => {
           let cnt = 0;
 
@@ -99,18 +105,12 @@ export class Main extends BaseComponent implements OnInit {
 
           this.activeFiltersCount.set(cnt);
         }),
-        debounceTime(300),
+        debounce(change => change === undefined ? of(0) : timer(300)),
+        this.untilDestroyed(),
       )
       .subscribe(() => {
         this.table?.resetPagination();
-        this.logsFacadeService.setFormData(this.formGroup.getRawValue());
-      });
-
-    this.tableSearchControl.valueChanges
-      .pipe(this.untilDestroyed(), debounceTime(300), distinctUntilChanged())
-      .subscribe(() => {
-        this.table?.resetPagination();
-        this.logsFacadeService.setSearchTerm(this.tableSearchControl.value);
+        this.logsFacadeService.setFilters(this.formGroup.getRawValue(), this.tableSearchControl.value);
       });
   }
 

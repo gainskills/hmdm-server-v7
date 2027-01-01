@@ -9,7 +9,7 @@ import {
   MOBILE2_PARAMS,
 } from '../../services/dynamic-data-parser.service';
 import { DatePipe } from '@angular/common';
-import { TranslatePipe } from 'hmdm-ui-kit';
+import { HMDM_DATETIME_FORMAT, TranslatePipe } from 'hmdm-ui-kit';
 
 @Component({
   selector: 'di-device-info',
@@ -23,6 +23,7 @@ export class DeviceInfo {
   private readonly dynamicDataParser = inject(DynamicDataParserService);
 
   details = this.detailsFacadeService.details;
+  readonly datetimeFormat = HMDM_DATETIME_FORMAT;
 
   readonly deviceFieldsOrder = DEVICE_PARAMS;
   readonly wifiFieldsOrder = WIFI_PARAMS;

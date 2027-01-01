@@ -1,4 +1,10 @@
 {
+  "button.retry": "حاول مجددًا",
+  "auth.options.failed": "تعذر تحميل إعدادات تسجيل الدخول. حاول مجددًا قبل تسجيل الدخول.",
+  "auth.mfa.expired": "انتهت جلسة التحقق. سجّل الدخول مجددًا للمتابعة.",
+  "auth.mfa.qr.failed": "تعذر تحميل رمز QR للتسجيل. حاول مجددًا أو ارجع إلى تسجيل الدخول.",
+  "auth.reset.invalid": "رابط إعادة التعيين غير صالح أو منتهي الصلاحية. اطلب رابطًا جديدًا.",
+  "auth.reset.failed": "تعذر تحميل إعدادات إعادة التعيين. حاول مجددًا أو ارجع إلى تسجيل الدخول.",
   "ui.notset": "غير محدد",
 
   "cache.messageOutdated": "أنت تستخدم إصدارًا قديمًا من التطبيق - أعد تحميل الصفحة لتجنب المشاكل التشغيلية.",
@@ -320,6 +326,9 @@
   "table.filtering.no.selected.group": "لا توجد مجموعات محددة",
   "table.filtering.no.selected.permission": "لم يتم تحديد أي أذونات",
   "table.empty": "لا توجد بيانات متاحة",
+  "table.select.all": "تحديد جميع الصفوف",
+  "table.select.row": "تحديد الصف {{number}}",
+  "table.sort.by": "ترتيب حسب {{column}}",
 
   "Success.admin.created": "إنشاء حساب المسؤول:\n {{adminCredentials}}",
   "dialog.admin.credentials.title": "إنشاء حساب المسؤول",
@@ -855,6 +864,7 @@
   "form.two.factor.auth.title": "المصادقة الثنائية",
   "form.two.factor.auth.hint": "لإكمال عملية التسجيل، برجاء تثبيت تطبيق Authenticator على جهازك المحمول، ومسح رمز الاستجابة السريعة ضوئيًا، وإنشاء رمز التحقق وإدخاله.",
   "form.two.factor.auth.code.invalid": "رمز التحقق غير صالح!",
+  "form.two.factor.auth.retry.later": "التحقق محدود مؤقتًا. انتظر حتى خمس دقائق، ثم سجّل الدخول وحاول مرة أخرى.",
   "form.two.factor.auth.code": "رمز التحقق",
   "form.two.factor.auth.code.hint": "رمز مكون من 6 أرقام من تطبيق المصادقة",
   "form.two.factor.auth.code.error": "يجب أن يتكون الرمز من 6 أرقام",
@@ -1046,6 +1056,7 @@
   "menu.panel.master": "لوحة خبير",
   "menu.panel.main": "اللوحة الرئيسية",
   "menu.logout": "تسجيل الخروج",
+  "error.logout.unconfirmed": "تعذر على الخادم تأكيد تسجيل الخروج. امسح بيانات الموقع قبل مغادرة جهاز مشترك.",
   "menu.functions": "وظائف",
   "menu.settings": "الخصائص",
   "menu.show.hints": "إظهار التلميحات",

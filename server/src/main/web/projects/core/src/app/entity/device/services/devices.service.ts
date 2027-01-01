@@ -20,6 +20,7 @@ export class DevicesService {
   ): Observable<THttpPageableResponse<any>> {
     return this.httpClient.post(`rest/private/devices/search`, body, { context }).pipe(
       map((response: any) => {
+        if (response.status !== 'OK') throw new Error(response.message || 'Device search failed');
         return {
           data: {
             items: response.data.devices.items.map((device: any) => ({
@@ -75,8 +76,9 @@ export class DevicesService {
     return this.httpClient.post<THttpResponse<null>>(`rest/private/devices/groupBulk`, body);
   }
 
-  configurationBulk(body: TConfigurationBulkRequest): Observable<THttpResponse<null>> {
-    return this.httpClient.put<THttpResponse<null>>(`rest/private/devices`, body);
+  configurationBulk(body: TConfigurationBulkRequest, onlyUnreported = false): Observable<THttpResponse<number | null>> {
+    const params = onlyUnreported ? { onlyUnreported } : undefined;
+    return this.httpClient.put<THttpResponse<number | null>>('rest/private/devices', body, { params });
   }
 
   getApplicationSettings(id: number): Observable<THttpResponse<TAppSettingsDTO[]>> {
@@ -90,5 +92,11 @@ export class DevicesService {
       `rest/private/devices/${id}/applicationSettings`,
       settings,
     );
+  }
+
+  exportDevices(body: TSearchDevicesRequest): Observable<ArrayBuffer> {
+    return this.httpClient.post('rest/private/devices/export', body, {
+      responseType: 'arraybuffer',
+    });
   }
 }

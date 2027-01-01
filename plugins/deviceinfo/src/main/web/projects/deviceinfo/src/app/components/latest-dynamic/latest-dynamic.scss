@@ -15,6 +15,7 @@
   width: 100%;
   border-collapse: collapse;
   font-size: var(--hmdm-text-sm, 0.8125rem);
+  line-height: var(--hmdm-leading-normal, 1.45);
   font-variant-numeric: tabular-nums;
 
   th {

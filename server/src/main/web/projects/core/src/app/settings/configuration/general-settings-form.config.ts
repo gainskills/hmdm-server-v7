@@ -26,6 +26,7 @@ export class GeneralSettingsFormConfig {
       passwordLength: this.fb.control(0),
       passwordStrength: this.fb.control(0),
       passwordReset: this.fb.control(false),
+      twoFactor: this.fb.control(false),
       idleLogout: this.fb.control(0),
       createNewDevices: this.fb.control(false),
       newDeviceConfigurationId: this.fb.control(0),

@@ -1,4 +1,4 @@
-<hmdm-dialog-template>
+<hmdm-dialog-template [title]="'button.app.settings' | translate">
   <core-configuration-app-settings-form [formGroup]="formGroup"></core-configuration-app-settings-form>
 
   <hmdm-dialog-common-buttons dialog-actions (save)="onSave()" (cancel)="onCancel()">

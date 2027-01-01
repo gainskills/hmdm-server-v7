@@ -1,4 +1,10 @@
 {
+  "button.retry": "Tekrar dene",
+  "auth.options.failed": "Oturum açma ayarları yüklenemedi. Oturum açmadan önce tekrar deneyin.",
+  "auth.mfa.expired": "Doğrulama oturumunuz sona erdi. Devam etmek için yeniden oturum açın.",
+  "auth.mfa.qr.failed": "Kayıt QR kodu yüklenemedi. Tekrar deneyin veya oturum açma sayfasına dönün.",
+  "auth.reset.invalid": "Bu sıfırlama bağlantısı geçersiz veya süresi dolmuş. Yeni bir bağlantı isteyin.",
+  "auth.reset.failed": "Sıfırlama ayarları yüklenemedi. Tekrar deneyin veya oturum açma sayfasına dönün.",
   "ui.notset": "(ayarlanmadı)",
 
   "cache.messageOutdated": "Uygulamanın eski bir sürümünü kullanıyorsunuz - operasyonel sorunları önlemek için sayfayı yeniden yükleyin.",
@@ -319,6 +325,9 @@
   "table.filtering.no.selected.group": "Hiçbir grup seçilmedi",
   "table.filtering.no.selected.permission": "Hiçbir izin seçilmedi",
   "table.empty": "Mevcut veri yok",
+  "table.select.all": "Tüm satırları seç",
+  "table.select.row": "{{number}}. satırı seç",
+  "table.sort.by": "{{column}} sütununa göre sırala",
 
   "success.admin.created": "Yönetici hesabı oluşturuldu:\n {{adminCredentials}}",
   "dialog.admin.credentials.title": "Yönetici hesabı oluşturuldu",
@@ -854,6 +863,7 @@
   "form.two.factor.auth.title": "İki faktörlü kimlik doğrulama",
   "form.two.factor.auth.hint": "Kaydınızı tamamlamak için lütfen mobil cihazınıza Authenticator uygulamasını yükleyin, QR kodunu tarayın, doğrulama kodunu oluşturun ve girin.",
   "form.two.factor.auth.code.invalid": "Doğrulama kodu geçersiz!",
+  "form.two.factor.auth.retry.later": "Doğrulama geçici olarak sınırlandırıldı. Beş dakikaya kadar bekleyin, ardından yeniden oturum açıp tekrar deneyin.",
   "form.two.factor.auth.code": "Doğrulama kodu",
   "form.two.factor.auth.code.hint": "Kimlik doğrulama uygulamasından 6 haneli kod",
   "form.two.factor.auth.code.error": "Kod 6 haneli bir sayı olmalıdır",
@@ -1045,6 +1055,7 @@
   "menu.panel.master": "Ana Panel",
   "menu.panel.main": "Ana panel",
   "menu.logout": "Çıkış yap",
+  "error.logout.unconfirmed": "Sunucu oturum kapatmayı onaylayamadı. Paylaşılan bir cihazdan ayrılmadan önce site verilerini temizleyin.",
   "menu.functions": "İşlevler",
   "menu.settings": "Ayarlar",
   "menu.show.hints": "İpuçlarını göster",

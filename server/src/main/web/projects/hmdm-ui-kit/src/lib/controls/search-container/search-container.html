@@ -38,7 +38,9 @@
       }
 
       @if (showSearchButton()) {
-        <mat-divider></mat-divider>
+        @if (filtersTemplate()) {
+          <mat-divider></mat-divider>
+        }
 
         <div class="search-actions-menu">
           <button matButton="filled" class="primary" (click)="onSearchClick()">

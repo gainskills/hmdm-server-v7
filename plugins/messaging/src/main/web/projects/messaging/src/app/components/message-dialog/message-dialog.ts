@@ -2,6 +2,7 @@ import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { DialogBase, DialogCommonButtons, DialogTemplate } from 'hmdm-ui-kit';
 import { MessageForm } from '../message-form/message-form';
 import { MessageFormConfig } from '../../config/message-form.config';
+import { MessagesService } from '../../services/messages.service';
 
 @Component({
   selector: 'messaging-message-dialog',
@@ -11,6 +12,7 @@ import { MessageFormConfig } from '../../config/message-form.config';
   imports: [DialogTemplate, DialogCommonButtons, MessageForm],
 })
 export class MessageDialog extends DialogBase {
+  private readonly messages = inject(MessagesService);
   private readonly messageFormConfig = inject(MessageFormConfig);
 
   formGroup = this.messageFormConfig.getFormGroup();
@@ -21,6 +23,6 @@ export class MessageDialog extends DialogBase {
       return;
     }
 
-    this.dialogRef.close(this.formGroup.value);
+    this.submitAndClose(this.messages.sendMessage(this.formGroup.getRawValue()));
   }
 }

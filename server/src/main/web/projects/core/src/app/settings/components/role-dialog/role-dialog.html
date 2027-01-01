@@ -1,7 +1,10 @@
-<hmdm-dialog-template>
+<hmdm-dialog-template
+  [title]="roleName ? (('form.user.role' | translate) + ': ' + roleName) : ('form.user.role' | translate)"
+>
   <core-role-form [formGroup]="formGroup"></core-role-form>
 
   <hmdm-dialog-common-buttons
+    dialog-actions
     (save)="onSave()"
     (cancel)="onCancel()"
     [isSaveDisabled]="formGroup.invalid"

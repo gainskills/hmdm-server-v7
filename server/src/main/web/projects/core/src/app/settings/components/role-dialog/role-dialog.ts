@@ -1,5 +1,11 @@
 import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { DialogBase, DialogCommonButtons, DialogTemplate, MAT_DIALOG_DATA } from 'hmdm-ui-kit';
+import {
+  DialogBase,
+  DialogCommonButtons,
+  DialogTemplate,
+  MAT_DIALOG_DATA,
+  TranslatePipe,
+} from 'hmdm-ui-kit';
 import { RoleForm } from '../role-form/role-form';
 import { RoleFormConfig } from '../../configuration/role-form.config';
 
@@ -8,12 +14,13 @@ import { RoleFormConfig } from '../../configuration/role-form.config';
   templateUrl: './role-dialog.html',
   styleUrl: './role-dialog.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [DialogTemplate, RoleForm, DialogCommonButtons],
+  imports: [DialogTemplate, RoleForm, DialogCommonButtons, TranslatePipe],
 })
 export class RoleDialog extends DialogBase implements OnInit {
-  private readonly data = inject(MAT_DIALOG_DATA);
+  private readonly data = inject(MAT_DIALOG_DATA, { optional: true });
   private readonly roleFormConfig: RoleFormConfig = inject(RoleFormConfig);
 
+  readonly roleName: string = this.data?.role?.name ?? '';
   formGroup = this.roleFormConfig.getFormGroup();
 
   ngOnInit(): void {

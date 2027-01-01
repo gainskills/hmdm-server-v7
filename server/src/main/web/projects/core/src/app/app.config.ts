@@ -1,4 +1,4 @@
-import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withXhr, withInterceptors } from '@angular/common/http';
 import {
   ApplicationConfig,
   isDevMode,
@@ -12,12 +12,9 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import {
   ConfigurationsOptionsService,
-  FileDownloadService,
-  GlobalLoadingService,
   GroupsOptionsService,
   RebrandingService,
 } from 'hmdm-ui-kit';
-import { provideCharts, withDefaultRegisterables } from 'ng2-charts';
 import { provideEnvironmentNgxMask } from 'ngx-mask';
 import { environment } from '../environments/environment';
 import { routes } from './app.routes';
@@ -32,7 +29,7 @@ export const appConfig: ApplicationConfig = {
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
     provideHttpClient(
-      withFetch(),
+      withXhr(),
       withInterceptors([
         baseUrlInterceptor,
         credentialsInterceptor,
@@ -42,7 +39,6 @@ export const appConfig: ApplicationConfig = {
     ),
     provideNativeDateAdapter(),
     provideEnvironmentNgxMask(),
-    provideCharts(withDefaultRegisterables()),
     provideTranslateService({
       lang: 'en_US',
       fallbackLang: 'en_US',
@@ -62,8 +58,6 @@ export const appConfig: ApplicationConfig = {
     }),
     ConfigurationsOptionsService,
     GroupsOptionsService,
-    FileDownloadService,
-    GlobalLoadingService,
     RebrandingService,
   ],
 };

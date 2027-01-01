@@ -43,6 +43,11 @@ export class ConfigurationDetails extends BaseComponent implements OnInit, OnDes
   private readonly route: ActivatedRoute = inject(ActivatedRoute);
   private readonly configurationDetailsFacadeService = inject(ConfigurationDetailsFacadeService);
   private readonly configurationAppsFacadeService = inject(ConfigurationAppsFacadeService);
+  readonly detailsReady = this.configurationDetailsFacadeService.detailsReady;
+  readonly applicationsReady = this.configurationAppsFacadeService.applicationsReady;
+  readonly isSaving = this.configurationDetailsFacadeService.isSaving;
+  readonly detailsLoadFailed = this.configurationDetailsFacadeService.loadFailed;
+  readonly applicationsLoadFailed = this.configurationAppsFacadeService.loadFailed;
 
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(event: BeforeUnloadEvent): void {
@@ -65,6 +70,7 @@ export class ConfigurationDetails extends BaseComponent implements OnInit, OnDes
   }
 
   onSave(): void {
+    if (!this.detailsReady() || !this.applicationsReady() || this.isSaving()) return;
     // Applications with action 0 ("do not install" / "block") are not linked to the configuration
     const applications = this.configurationAppsFacadeService
       .applications()
@@ -83,5 +89,9 @@ export class ConfigurationDetails extends BaseComponent implements OnInit, OnDes
 
   onCancel(): void {
     this.router.navigate(['home', 'configurations']);
+  }
+
+  retryLoad(): void {
+    this.configurationDetailsFacadeService.setCurrentConfigurationId(this.configurationDetailsFacadeService.configurationId());
   }
 }

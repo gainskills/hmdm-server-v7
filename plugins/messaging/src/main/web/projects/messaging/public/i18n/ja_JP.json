@@ -3,6 +3,7 @@
   "breadcrumb.plugin.messaging.main": "メッセージ",
   "plugin.messaging.settings.title": "\"Messaging\" プラグインの設定",
   "plugin.messaging.settings.message.purge.period": "(日) より古いメッセージをパージ",
+  "plugin.messaging.settings.message.purge.confirm": "{{days}}日より古いメッセージを削除しますか？",
   "plugin.messaging.settings.message.purge.button": "パージ",
   "plugin.messaging.settings.message.purge.success": "古いメッセージは削除されました",
   "format.date.plugin.messaging.createTime": "dd/MM/yyyy HH:mm:ss",

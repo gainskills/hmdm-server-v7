@@ -16,7 +16,7 @@ it('loads applications on entry and filters system apps without another request'
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: SettingsFacadeService, useValue: { fetchStorageLimit: () => of(null) } },
-      { provide: UserStateService, useValue: { currentUser: () => ({ customerId: 1 }) } },
+      { provide: UserStateService, useValue: { currentUser: () => ({ customerId: 1 }), session: () => 1 } },
     ],
   }).overrideComponent(Applications, {
     set: {

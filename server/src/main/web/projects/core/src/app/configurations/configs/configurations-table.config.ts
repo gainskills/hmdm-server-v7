@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BooleanCell, DatetimeCell, TTableConfig } from 'hmdm-ui-kit';
+import { BooleanCell, TTableConfig } from 'hmdm-ui-kit';
 import { ConfigurationActionCell } from '../components/configuration-action-cell/configuration-action-cell';
 
 @Injectable({

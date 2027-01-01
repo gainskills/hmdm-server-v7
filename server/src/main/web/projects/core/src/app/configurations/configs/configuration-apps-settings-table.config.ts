@@ -41,7 +41,7 @@ export class ConfigurationAppsSettingsTableConfig {
           field: 'actions',
           title: '',
           cellRenderer: ConfigurationAppSettingsActionCell,
-          width: '40px',
+          width: '88px',
           stickyEnd: true,
         },
       ],

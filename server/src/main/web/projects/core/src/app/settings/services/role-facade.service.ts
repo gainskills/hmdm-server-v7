@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
+import { computed, inject, Injectable, linkedSignal, Signal, signal, WritableSignal } from '@angular/core';
 import { TOption } from 'hmdm-ui-kit';
 import { finalize, Observable, take } from 'rxjs';
 import { RoleService } from '../../entity/role/services/role.service';
@@ -6,6 +6,7 @@ import { TCreateRoleRequest } from '../../entity/role/types/create-role-request.
 import { TPermissionDTO } from '../../entity/role/types/permission-dto.type';
 import { TRoleDTO } from '../../entity/role/types/role-dto.type';
 import { TUpdateRoleRequest } from '../../entity/role/types/update-role-request.type';
+import { UserStateService } from '../../shared/services/user-state.service';
 import { TRoleFormValue } from '../types/role-form.type';
 
 @Injectable({
@@ -13,10 +14,11 @@ import { TRoleFormValue } from '../types/role-form.type';
 })
 export class RoleFacadeService {
   private readonly roleService = inject(RoleService);
+  private readonly session = inject(UserStateService).session;
 
-  private readonly _roles: WritableSignal<TRoleDTO[]> = signal([]);
-  private readonly _userRoles: WritableSignal<TRoleDTO[]> = signal([]);
-  private readonly _permissions: WritableSignal<TPermissionDTO[]> = signal([]);
+  private readonly _roles = linkedSignal({ source: this.session, computation: (): TRoleDTO[] => [] });
+  private readonly _userRoles = linkedSignal({ source: this.session, computation: (): TRoleDTO[] => [] });
+  private readonly _permissions = linkedSignal({ source: this.session, computation: (): TPermissionDTO[] => [] });
 
   roles = this._roles.asReadonly();
   permissions = this._permissions.asReadonly();
@@ -41,27 +43,40 @@ export class RoleFacadeService {
   }
 
   loadUserRoles(): void {
+    const session = this.session();
+    if (!session) return;
     this.roleService
       .getUserRoles()
       .pipe(take(1))
-      .subscribe((roles) => {
-        this._userRoles.set(roles);
+      .subscribe({
+        next: (roles) => {
+          if (session === this.session()) {
+            this._userRoles.set(roles ?? []);
+          }
+        },
+        error: () => {},
       });
   }
 
   loadPermissions(): void {
+    const session = this.session();
+    if (!session) return;
     this.roleService
       .getPermissions()
-      .pipe(
-        take(1),
-        finalize(() => this.isLoadingRoles.set(false)),
-      )
-      .subscribe((permissions) => {
-        this._permissions.set(permissions);
+      .pipe(take(1))
+      .subscribe({
+        next: (permissions) => {
+          if (session === this.session()) {
+            this._permissions.set(permissions ?? []);
+          }
+        },
+        error: () => {},
       });
   }
 
   loadRoles(): void {
+    const session = this.session();
+    if (!session) return;
     this.isLoadingRoles.set(true);
 
     this.roleService
@@ -70,8 +85,13 @@ export class RoleFacadeService {
         take(1),
         finalize(() => this.isLoadingRoles.set(false)),
       )
-      .subscribe((roles) => {
-        this._roles.set(roles);
+      .subscribe({
+        next: (roles) => {
+          if (session === this.session()) {
+            this._roles.set(roles ?? []);
+          }
+        },
+        error: () => {},
       });
   }
 

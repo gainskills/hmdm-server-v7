@@ -3,6 +3,7 @@
   "breadcrumb.plugin.push.main": "推送消息",
   "plugin.push.settings.title": "\"Push\" 插件的设置",
   "plugin.push.settings.message.purge.period": "清除早于（天）的推送消息",
+  "plugin.push.settings.message.purge.confirm": "删除超过 {{days}} 天的消息吗？",
   "plugin.push.settings.message.purge.button": "清除",
   "plugin.push.settings.message.purge.success": "旧推送消息被删除",
   "format.date.plugin.push.createTime": "dd/MM/yyyy HH:mm:ss",

@@ -8,6 +8,8 @@
   </form>
 
   <hmdm-dialog-common-buttons
+    [isSaveDisabled]="savePending() || formGroup.invalid"
+    [isCancelDisabled]="savePending()"
     dialog-actions
     (cancel)="onCancel()"
     (save)="onSave()"

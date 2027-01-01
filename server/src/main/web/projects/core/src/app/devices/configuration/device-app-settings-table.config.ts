@@ -45,7 +45,7 @@ export class DeviceAppSettingsTableConfig {
           title: '',
           cellRenderer: DeviceAppSettingsActionCell,
           cellRendererParams: actions,
-          width: '40px',
+          width: '88px',
           stickyEnd: true,
         },
       ],

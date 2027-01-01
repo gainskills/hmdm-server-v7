@@ -25,7 +25,7 @@ import { AuditFacadeService } from '../../services/audit-facade.service';
 import { AuditService } from '../../services/audit.service';
 import { AuditDialogService } from '../../services/audit-dialog.service';
 import { TAuditFormValue } from '../../types/audit-form.type';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { debounceTime, distinctUntilChanged, tap } from 'rxjs';
 
 @Component({
   selector: 'audit-main',
@@ -61,27 +61,37 @@ export class Main extends BaseComponent implements OnInit, AfterViewInit {
 
   ngOnInit(): void {
     this.tableSearchControl.valueChanges
-      .pipe(this.untilDestroyed(), debounceTime(300), distinctUntilChanged())
+      .pipe(debounceTime(300), distinctUntilChanged(), this.untilDestroyed())
       .subscribe(() => {
         this.auditTable()?.table().resetPagination();
         this.auditFacadeService.setUserFilter(this.tableSearchControl.value);
       });
 
-    this.formGroup.valueChanges.pipe(this.untilDestroyed()).subscribe(() => {
-      const value: TAuditFormValue = this.formGroup.getRawValue();
-      let cnt = 0;
+    this.formGroup.valueChanges
+      .pipe(
+        tap(() => {
+          const value: TAuditFormValue = this.formGroup.getRawValue();
+          let cnt = 0;
 
-      if (value.messageFilter) cnt++;
-      if (value.date?.start || value.date?.end) cnt++;
+          if (value.messageFilter) cnt++;
+          if (value.date?.start || value.date?.end) cnt++;
+          if (value.errorCode === 0 || value.errorCode === 1) cnt++;
 
-      this.activeFiltersCount.set(cnt);
-      this.auditTable()?.table().resetPagination();
-      this.auditFacadeService.updateFormValue(value);
-    });
+          this.activeFiltersCount.set(cnt);
+        }),
+        debounceTime(300),
+        this.untilDestroyed(),
+      )
+      .subscribe(() => {
+        const value: TAuditFormValue = this.formGroup.getRawValue();
+        this.auditTable()?.table().resetPagination();
+        this.auditFacadeService.updateFormValue(value);
+      });
   }
 
   ngAfterViewInit(): void {
     this.auditFacadeService.setUserFilter(this.tableSearchControl.value);
+    this.auditFacadeService.updateFormValue(this.formGroup.getRawValue());
     this.auditFacadeService.initialize();
   }
 }

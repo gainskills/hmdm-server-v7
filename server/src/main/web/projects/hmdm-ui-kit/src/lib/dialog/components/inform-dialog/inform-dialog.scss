@@ -2,7 +2,7 @@
   &-message {
     margin: 0;
     color: var(--hmdm-ink-secondary);
-    line-height: 1.55;
+    line-height: var(--hmdm-leading-relaxed, 1.55);
   }
 
   &-actions {

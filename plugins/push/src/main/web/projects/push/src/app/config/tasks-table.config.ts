@@ -32,25 +32,37 @@ export class TasksTableConfig {
         {
           field: 'min',
           title: 'table.heading.plugin.push.min',
+          width: '68px',
+          maxWidth: '68px',
         },
         {
           field: 'hour',
           title: 'table.heading.plugin.push.hour',
+          width: '68px',
+          maxWidth: '68px',
         },
         {
           field: 'day',
           title: 'table.heading.plugin.push.day',
+          width: '68px',
+          maxWidth: '68px',
         },
         {
           field: 'weekday',
           title: 'table.heading.plugin.push.weekday',
+          width: '80px',
+          maxWidth: '80px',
         },
         {
           field: 'month',
           title: 'table.heading.plugin.push.month',
+          width: '72px',
+          maxWidth: '72px',
         },
         {
           title: 'table.heading.device.actions',
+          width: '104px',
+          headerAlign: 'end',
           cellRenderer: TaskActionsCell,
           stickyEnd: true,
         },

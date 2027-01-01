@@ -1,5 +1,5 @@
-<mat-toolbar class="cp-header">
-  <button matIconButton (click)="onBack()">
+<mat-toolbar class="cp-header" role="banner">
+  <button matIconButton type="button" aria-label="Back" (click)="onBack()">
     <mat-icon>arrow_back</mat-icon>
   </button>
 
@@ -10,6 +10,6 @@
   </div>
 </mat-toolbar>
 
-<div class="cp-content">
+<main class="cp-content">
   <router-outlet></router-outlet>
-</div>
+</main>

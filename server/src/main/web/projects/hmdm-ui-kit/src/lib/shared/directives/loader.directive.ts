@@ -29,6 +29,7 @@ export class LoaderDirective implements OnChanges, OnDestroy {
   private showTimeout: ReturnType<typeof setTimeout> | null = null;
   private hideTimeout: ReturnType<typeof setTimeout> | null = null;
   private addedRelativePosition = false;
+  private hostIsStatic: boolean | null = null;
 
   constructor(
     private el: ElementRef,
@@ -74,9 +75,11 @@ export class LoaderDirective implements OnChanges, OnDestroy {
     this.showTimestamp = Date.now();
 
     const hostElement = this.el.nativeElement;
-    const position = window.getComputedStyle(hostElement).position;
+    if (this.hostIsStatic === null) {
+      this.hostIsStatic = window.getComputedStyle(hostElement).position === 'static';
+    }
 
-    if (position === 'static') {
+    if (this.hostIsStatic) {
       this.renderer.setStyle(hostElement, 'position', 'relative');
       this.addedRelativePosition = true;
     }

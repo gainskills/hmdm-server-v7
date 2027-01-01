@@ -12,10 +12,9 @@ export class MessagesTableConfig {
         {
           field: 'ts',
           title: 'table.heading.plugin.messaging.dateTime',
+          width: '168px',
+          maxWidth: '168px',
           cellRenderer: DatetimeCell,
-          cellRendererParams: {
-            timeFormat: 'dd/MM/yyyy, HH:mm:ss',
-          },
         },
         {
           field: 'deviceNumber',

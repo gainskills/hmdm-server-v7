@@ -23,9 +23,11 @@
     <mat-divider></mat-divider>
 
     <mat-card-content class="card-content scroll-scrollable">
-      <di-details class=""></di-details>
+      @if (details()) {
+        <di-details></di-details>
 
-      <mat-divider></mat-divider>
+        <mat-divider></mat-divider>
+      }
 
       <di-apps-table class="card-table"></di-apps-table>
     </mat-card-content>

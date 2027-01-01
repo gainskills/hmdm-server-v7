@@ -19,7 +19,7 @@ import {
   SearchContainer,
   TranslatePipe,
 } from 'hmdm-ui-kit';
-import { debounceTime, distinctUntilChanged, tap } from 'rxjs';
+import { debounce, distinctUntilChanged, merge, of, startWith, Subject, tap, timer } from 'rxjs';
 import { MessagesTable } from '../../components/messages-table/messages-table';
 import { SearchForm } from '../../components/search-form/search-form';
 import { SearchMessagesFormConfig } from '../../config/search-messages-form.config';
@@ -58,21 +58,25 @@ export class Messaging extends BaseComponent implements OnInit {
   isLoadingMessages = this.messagesFacadeService.isLoadingMessages;
   formGroup = this.searchMessagesFormConfig.getFormGroup();
   activeFiltersCount: WritableSignal<number> = signal(0);
+  readonly searchNow = new Subject<void>();
 
   ngOnInit(): void {
     if (this.activatedRoute.snapshot.queryParams['deviceNumber']) {
       const value = this.activatedRoute.snapshot.queryParams['deviceNumber'];
 
-      setTimeout(() => {
-        this.formGroup.patchValue({
-          deviceFilter: value,
-        });
-      });
+      // Apply the route after the saved form has been restored, before its debounced search.
+      timer(0)
+        .pipe(this.untilDestroyed())
+        .subscribe(() => this.formGroup.patchValue({ deviceFilter: value }));
     }
 
-    this.formGroup.valueChanges
+    merge(
+      this.formGroup.valueChanges,
+      this.tableSearchControl.valueChanges.pipe(distinctUntilChanged()),
+      this.searchNow,
+    )
       .pipe(
-        this.untilDestroyed(),
+        startWith(null),
         tap(() => {
           let cnt = 0;
 
@@ -82,7 +86,7 @@ export class Messaging extends BaseComponent implements OnInit {
           ) {
             cnt++;
           }
-          if (this.formGroup.controls.status.value > 0) {
+          if (this.formGroup.controls.status.value >= 0) {
             cnt++;
           }
           if (this.formGroup.controls.deviceFilter.value) {
@@ -91,18 +95,15 @@ export class Messaging extends BaseComponent implements OnInit {
 
           this.activeFiltersCount.set(cnt);
         }),
-        debounceTime(300),
+        debounce(change => change === undefined ? of(0) : timer(300)),
+        this.untilDestroyed(),
       )
       .subscribe(() => {
         this.table?.resetPagination();
-        this.messagesFacadeService.setFormData(this.formGroup.getRawValue());
-      });
-
-    this.tableSearchControl.valueChanges
-      .pipe(this.untilDestroyed(), debounceTime(300), distinctUntilChanged())
-      .subscribe(() => {
-        this.table?.resetPagination();
-        this.messagesFacadeService.setSearchTerm(this.tableSearchControl.value);
+        this.messagesFacadeService.setFilters(
+          this.formGroup.getRawValue(),
+          this.tableSearchControl.value,
+        );
       });
   }
 

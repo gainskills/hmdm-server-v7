@@ -1,8 +1,15 @@
 @use '@angular/material' as mat;
+
+@media (max-width: 720px) {
+  .cell > :not(.more) {
+    display: none;
+  }
+}
+
 .cell {
   width: 100%;
   display: flex;
-  gap: 8px;
+  gap: 4px;
   align-items: center;
   justify-content: flex-end;
 

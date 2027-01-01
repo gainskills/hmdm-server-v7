@@ -1,20 +1,17 @@
-<hmdm-dialog-template class="dialog">
+<hmdm-dialog-template [title]="'devices.license.alert.head' | translate">
   <div class="wrapper">
-    <h2>{{'devices.license.alert.head' | translate}}</h2>
+    <p>{{'devices.license.alert.subhead' | translate}}</p>
+    <p>{{'devices.license.alert.description' | translate}}</p>
+  </div>
 
-    <span>{{'devices.license.alert.subhead' | translate}}</span>
+  <div class="actions" dialog-actions>
+    <button matButton type="button" (click)="dialogRef.close(true)">
+      {{'devices.license.alert.add' | translate}}
+    </button>
 
-    <span>{{'devices.license.alert.description' | translate}}</span>
-
-    <div class="actions">
-      <button matButton (click)="dialogRef.close(true)">
-        {{'devices.license.alert.add' | translate}}
-      </button>
-
-      <button matButton="filled" (click)="dialogRef.close(false)">
-        {{'button.cancel' | translate}}
-      </button>
-    </div>
+    <button matButton="filled" type="button" class="primary" (click)="dialogRef.close(false)">
+      {{'button.cancel' | translate}}
+    </button>
   </div>
 </hmdm-dialog-template>
 

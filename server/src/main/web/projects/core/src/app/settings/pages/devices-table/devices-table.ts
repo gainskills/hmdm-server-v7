@@ -3,7 +3,6 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDividerModule } from '@angular/material/divider';
-import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { BaseComponent, Checkbox, Selector, TOption } from 'hmdm-ui-kit';
 import { take } from 'rxjs';
@@ -24,7 +23,6 @@ import { RoleFacadeService } from '../../services/role-facade.service';
     MatCardModule,
     MatButtonModule,
     MatDividerModule,
-    MatIconModule,
     TranslatePipe,
     Selector,
     ReactiveFormsModule,

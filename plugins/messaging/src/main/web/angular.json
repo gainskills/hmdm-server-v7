@@ -29,13 +29,7 @@
             },
             "development": {
               "target": "messaging:esbuild:development",
-              "dev": true,
-              "fileReplacements": [
-                {
-                  "replace": "projects/messaging/src/environments/environment.ts",
-                  "with": "projects/messaging/src/environments/environment.development.ts"
-                }
-              ]
+              "dev": true
             }
           },
           "defaultConfiguration": "production"
@@ -130,13 +124,7 @@
             "development": {
               "optimization": false,
               "extractLicenses": false,
-              "sourceMap": true,
-              "fileReplacements": [
-                {
-                  "replace": "projects/messaging/src/environments/environment.ts",
-                  "with": "projects/messaging/src/environments/environment.development.ts"
-                }
-              ]
+              "sourceMap": true
             }
           },
           "defaultConfiguration": "production"

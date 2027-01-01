@@ -1,4 +1,10 @@
 {
+  "button.retry": "Volver a intentar",
+  "auth.options.failed": "No se pudo cargar la configuración de acceso. Vuelva a intentarlo antes de iniciar sesión.",
+  "auth.mfa.expired": "La sesión de verificación terminó. Inicie sesión de nuevo para continuar.",
+  "auth.mfa.qr.failed": "No se pudo cargar el código QR de registro. Vuelva a intentarlo o regrese al inicio de sesión.",
+  "auth.reset.invalid": "Este enlace no es válido o ha caducado. Solicite uno nuevo.",
+  "auth.reset.failed": "No se pudo cargar la configuración de restablecimiento. Vuelva a intentarlo o regrese al inicio de sesión.",
   "ui.notset": "No establecido",
 
   "cache.messageOutdated": "Está utilizando una versión desactualizada de la aplicación; recargue la página para evitar problemas operativos.",
@@ -319,6 +325,9 @@
   "table.filtering.no.selected.group": "No se seleccionaron grupos",
   "table.filtering.no.selected.permission": "No se seleccionaron permisos",
   "table.empty": "No hay datos disponibles",
+  "table.select.all": "Seleccionar todas las filas",
+  "table.select.row": "Seleccionar la fila {{number}}",
+  "table.sort.by": "Ordenar por {{column}}",
 
   "success.admin.created": "Cuenta de Administrador creada:\n {{adminCredentials}}",
   "dialog.admin.credentials.title": "Cuenta de Administrador creada",
@@ -854,6 +863,7 @@
   "form.two.factor.auth.title": "Autenticación de dos factores",
   "form.two.factor.auth.hint": "Para completar su registro, instale la aplicación Authenticator en su dispositivo móvil, escanee el código QR, genere e ingrese el código de verificación.",
   "form.two.factor.auth.code.invalid": "¡El código de verificación no es válido!",
+  "form.two.factor.auth.retry.later": "La verificación está limitada temporalmente. Espere hasta cinco minutos, vuelva a iniciar sesión e inténtelo de nuevo.",
   "form.two.factor.auth.code": "Código de verificación",
   "form.two.factor.auth.code.hint": "Código de 6 dígitos de la aplicación de autenticación",
   "form.two.factor.auth.code.error": "El código debe ser un número de 6 dígitos",
@@ -1045,6 +1055,7 @@
   "menu.panel.master": "Panel Maestro",
   "menu.panel.main": "Panel Principal",
   "menu.logout": "Salir",
+  "error.logout.unconfirmed": "El servidor no pudo confirmar el cierre de sesión. Borre los datos del sitio antes de dejar un dispositivo compartido.",
   "menu.functions": "Funciones",
   "menu.settings": "Opciones",
   "menu.show.hints": "Mostrar pistas",

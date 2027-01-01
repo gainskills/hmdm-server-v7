@@ -5,6 +5,7 @@ export type TSearchDevicesRequest = THttpPageableRequest &
   THttpSortableRequest & {
     androidVersion?: string | null;
     configurationId?: number | null;
+    dateFrom?: string | null;
     enrollmentDateFrom?: string | null;
     enrollmentDateTo?: string | null;
     fastSearch?: boolean | null;

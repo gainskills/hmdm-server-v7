@@ -17,7 +17,7 @@ import { BaseChartDirective } from 'ng2-charts';
   selector: 'hmdm-chart',
   imports: [BaseChartDirective],
   templateUrl: './chart.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './chart.scss',
 })
 export class Chart {

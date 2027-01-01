@@ -1,18 +1,19 @@
 .dialog {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 
   &-content {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
   }
 
   &-actions {
     display: flex;
     justify-content: flex-end;
     align-items: center;
+    gap: 12px;
   }
 }
 
@@ -57,6 +58,24 @@
   &-mono {
     font-family: var(--hmdm-font-mono);
     font-size: var(--hmdm-text-sm, 0.8125rem);
+  }
+}
+
+.audit-result-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: var(--hmdm-text-xs, 0.75rem);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  background-color: color-mix(in srgb, var(--hmdm-success, #2a8a4b) 12%, transparent);
+  color: var(--hmdm-success, #2a8a4b);
+
+  &--error {
+    background-color: color-mix(in srgb, var(--hmdm-danger, #c93b3b) 12%, transparent);
+    color: var(--hmdm-danger, #c93b3b);
   }
 }
 

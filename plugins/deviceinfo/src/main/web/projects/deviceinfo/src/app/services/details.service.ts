@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { THttpPageableResponse, THttpResponse } from 'hmdm-ui-kit';
 import { TDetailsDTO } from '../types/details-dto.type';
-import { map, Observable } from 'rxjs';
+import { filter, map, Observable } from 'rxjs';
 import { TDynamicRequest } from '../types/dynamic-request.type';
 import { TDynamicDTO } from '../types/dynamic-dto.type';
 import { TExportRequest } from '../types/export-request.type';
@@ -18,7 +18,10 @@ export class DetailsService {
       .get<
         THttpResponse<TDetailsDTO>
       >(`rest/private/plugin-deviceinfo/info/device/${encodeURIComponent(deviceNumber)}`)
-      .pipe(map((response) => response.data));
+      .pipe(
+        filter(response => response?.status === 'OK'),
+        map(response => response.data),
+      );
   }
 
   getDynamic(body: TDynamicRequest): Observable<{ items: TDynamicDTO[]; totalItemsCount: number }> {
@@ -27,10 +30,8 @@ export class DetailsService {
         THttpPageableResponse<TDynamicDTO>
       >(`rest/private/plugin-deviceinfo/info/searchDynamic`, body)
       .pipe(
-        map((response) => ({
-          items: response.data.items,
-          totalItemsCount: response.data.totalItemsCount,
-        })),
+        filter(response => response?.status === 'OK'),
+        map(response => response.data),
       );
   }
 

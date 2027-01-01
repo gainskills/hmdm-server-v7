@@ -33,12 +33,13 @@ export class DeviceTableConfig {
   private readonly translateService = inject(TranslateService);
 
   getConfig(): TTableConfig {
-    const columns = {
+    const columns: TTableConfig<TDevice> = {
       columns: [
         {
           field: 'statusCode',
           title: 'table.heading.device.status',
-          width: '68px',
+          width: '84px',
+          maxWidth: '84px',
           headerAlign: 'center',
           sortable: true,
           cellRenderer: StatusCellRenderer,
@@ -81,7 +82,8 @@ export class DeviceTableConfig {
         {
           field: 'permissionStatus',
           title: 'table.heading.device.status.permissions',
-          width: '92px',
+          width: '108px',
+          maxWidth: '108px',
           headerAlign: 'center',
           sortable: true,
           cellRenderer: StatusCellRenderer,
@@ -90,7 +92,8 @@ export class DeviceTableConfig {
         {
           field: 'installationStatus',
           title: 'table.heading.device.status.installation',
-          width: '98px',
+          width: '112px',
+          maxWidth: '112px',
           headerAlign: 'center',
           sortable: true,
           cellRenderer: StatusCellRenderer,
@@ -99,7 +102,8 @@ export class DeviceTableConfig {
         {
           field: 'filesStatus',
           title: 'table.heading.device.status.files',
-          width: '64px',
+          width: '80px',
+          maxWidth: '80px',
           headerAlign: 'center',
           sortable: true,
           cellRenderer: StatusCellRenderer,
@@ -133,6 +137,8 @@ export class DeviceTableConfig {
         {
           field: 'info.batteryLevel',
           title: 'table.heading.device.battery.level',
+          width: '96px',
+          maxWidth: '96px',
           sortable: true,
           cellRenderer: DeviceValueCell,
           cellRendererParams: {
@@ -145,6 +151,8 @@ export class DeviceTableConfig {
         {
           field: 'mdmMode',
           title: 'table.heading.device.mdm.mode',
+          width: '92px',
+          maxWidth: '92px',
           sortable: true,
           cellRenderer: DeviceValueCell,
           cellRendererParams: {
@@ -163,6 +171,9 @@ export class DeviceTableConfig {
         {
           field: 'info.defaultLauncher',
           title: 'table.heading.device.default.launcher',
+          width: '104px',
+          maxWidth: '104px',
+          headerAlign: 'center',
           cellRenderer: BooleanCell,
           cellRendererParams: {
             isShow: (data: TDevice) => data.info?.defaultLauncher === false,
@@ -172,6 +183,9 @@ export class DeviceTableConfig {
         {
           field: 'info.kioskMode',
           title: 'table.heading.device.kiosk.mode',
+          width: '104px',
+          maxWidth: '104px',
+          headerAlign: 'center',
           cellRenderer: BooleanCell,
           sortable: true,
         },
@@ -200,7 +214,8 @@ export class DeviceTableConfig {
         {
           title: 'table.heading.device.actions',
           stickyEnd: true,
-          width: '160px',
+          width: '148px',
+          headerAlign: 'end',
           cellRenderer: ActionsCell,
         },
       ],

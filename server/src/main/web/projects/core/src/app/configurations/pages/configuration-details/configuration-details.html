@@ -30,7 +30,10 @@
       {{ 'button.cancel' | translate }}
     </button>
 
-    <button matButton="filled" color="primary" (click)="onSave()">
+    @if (detailsLoadFailed() || applicationsLoadFailed()) {
+      <button matButton (click)="retryLoad()">{{ 'button.retry' | translate }}</button>
+    }
+    <button matButton="filled" color="primary" [disabled]="!detailsReady() || !applicationsReady() || isSaving()" (click)="onSave()">
       {{ 'button.save' | translate }}
     </button>
   </div>

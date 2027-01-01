@@ -25,16 +25,22 @@ export class LicensesTableConfig {
         {
           field: 'status',
           title: 'table.license.valid',
+          width: '84px',
+          maxWidth: '84px',
+          headerAlign: 'center',
           cellRenderer: LicensesValidityCell
         },
         {
           field: 'purchaseLink',
           title: '',
+          width: '96px',
           cellRenderer: LicensesUrlCell
         },
         {
           field: 'actions',
           title: 'table.heading.file.actions',
+          width: '104px',
+          headerAlign: 'end',
           cellRenderer: LicensesActionCell,
           stickyEnd: true
         }

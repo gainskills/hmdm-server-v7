@@ -1,5 +1,11 @@
-<hmdm-dialog-template>
+<hmdm-dialog-template
+  [title]="userName ? (('button.change' | translate) + ': ' + userName) : ('button.add' | translate)"
+>
   <core-user-form [formGroup]="formGroup"></core-user-form>
 
-  <hmdm-dialog-common-buttons (save)="onSave()" (cancel)="onCancel()"></hmdm-dialog-common-buttons>
+  <hmdm-dialog-common-buttons
+    dialog-actions
+    (save)="onSave()"
+    (cancel)="onCancel()"
+  ></hmdm-dialog-common-buttons>
 </hmdm-dialog-template>

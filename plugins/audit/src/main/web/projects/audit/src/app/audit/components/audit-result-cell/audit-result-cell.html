@@ -1,0 +1,3 @@
+<span class="audit-result-badge" [class.audit-result-badge--error]="!isSuccess()">
+  {{ (isSuccess() ? 'plugin.audit.result.success' : 'plugin.audit.result.error') | translate }}
+</span>

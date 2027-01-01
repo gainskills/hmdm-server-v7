@@ -9,7 +9,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
   selector: 'mhdh-status-cell',
   templateUrl: './status-cell.html',
   styleUrls: ['./status-cell.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [NgClass, MatTooltipModule],
 })
 export class StatusCellRenderer<T, P> extends BaseCellRenderer<T, TStatusCellParams<T>> {

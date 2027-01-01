@@ -89,3 +89,50 @@
     }
   }
 }
+
+@media (max-width: 720px) {
+  :host ::ng-deep hmdm-table {
+    tr {
+      display: flex;
+      min-width: max-content;
+      height: auto;
+    }
+
+    th,
+    td {
+      display: flex;
+      align-items: center;
+      flex: 1 0 160px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .table-header-title {
+      white-space: normal;
+    }
+
+    .mat-column-select {
+      order: -2;
+      flex: 0 0 48px;
+    }
+
+    .mat-column-statusCode,
+    .mat-column-filesStatus {
+      flex: 0 0 84px;
+    }
+
+    .mat-column-permissionStatus,
+    .mat-column-installationStatus {
+      flex: 0 0 112px;
+    }
+
+    .mat-column-number {
+      order: -1;
+    }
+
+    .mat-mdc-table-sticky-border-elem-right {
+      flex: 0 0 64px;
+      justify-content: center;
+    }
+  }
+}

@@ -5,7 +5,6 @@ import {
   LoaderDirective,
   MatButtonModule,
   MatCardModule,
-  MatIcon,
   Selector,
   TextInputComponent,
   TranslatePipe,
@@ -19,9 +18,9 @@ import { SETTINGS_INTERVAL_OPTIONS } from '../../const/settings-interval-options
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [SettingsFacadeService],
   imports: [
     MatCardModule,
-    MatIcon,
     MatButtonModule,
     TranslatePipe,
     TextInputComponent,
@@ -38,6 +37,7 @@ export class Settings {
   formGroup = this.settingsFormConfig.getFormGroup();
   intervalOptions = SETTINGS_INTERVAL_OPTIONS;
   isLoadingSettings = this.settingsFacadeService.isLoadingSettings;
+  settings = this.settingsFacadeService.settings;
 
   constructor() {
     effect(() => {

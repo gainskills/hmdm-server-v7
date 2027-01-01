@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormField, MatSuffix } from '@angular/material/form-field';
@@ -20,7 +19,6 @@ import { HelpTooltip } from '../help-tooltip/help-tooltip.component';
     ReactiveFormsModule,
     MatFormField,
     MatInputModule,
-    MatCheckboxModule,
     MatDatepickerModule,
     MatButtonModule,
     MatIconModule,
@@ -76,11 +74,6 @@ export class DateRange extends BaseControlValueAccessor<any> implements OnInit {
     this.range.reset();
   }
 }
-
-export type TDateRange = {
-  start: Date | null;
-  end: Date | null;
-};
 
 export type TDateRangeWrite = {
   start: string | null;

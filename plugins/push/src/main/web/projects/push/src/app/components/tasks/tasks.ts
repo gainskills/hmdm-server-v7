@@ -11,7 +11,7 @@ import {
   SearchContainer,
   TranslatePipe,
 } from 'hmdm-ui-kit';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { debounce, distinctUntilChanged, merge, of, startWith, Subject, timer } from 'rxjs';
 import { TasksDialogService } from '../../services/tasks-dialog.service';
 import { TasksFacadeService } from '../../services/tasks-facade.service';
 import { TasksTable } from '../tasks-table/tasks-table';
@@ -44,9 +44,15 @@ export class Tasks extends BaseComponent implements OnInit {
   tableSearchControl: FormControl<string> = new FormControl('', { nonNullable: true });
   isLoadingTasks = this.tasksFacadeService.isLoadingTasks;
 
+  readonly searchNow = new Subject<void>();
+
   ngOnInit(): void {
-    this.tableSearchControl.valueChanges
-      .pipe(this.untilDestroyed(), debounceTime(300), distinctUntilChanged())
+    merge(this.tableSearchControl.valueChanges.pipe(distinctUntilChanged()), this.searchNow)
+      .pipe(
+        startWith(null),
+        debounce(change => change === undefined ? of(0) : timer(300)),
+        this.untilDestroyed(),
+      )
       .subscribe(() => {
         this.table?.resetPagination();
         this.tasksFacadeService.setSearchTerm(this.tableSearchControl.value);

@@ -1,7 +1,10 @@
-<hmdm-dialog-template>
+<hmdm-dialog-template
+  [title]="groupName ? (('button.change' | translate) + ': ' + groupName) : ('button.add' | translate)"
+>
   <core-groups-form [formGroup]="formGroup"></core-groups-form>
 
   <hmdm-dialog-common-buttons
+    dialog-actions
     (save)="onSave()"
     (cancel)="onCancel()"
     [isSaveDisabled]="formGroup.invalid"

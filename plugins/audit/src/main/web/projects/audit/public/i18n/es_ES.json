@@ -41,5 +41,8 @@
   "table.heading.plugin.audit.ipAddress": "Direccion IP",
   "table.heading.plugin.audit.action": "Accion",
   "table.heading.plugin.audit.payload": "Carga Util",
-  "notfound.common.plugin.audit.logs": "No se encontraron registros de auditoria en el log. Intente con una consulta diferente."
+  "notfound.common.plugin.audit.logs": "No se encontraron registros de auditoria en el log. Intente con una consulta diferente.",
+  "table.heading.plugin.audit.result": "Resultado",
+  "plugin.audit.result.success": "Éxito",
+  "plugin.audit.result.error": "Error"
 }

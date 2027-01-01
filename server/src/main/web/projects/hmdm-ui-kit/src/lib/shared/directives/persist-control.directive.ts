@@ -1,6 +1,6 @@
 import { Directive, input, InputSignal, OnDestroy, OnInit } from '@angular/core';
 import { NgControl } from '@angular/forms';
-import { Subject, takeUntil } from 'rxjs';
+import { debounceTime, Subject, takeUntil, tap } from 'rxjs';
 
 @Directive({
   selector: '[hmdmPersistControl]',
@@ -10,6 +10,7 @@ export class PersistControlDirective implements OnInit, OnDestroy {
 
   private destroy$ = new Subject<void>();
   private storageKey = '';
+  private pendingValue: { value: unknown } | null = null;
 
   constructor(private ngControl: NgControl) {}
 
@@ -31,17 +32,35 @@ export class PersistControlDirective implements OnInit, OnDestroy {
       }
     }
 
-    this.ngControl.control?.valueChanges.pipe(takeUntil(this.destroy$)).subscribe((value) => {
-      try {
-        localStorage.setItem(this.storageKey, JSON.stringify(value));
-      } catch (e) {
-        console.error('Failed to save control value to localStorage', e);
-      }
-    });
+    this.ngControl.control?.valueChanges
+      .pipe(
+        tap((value) => {
+          this.pendingValue = { value };
+        }),
+        debounceTime(300),
+        takeUntil(this.destroy$),
+      )
+      .subscribe((value) => {
+        this.pendingValue = null;
+        this.persist(value);
+      });
   }
 
   ngOnDestroy(): void {
+    if (this.pendingValue !== null) {
+      const { value } = this.pendingValue;
+      this.pendingValue = null;
+      this.persist(value);
+    }
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  private persist(value: unknown): void {
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify(value));
+    } catch (e) {
+      console.error('Failed to save control value to localStorage', e);
+    }
   }
 }

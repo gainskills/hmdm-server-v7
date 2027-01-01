@@ -3,6 +3,7 @@
   "breadcrumb.plugin.messaging.main": "Mensajeria",
   "plugin.messaging.settings.title": "Opciones para el plugin \"Mensajeria\"",
   "plugin.messaging.settings.message.purge.period": "Eliminar mensajes despues de (dias)",
+  "plugin.messaging.settings.message.purge.confirm": "¿Eliminar los mensajes de más de {{days}} días?",
   "plugin.messaging.settings.message.purge.button": "Eliminar",
   "plugin.messaging.settings.message.purge.success": "Los mensajes antiguos han sido borrados",
   "format.date.plugin.messaging.createTime": "dd/MM/yyyy HH:mm:ss",

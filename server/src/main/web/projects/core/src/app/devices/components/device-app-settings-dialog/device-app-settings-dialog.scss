@@ -4,27 +4,28 @@
 :host ::ng-deep .dialog .dialog-content {
   overflow: hidden;
   width: 100%;
-  padding-right: 0;
+  padding: 4px 0 0;
 }
 
 .toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  // Gap from the dialog title (also keeps the input label from being clipped)
-  padding-top: 8px;
-  margin-bottom: 16px;
+  gap: 12px;
+  margin-bottom: 12px;
 
   .search {
     flex: 1;
     max-width: 400px;
   }
+
+  ::ng-deep .input-container {
+    padding-top: 0;
+  }
 }
 
-// Fixed height scroll area for about 9 settings, separated from the buttons
+// Fixed height scroll area for about 9 settings; dialog-template provides the gap above buttons
 .settings {
   height: min(520px, 55vh);
   overflow-y: auto;
-  margin-bottom: 24px;
 }

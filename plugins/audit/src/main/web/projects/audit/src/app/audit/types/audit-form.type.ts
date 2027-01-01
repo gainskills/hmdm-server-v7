@@ -6,6 +6,7 @@ export type TAuditFormValue = {
     end: Date | null;
   } | null;
   messageFilter: string;
+  errorCode: number | null;
 };
 
 export type TAuditForm = TToFormGroup<TAuditFormValue>;

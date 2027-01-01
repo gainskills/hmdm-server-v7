@@ -5,4 +5,5 @@ export type TGetAllAuditsRequest = THttpPageableRequest & {
   dateTo: string | null;
   messageFilter: string;
   userFilter: string;
+  errorCode: number | null;
 };

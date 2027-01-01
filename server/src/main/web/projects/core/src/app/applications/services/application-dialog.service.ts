@@ -92,7 +92,7 @@ export class ApplicationDialogService {
       });
   }
 
-  openEditApplicationDialog(application: TApplicationDTO): void {
+  openEditApplicationDialog(application: TApplicationDTO, onSaved?: () => void): void {
     const dialogRef = this.dialog.open(ApplicationDialog, { minWidth: '600px', data: application });
     const instance = dialogRef.componentInstance;
 
@@ -113,7 +113,11 @@ export class ApplicationDialogService {
         if (result.outcome !== 'saved') return;
 
         dialogRef.close();
-        this.applicationFacadeService.searchApplications();
+        if (onSaved) {
+          onSaved();
+        } else {
+          this.applicationFacadeService.searchApplications();
+        }
       });
   }
 

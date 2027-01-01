@@ -1,4 +1,10 @@
 {
+  "button.retry": "Réessayer",
+  "auth.options.failed": "Impossible de charger les paramètres de connexion. Réessayez avant de vous connecter.",
+  "auth.mfa.expired": "Votre session de vérification est terminée. Reconnectez-vous pour continuer.",
+  "auth.mfa.qr.failed": "Impossible de charger le code QR d’inscription. Réessayez ou revenez à la connexion.",
+  "auth.reset.invalid": "Ce lien de réinitialisation est invalide ou expiré. Demandez un nouveau lien.",
+  "auth.reset.failed": "Impossible de charger les paramètres de réinitialisation. Réessayez ou revenez à la connexion.",
   "ui.notset": "(non défini)",
 
   "cache.messageOutdated": "Vous utilisez une version obsolète de l'application - rechargez la page pour éviter les problèmes opérationnels.",
@@ -319,6 +325,9 @@
   "table.filtering.no.selected.group": "Aucun groupe sélectionné",
   "table.filtering.no.selected.permission": "Aucune autorisation sélectionnée",
   "table.empty": "Aucune donnée disponible",
+  "table.select.all": "Sélectionner toutes les lignes",
+  "table.select.row": "Sélectionner la ligne {{number}}",
+  "table.sort.by": "Trier par {{column}}",
 
   "success.admin.created": "Compte administrateur créé:\n {{adminCredentials}}",
   "dialog.admin.credentials.title": "Compte administrateur créé",
@@ -854,6 +863,7 @@
   "form.two.factor.auth.title": "Authentification à deux facteurs",
   "form.two.factor.auth.hint": "Pour finaliser votre inscription, veuillez installer l'application Authenticator sur votre appareil mobile, scanner le code QR, générer et saisir le code de vérification.",
   "form.two.factor.auth.code.invalid": "Le code de vérification n'est pas valide !",
+  "form.two.factor.auth.retry.later": "La vérification est temporairement limitée. Patientez jusqu’à cinq minutes, puis reconnectez-vous et réessayez.",
   "form.two.factor.auth.code": "Code de vérification",
   "form.two.factor.auth.code.hint": "Code à 6 chiffres de l'application d'authentification",
   "form.two.factor.auth.code.error": "Le code doit être un nombre à 6 chiffres",
@@ -1045,6 +1055,7 @@
   "menu.panel.master": "Panneau principal",
   "menu.panel.main": "Panneau principal",
   "menu.logout": "Déconnexion",
+  "error.logout.unconfirmed": "Le serveur n'a pas pu confirmer la déconnexion. Effacez les données du site avant de quitter un appareil partagé.",
   "menu.functions": "Fonctions",
   "menu.settings": "Paramètres",
   "menu.show.hints": "Afficher les indices",

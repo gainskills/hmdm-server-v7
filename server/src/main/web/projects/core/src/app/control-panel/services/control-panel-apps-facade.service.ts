@@ -57,7 +57,9 @@ export class ControlPanelAppsFacadeService {
   }
 
   openEditDialog(application: TApplicationDTO): void {
-    this.applicationDialogService.openEditApplicationDialog(application);
+    this.applicationDialogService.openEditApplicationDialog(application, () => {
+      this.fetchApplications();
+    });
   }
 
   turnIntoCommonApplication(application: TApplicationDTO): void {

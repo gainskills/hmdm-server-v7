@@ -1,5 +1,4 @@
 import { Injectable } from '@angular/core';
-import { environment } from '../../../environments/environment';
 import { TConfiguration } from '../../entity/configuration/types/configuration.type';
 import { SessionList } from './session-list';
 
@@ -11,6 +10,6 @@ export class ConfigurationService extends SessionList<TConfiguration> {
   readonly configOptions = this.options;
 
   constructor() {
-    super(`${environment.baseApiUrl}rest/private/configurations/list`);
+    super('rest/private/configurations/list');
   }
 }

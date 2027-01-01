@@ -4,10 +4,8 @@
       <h2 class="dialog-title">
         {{ title() }}
       </h2>
-    } @else {
-      <div class="dialog-title-placeholder"></div>
     }
-    <ng-content select="[dialog-title]"> </ng-content>
+    <ng-content select="[dialog-title]"></ng-content>
   </div>
 
   <div class="dialog-content">
@@ -15,6 +13,6 @@
   </div>
 
   <div class="dialog-actions">
-    <ng-content select="[dialog-actions]"></ng-content>
+    <ng-content select="[dialog-actions], hmdm-dialog-common-buttons"></ng-content>
   </div>
 </div>

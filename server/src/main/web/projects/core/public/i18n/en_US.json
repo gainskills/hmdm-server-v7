@@ -1,4 +1,10 @@
 {
+  "button.retry": "Try again",
+  "auth.options.failed": "Sign-in settings could not be loaded. Try again before signing in.",
+  "auth.mfa.expired": "Your verification session ended. Sign in again to continue.",
+  "auth.mfa.qr.failed": "The enrollment QR code could not be loaded. Try again or return to sign-in.",
+  "auth.reset.invalid": "This reset link is invalid or expired. Request a new link.",
+  "auth.reset.failed": "Reset settings could not be loaded. Try again or return to sign-in.",
   "ui.notset": "(not set)",
   "ui.select.all": "Select All",
   "ui.unselect.all": "Unselect All",
@@ -325,6 +331,9 @@
   "table.filtering.no.selected.group": "No groups selected",
   "table.filtering.no.selected.permission": "No permissions selected",
   "table.empty": "No data available",
+  "table.select.all": "Select all rows",
+  "table.select.row": "Select row {{number}}",
+  "table.sort.by": "Sort by {{column}}",
 
   "success.admin.created": "Administrator account created:\n{{adminCredentials}}",
   "dialog.admin.credentials.title": "Administrator account created",
@@ -860,6 +869,7 @@
   "form.two.factor.auth.title": "Two-factor authentication",
   "form.two.factor.auth.hint": "To complete your sign-up, please install the Authenticator app on your mobile device, scan the QR code, generate and enter the verification code.",
   "form.two.factor.auth.code.invalid": "The verification code is invalid!",
+  "form.two.factor.auth.retry.later": "Verification is temporarily limited. Wait up to five minutes, then sign in and try again.",
   "form.two.factor.auth.code": "Verification code",
   "form.two.factor.auth.code.hint": "6-digit code from the authenticator app",
   "form.two.factor.auth.code.error": "The code must be a 6-digit number",

@@ -26,4 +26,8 @@ import { TAuditForm } from '../../types/audit-form.type';
 export class AuditForm {
   formGroup: InputSignal<FormGroup<TAuditForm>> = input.required();
   readonly auditActionOptions: TOption<string>[] = AUDIT_ACTION_OPTIONS;
+  readonly auditResultOptions: TOption<number>[] = [
+    { value: 0, viewValue: 'plugin.audit.result.success' },
+    { value: 1, viewValue: 'plugin.audit.result.error' },
+  ];
 }

@@ -3,16 +3,16 @@ import {
   effect,
   inject,
   Injectable,
+  linkedSignal,
   Signal,
   signal,
   WritableSignal,
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { PageEvent } from '@angular/material/paginator';
-import { ConfirmDialog, TOption, TTableSortState } from 'hmdm-ui-kit';
-import { filter, finalize, take, tap } from 'rxjs';
+import { FileDownloadService, TOption, TTableSortState } from 'hmdm-ui-kit';
+import { filter, finalize, of, Subject, Subscription, switchMap, take, tap } from 'rxjs';
 import { DevicesService } from '../../entity/device/services/devices.service';
-import { TDeviceDTO } from '../../entity/device/types/device-dto.type';
 import { TSearchDevicesRequest } from '../../entity/device/types/search-devices-request.type';
 import { TDevicesSettingsDTO } from '../../entity/settings/types/devices-settings-dto.type';
 import { DevicesSettingsFacadeService } from '../../settings/services/devices-settings-facade.service';
@@ -28,9 +28,10 @@ import { DEVICE_ONLINE_STATUS } from '../const/device-online-status-options.cons
 import { CUSTOM_TIME_VALUE } from '../const/device-time-options.const';
 import { DEVICES_SORT_MAPPER } from '../const/devices-sort-mapper.const';
 import { TConfiguration } from '../../entity/configuration/types/configuration.type';
-import { TDeviceFormValue } from '../types/device-form-value.type';
 import { TSearchDevicesFormValue } from '../types/search-devices-form-value.type';
 import { LicenseService } from '../../auth/services/license.service';
+
+const DEFAULT_PAGE: PageEvent = { pageIndex: 0, pageSize: 50, length: 0 };
 
 @Injectable({ providedIn: 'root' })
 export class DevicesFacadeService {
@@ -42,23 +43,40 @@ export class DevicesFacadeService {
   private readonly settingsService = inject(DevicesSettingsFacadeService);
   private readonly settingsFacadeService = inject(SettingsFacadeService);
   private readonly licenseService = inject(LicenseService);
+  private readonly fileDownloadService = inject(FileDownloadService);
 
   private readonly SORT_MAPPER: Record<string, string> = DEVICES_SORT_MAPPER;
-  private readonly _data: WritableSignal<any[]> = signal([]);
-  private readonly _totalItems: WritableSignal<number> = signal(0);
-  private readonly _deviceSettings: WritableSignal<TDevicesSettingsDTO | null> = signal(null);
+  private readonly session = this.userService.session;
+  readonly filterScope = computed(() => {
+    const user = this.userService.currentUser();
+    return user ? `${user.customerId}:${user.id}` : null;
+  });
+  private readonly _data = linkedSignal({ source: this.session, computation: (): any[] => [] });
+  private readonly _totalItems = linkedSignal({ source: this.session, computation: () => 0 });
+  private readonly _deviceSettings = linkedSignal({ source: this.session, computation: (): TDevicesSettingsDTO | null => null });
 
-  private pageData: PageEvent = { pageIndex: 0, pageSize: 50, length: 0 };
-  private sortData: TTableSortState | null = null;
-  private formData: TOptional<TSearchDevicesFormValue> | null = null;
-  private searchTerm: string = '';
-  private lastRequestBody: TSearchDevicesRequest | null = null;
-  private currentUserId: number | null | undefined = undefined;
+  private pageData: PageEvent = { ...DEFAULT_PAGE };
+  private readonly sortData = linkedSignal({ source: this.session, computation: (): TTableSortState | null => null });
+  readonly activeSort = this.sortData.asReadonly();
+  private readonly formData = linkedSignal({
+    source: this.session, computation: (): TOptional<TSearchDevicesFormValue> | null => null,
+  });
+  private readonly _searchTerm = linkedSignal({ source: this.session, computation: () => '' });
+  readonly searchTerm = this._searchTerm.asReadonly();
+  private readonly lastRequestBody = linkedSignal({
+    source: this.session, computation: (): TSearchDevicesRequest | null => null,
+  });
+  private request?: Subscription;
+  private readonly loadFinished = new Subject<number>();
+  readonly loadFinished$ = this.loadFinished.asObservable();
+  private readonly lastSuccess = linkedSignal({ source: this.session, computation: (): number | null => null });
+  readonly lastSuccessfulLoad = this.lastSuccess.asReadonly();
 
   deviceSettings: Signal<TDevicesSettingsDTO | null> = this._deviceSettings.asReadonly();
   isLoadingDevices: WritableSignal<boolean> = signal(true);
   isLoadingSettings: WritableSignal<boolean> = signal(false);
   isUpdatingSilently: WritableSignal<boolean> = signal(false);
+  isExporting: WritableSignal<boolean> = signal(false);
   data: Signal<any[]> = this._data.asReadonly();
   totalItems: Signal<number> = this._totalItems.asReadonly();
   groups: Signal<TOption<number>[]> = computed(() =>
@@ -70,20 +88,18 @@ export class DevicesFacadeService {
 
   constructor() {
     this.isLoadingSettings.set(true);
+    let previous = this.session();
 
     effect(() => {
       const currentUser = this.userService.currentUser();
 
+      const session = this.session();
+      if (previous && previous !== session) {
+        this.request?.unsubscribe();
+        this.resetPagination();
+      }
+      previous = session;
       if (currentUser) {
-        const isUserChanged =
-          this.currentUserId !== undefined && this.currentUserId !== currentUser.id;
-        this.currentUserId = currentUser.id;
-
-        if (isUserChanged) {
-          this.lastRequestBody = null;
-          this.searchDevices();
-        }
-
         this.fetchDeviceSettings();
       } else {
         this.isLoadingSettings.set(false);
@@ -92,6 +108,7 @@ export class DevicesFacadeService {
   }
 
   fetchDeviceSettings() {
+    const session = this.session();
     const currentUser = this.userService.currentUser();
     const roleId = currentUser?.userRole.id;
 
@@ -105,7 +122,7 @@ export class DevicesFacadeService {
       .pipe(
         take(1),
         tap((settings) => {
-          this._deviceSettings.set(settings);
+          if (session === this.session()) this._deviceSettings.set(settings);
         }),
         finalize(() => this.isLoadingSettings.set(false)),
       )
@@ -114,76 +131,86 @@ export class DevicesFacadeService {
 
   searchDevices(opts?: { force: boolean }): void {
     const body = this.getRequestBody();
+    const previous = this.lastRequestBody();
 
     const isSameRequest =
-      this.lastRequestBody !== null &&
-      JSON.stringify(this.lastRequestBody) === JSON.stringify(body);
+      previous !== null && JSON.stringify(previous) === JSON.stringify(body);
 
     if (isSameRequest && !opts?.force) {
       return;
     }
 
-    this.lastRequestBody = body;
+    this.lastRequestBody.set(body);
+    this.loadDevices(body);
+  }
 
-    this.isLoadingDevices.set(true);
-    this.devicesService
+  private loadDevices(body: TSearchDevicesRequest, silent = false): Subscription | undefined {
+    const session = this.session();
+    if (!session) return;
+    this.request?.unsubscribe();
+    const loading = silent ? this.isUpdatingSilently : this.isLoadingDevices;
+    loading.set(true);
+    this.request = this.devicesService
       .getAllDevices(body)
       .pipe(
         take(1),
-        finalize(() => this.isLoadingDevices.set(false)),
+        switchMap(response => {
+          const { items, totalItemsCount } = response.data;
+          const lastPage = Math.max(1, Math.ceil(totalItemsCount / body.pageSize));
+          if (session !== this.session() || items.length || body.pageNum <= lastPage) {
+            return of(response);
+          }
+          // A deletion or reassignment can remove the entire page. Retry at most once.
+          const corrected = { ...body, pageNum: lastPage };
+          const page = totalItemsCount ? this.devicesService.getAllDevices(corrected) : of(response);
+          return page.pipe(tap(() => {
+            if (session === this.session()) {
+              this.pageData.pageIndex = lastPage - 1;
+              this.lastRequestBody.set(corrected);
+            }
+          }));
+        }),
+        finalize(() => {
+          loading.set(false);
+          if (session === this.session()) this.loadFinished.next(this.pageData.pageIndex);
+        }),
       )
       .subscribe({
         next: (response) => {
+          if (session !== this.session()) return;
           this._data.set(response.data.items || []);
           this._totalItems.set(response.data.totalItemsCount || 0);
+          this.lastSuccess.set(Date.now());
         },
         error: (error) => {
+          if (session !== this.session() || silent) return;
+          this.lastRequestBody.set(null);
           console.error('Error fetching devices:', error);
           this._data.set([]);
+          this._totalItems.set(0);
         },
       });
+    return this.request;
   }
 
-  createDevice(data: TDeviceFormValue): void {
-    const body: TDeviceDTO = {
-      ...data,
-      groups: data.groups ? data.groups.map((groupId) => ({ id: groupId })) : [],
-    };
-
-    this.devicesService
-      .createDevice(body)
-      .pipe(take(1))
-      .subscribe(() => {
-        this.forceSearchDevices();
-        this.settingsFacadeService.fetchSettings().subscribe();
-        this.licenseService.refreshLicenses();
-      });
-  }
-
-  updateDevice(data: TDeviceFormValue, id: number, oldNumber: string | null = null): void {
-    const body: TDeviceDTO = {
-      ...data,
-      id,
-      oldNumber,
-      groups: data.groups ? data.groups.map((groupId) => ({ id: groupId })) : [],
-    };
-
-    this.devicesService
-      .updateDevice(body)
-      .pipe(take(1))
-      .subscribe(() => this.forceSearchDevices());
+  refreshDeviceCount(): void {
+    this.forceSearchDevices();
+    this.settingsFacadeService.fetchSettings().subscribe();
+    this.licenseService.refreshLicenses();
   }
 
   updateSearchData(term: string): void {
-    this.searchTerm = term;
+    this._searchTerm.set(term);
   }
 
-  resetLastRequest(): void {
-    this.lastRequestBody = null;
+  resetTable(): void {
+    this.pageData = { ...DEFAULT_PAGE };
+    this.sortData.set(null);
+    this.formData.set(null);
   }
 
   updateFormData(data: TOptional<TSearchDevicesFormValue>): void {
-    this.formData = data;
+    this.formData.set(data);
   }
 
   updatePage($event: PageEvent): void {
@@ -192,20 +219,13 @@ export class DevicesFacadeService {
   }
 
   updateSort($event: TTableSortState | null): void {
-    if (this.sortData === $event) {
+    if (this.sortData() === $event) {
       return;
     }
 
-    this.sortData = $event;
+    this.sortData.set($event);
+    this.resetPagination();
     this.searchDevices();
-  }
-
-  openDeleteDialog(ids: number[]): void {
-    this.dialog
-      .open(ConfirmDialog)
-      .afterClosed()
-      .pipe(take(1), filter(Boolean))
-      .subscribe(() => this.deleteSelectedDevices(ids));
   }
 
   deleteSelectedDevices(ids: number[], onDeleted?: () => void): void {
@@ -214,90 +234,74 @@ export class DevicesFacadeService {
       .pipe(take(1), filter(response => response.status === 'OK'))
       .subscribe(() => {
         onDeleted?.();
-        this.forceSearchDevices();
-        this.settingsFacadeService.fetchSettings().subscribe();
-        this.licenseService.refreshLicenses();
+        this.refreshDeviceCount();
       });
   }
 
   openSetGroupDialog(ids: number[]): void {
     this.dialog
-      .open(GroupBulkDialog)
+      .open(GroupBulkDialog, { data: ids })
       .afterClosed()
       .pipe(take(1), filter(Boolean))
-      .subscribe((result) => {
-        const body = {
-          ...result,
-          groups: result.groups.map((groupId: number) => ({ id: groupId })),
-          ids,
-        };
-        this.devicesService
-          .groupBulk(body)
-          .pipe(take(1))
-          .subscribe(() => this.forceSearchDevices());
-      });
+      .subscribe(() => this.forceSearchDevices());
   }
 
   openSetConfigurationDialog(ids: number[]): void {
     this.dialog
-      .open(ConfigurationBulkDialog)
+      .open(ConfigurationBulkDialog, { data: ids })
       .afterClosed()
       .pipe(take(1), filter(Boolean))
-      .subscribe((result) => {
-        const body = {
-          ...result,
-          ids,
-        };
-
-        this.devicesService
-          .configurationBulk(body)
-          .pipe(take(1))
-          .subscribe(() => this.forceSearchDevices());
-      });
+      .subscribe(() => this.forceSearchDevices());
   }
 
   resetPagination(): void {
     this.pageData.pageIndex = 0;
   }
 
-  silentUpdateDevices(): void {
-    const body = this.lastRequestBody || this.getRequestBody();
+  silentUpdateDevices(): Subscription | undefined {
+    if (this.request && !this.request.closed) return;
+    return this.loadDevices(this.lastRequestBody() ?? this.getRequestBody(), true);
+  }
 
-    this.isUpdatingSilently.set(true);
-
+  exportDevices(): void {
+    if (this.isExporting()) return;
+    const session = this.session();
+    if (!session) return;
+    this.isExporting.set(true);
+    const body = this.lastRequestBody() ?? this.getRequestBody();
     this.devicesService
-      .getAllDevices(body)
+      .exportDevices(body)
       .pipe(
         take(1),
-        finalize(() => {
-          this.isUpdatingSilently.set(false);
-        }),
+        finalize(() => this.isExporting.set(false)),
       )
       .subscribe({
-        next: (response) => {
-          this._data.set(response.data.items || []);
-          this._totalItems.set(response.data.totalItemsCount || 0);
+        next: (content) => {
+          if (session === this.session()) {
+            this.fileDownloadService.downloadArrayBuffer('devices.csv', content, 'text/csv;charset=utf-8');
+          }
         },
+        error: () => {},
       });
   }
 
   private forceSearchDevices(): void {
-    this.lastRequestBody = null;
-    this.searchDevices();
+    this.searchDevices({ force: true });
   }
 
   private getRequestBody(): TSearchDevicesRequest {
-    const sortBy = this.SORT_MAPPER[this.sortData?.sortBy || ''] ?? null;
-    const formData: TOptional<TSearchDevicesFormValue> = this.formData ?? {};
+    const sort = this.sortData();
+    const sortBy = this.SORT_MAPPER[sort?.sortBy || ''] ?? null;
+    const formData: TOptional<TSearchDevicesFormValue> = this.formData() ?? {};
     const { status, time, customTime, enrollmentDate, ...searchFields } = formData;
 
     const requestBody: TSearchDevicesRequest = {
       ...searchFields,
-      value: this.searchTerm ?? null,
+      value: this.searchTerm(),
       pageNum: this.pageData.pageIndex + 1,
       pageSize: this.pageData.pageSize,
       sortBy,
-      sortDir: this.sortData?.sortDir || 'asc',
+      sortDir: sort?.sortDir || 'asc',
       enrollmentDateFrom: enrollmentDate?.start
         ? new Date(enrollmentDate.start).toISOString()
         : null,

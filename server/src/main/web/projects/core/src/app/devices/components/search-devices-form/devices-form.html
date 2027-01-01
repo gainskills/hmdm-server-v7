@@ -1,6 +1,6 @@
 <form
   class="devices-form"
-  persistFormKey="devices-search-form"
+  [persistFormKey]="'devices-search-form:' + filterScope()"
   [formGroup]="devicesForm"
   [hmdmPersistForm]="devicesForm"
 >

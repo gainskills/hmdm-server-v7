@@ -2,6 +2,8 @@
   <messaging-message-form [formGroup]="formGroup"></messaging-message-form>
 
   <hmdm-dialog-common-buttons
+    [isSaveDisabled]="savePending()"
+    [isCancelDisabled]="savePending()"
     dialog-actions
     saveText="plugin.messaging.button.send"
     (cancel)="onCancel()"

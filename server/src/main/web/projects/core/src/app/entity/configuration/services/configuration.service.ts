@@ -38,7 +38,10 @@ export class ConfigurationService {
   getConfigurationsById(id: number): Observable<TConfigurationDTO> {
     return this.http
       .get<THttpResponse<TConfigurationDTO>>(`rest/private/configurations/${id}`)
-      .pipe(map((response) => response.data));
+      .pipe(map((response) => {
+        if (response.status !== 'OK' || !response.data) throw new Error(response.message || 'Failed to load configuration');
+        return response.data;
+      }));
   }
 
   getConfigurationsPerApp(applicationId: number): Observable<TAppConfigurationDTO[]> {
@@ -103,7 +106,10 @@ export class ConfigurationService {
       .get<
         THttpResponse<TApplicationDTO[]>
       >(`rest/private/configurations/applications/${configurationId}`)
-      .pipe(map((response) => response.data));
+      .pipe(map((response) => {
+        if (response.status !== 'OK' || !Array.isArray(response.data)) throw new Error(response.message || 'Failed to load applications');
+        return response.data;
+      }));
   }
 
   deleteConfiguration(id: number): Observable<void> {

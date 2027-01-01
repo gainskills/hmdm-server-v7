@@ -5,7 +5,7 @@ import { MatCardModule, TranslatePipe } from 'hmdm-ui-kit';
   selector: '__PLUGIN_ID__-settings',
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatCardModule, TranslatePipe],
 })
 export class Settings {}

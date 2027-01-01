@@ -6,7 +6,6 @@ import {
   Checkbox,
   MatAnchor,
   MatCardModule,
-  MatIconModule,
   Selector,
   TextInputComponent,
   TranslatePipe,
@@ -33,7 +32,6 @@ import { GeneralSettingsFacadeService } from '../../services/general-settings-fa
     MatDivider,
     ReactiveFormsModule,
     MatAnchor,
-    MatIconModule,
   ],
 })
 export class GeneralSettings extends BaseComponent {

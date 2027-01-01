@@ -1,13 +1,16 @@
 import {
-  AfterViewInit,
+  afterRenderEffect,
   Component,
   computed,
   effect,
   inject,
+  linkedSignal,
+  NgZone,
   OnDestroy,
   OnInit,
   signal,
   TemplateRef,
+  untracked,
   ViewChild,
   WritableSignal,
   ChangeDetectionStrategy,
@@ -32,9 +35,10 @@ import {
   TTableConfig,
   TTableSortState,
 } from 'hmdm-ui-kit';
-import { debounceTime, distinctUntilChanged, filter, interval, take } from 'rxjs';
+import { debounceTime, filter, fromEvent, Subscription, take } from 'rxjs';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { SettingsFacadeService } from '../../../shared/services/settings-facade.service';
+import { UserStateService } from '../../../shared/services/user-state.service';
 import { DevicesFormDialog } from '../../components/devices-form-dialog/devices-form-dialog';
 import { DevicesForm } from '../../components/search-devices-form/devices-form';
 import { DeviceTableConfig } from '../../configuration/devices-table.config';
@@ -42,6 +46,8 @@ import { DevicesFacadeService } from '../../services/devices-facade.service';
 import { TDevice } from '../../types/device.type';
 import { LicenseService } from '../../../auth/services/license.service';
 import { DeviceLicenseAlertDialog } from '../../components/device-license-alert-dialog/device-license-alert-dialog';
+
+const REFRESH_MS = 120_000;
 
 @Component({
   selector: 'core-devices',
@@ -65,11 +71,15 @@ import { DeviceLicenseAlertDialog } from '../../components/device-license-alert-
     MatProgressSpinner,
   ],
 })
-export class Devices extends BaseComponent implements OnInit, OnDestroy, AfterViewInit {
+export class Devices extends BaseComponent implements OnInit, OnDestroy {
   @ViewChild('table') table!: Table<TDevice>;
   @ViewChild('filtersTemplate', { read: TemplateRef }) filtersTemplate!: TemplateRef<any>;
 
   private readonly devicesFacadeService = inject(DevicesFacadeService);
+  private readonly zone = inject(NgZone);
+  private readonly session = inject(UserStateService).session;
+  private refreshTimer?: number;
+  private refreshRequest?: Subscription;
   private readonly deviceTableConfig = inject(DeviceTableConfig);
   private readonly dialog = inject(MatDialog);
   private readonly settingsFacadeService = inject(SettingsFacadeService);
@@ -79,13 +89,20 @@ export class Devices extends BaseComponent implements OnInit, OnDestroy, AfterVi
   isSearchMenuOpen: WritableSignal<boolean> = signal<boolean>(false);
   tableConfig: TTableConfig = this.deviceTableConfig.getConfig();
   tableData = this.devicesFacadeService.data;
+  readonly activeSort = this.devicesFacadeService.activeSort;
   selectedDevices: WritableSignal<TDevice[]> = signal<TDevice[]>([]);
   totalItems = this.devicesFacadeService.totalItems;
-  tableSearchControl = new FormControl<string>('');
-  activeFiltersCnt: WritableSignal<number> = signal<number>(0);
+  // Persistence directives read storage only on init. Remount both controls per session.
+  readonly searchControls = computed(() => {
+    const session = this.session();
+    const scope = this.devicesFacadeService.filterScope();
+    return session && scope ? [{ session, scope, control: new FormControl<string>('') }] : [];
+  });
+  readonly activeFiltersCnt = linkedSignal({ source: this.session, computation: () => 0 });
   isLoadingDevices = this.devicesFacadeService.isLoadingDevices;
   isLoadingSettings = this.devicesFacadeService.isLoadingSettings;
   isUpdatingSilently = this.devicesFacadeService.isUpdatingSilently;
+  isExporting = this.devicesFacadeService.isExporting;
 
   isDeviceLimitReached = computed(() => {
     const s = this.settingsFacadeService.settings();
@@ -107,9 +124,41 @@ export class Devices extends BaseComponent implements OnInit, OnDestroy, AfterVi
   constructor() {
     super();
 
+    // Persistence directives restore both controls during rendering, including on customer changes.
+    afterRenderEffect((onCleanup) => {
+      const current = this.searchControls()[0];
+      if (!current) return;
+      untracked(() => this.onSearchClick());
+      const search = current.control.valueChanges
+        .pipe(debounceTime(1000))
+        .subscribe(value => {
+          if (current.session !== this.session() || (value || '') === this.devicesFacadeService.searchTerm()) return;
+          this.onSearchClick();
+        });
+      const visibility = this.zone.runOutsideAngular(() =>
+        fromEvent(document, 'visibilitychange').subscribe(() => {
+          const last = this.devicesFacadeService.lastSuccessfulLoad();
+          this.scheduleRefresh(last === null ? 0 : last + REFRESH_MS - Date.now());
+        }),
+      );
+      onCleanup(() => {
+        search.unsubscribe();
+        visibility.unsubscribe();
+        clearTimeout(this.refreshTimer);
+      });
+    });
+
     effect(() => {
-      const deviceSettings = this.devicesFacadeService.deviceSettings();
-      if (deviceSettings) {
+      const rows = this.tableData();
+      const selection = this.table?.selection;
+      if (!selection?.hasValue()) return;
+      const ids = new Set(selection.selected.map((row) => row.id));
+      selection.setSelection(...rows.filter((row) => row.id != null && ids.has(row.id)));
+    });
+
+    effect(() => {
+      // Rebuild on session change even before the new role's column settings arrive.
+      if (this.session()) {
         this.tableConfig = this.deviceTableConfig.getConfig();
       }
     });
@@ -120,23 +169,28 @@ export class Devices extends BaseComponent implements OnInit, OnDestroy, AfterVi
       this.licenseService.getPluginLicenseKey().subscribe({ error: () => {} });
     }
 
-    this.devicesFacadeService.resetLastRequest();
+    this.devicesFacadeService.resetTable();
 
-    this.tableSearchControl.valueChanges
-      .pipe(this.untilDestroyed(), debounceTime(1000), distinctUntilChanged())
-      .subscribe(() => {
-        this.devicesFacadeService.updateSearchData(this.tableSearchControl.value || '');
-        this.onSearchClick();
-      });
-
-    interval(60_000)
+    this.devicesFacadeService.loadFinished$
       .pipe(this.untilDestroyed())
-      .subscribe(() => this.devicesFacadeService.silentUpdateDevices());
+      .subscribe(pageIndex => {
+        this.table?.currentPageIndex.set(pageIndex);
+        this.scheduleRefresh(REFRESH_MS);
+      });
   }
 
-  ngAfterViewInit(): void {
-    this.devicesFacadeService.updateSearchData(this.tableSearchControl.value || '');
-    this.searchDevices();
+  private scheduleRefresh(delay: number): void {
+    clearTimeout(this.refreshTimer);
+    const session = this.session();
+    if (!session || document.hidden) return;
+    this.zone.runOutsideAngular(() => {
+      this.refreshTimer = window.setTimeout(() => {
+        if (document.hidden || session !== this.session() || this.isUpdatingSilently()) return;
+        this.zone.run(() => {
+          this.refreshRequest = this.devicesFacadeService.silentUpdateDevices();
+        });
+      }, Math.max(0, delay));
+    });
   }
 
   onTableSortChange($event: TTableSortState | null): void {
@@ -160,9 +214,15 @@ export class Devices extends BaseComponent implements OnInit, OnDestroy, AfterVi
   }
 
   onSearchClick(): void {
-    this.table.resetPagination();
+    this.table?.selection.clear();
+    this.table?.resetPagination();
     this.devicesFacadeService.resetPagination();
-    this.searchDevices();
+    this.devicesFacadeService.updateSearchData(this.searchControls()[0]?.control.value || '');
+    this.devicesFacadeService.searchDevices({ force: true });
+  }
+
+  onExportClick(): void {
+    this.devicesFacadeService.exportDevices();
   }
 
   onAddClick(): void {
@@ -188,9 +248,7 @@ export class Devices extends BaseComponent implements OnInit, OnDestroy, AfterVi
       })
       .afterClosed()
       .pipe(take(1), filter(Boolean))
-      .subscribe((result) => {
-        this.devicesFacadeService.createDevice(result);
-      });
+      .subscribe(() => this.devicesFacadeService.refreshDeviceCount());
   }
 
   onSetConfigurationClick(): void {
@@ -238,15 +296,12 @@ export class Devices extends BaseComponent implements OnInit, OnDestroy, AfterVi
 
   override ngOnDestroy(): void {
     super.ngOnDestroy();
+    this.refreshRequest?.unsubscribe();
   }
 
   private getSelectedDeviceIds(): number[] {
     return this.selectedDevices()
       .map((device) => device.id)
       .filter((id): id is number => id !== undefined);
-  }
-
-  private searchDevices(): void {
-    this.devicesFacadeService.searchDevices();
   }
 }

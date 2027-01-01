@@ -3,6 +3,7 @@
   "breadcrumb.plugin.messaging.main": "Сообщения",
   "plugin.messaging.settings.title": "Настройки плагина \"Сообщения\"",
   "plugin.messaging.settings.message.purge.period": "Удалить сообщения старше чем (дней)",
+  "plugin.messaging.settings.message.purge.confirm": "Удалить сообщения старше {{days}} дн.?",
   "plugin.messaging.settings.message.purge.button": "Удалить",
   "plugin.messaging.settings.message.purge.success": "Старые сообщения были удалены",
   "format.date.plugin.messaging.createTime": "dd/MM/yyyy HH:mm:ss",

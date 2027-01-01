@@ -17,10 +17,11 @@ import {
   MatDivider,
   MatIconModule,
   MatTabsModule,
+  PersistFormDirective,
   SearchContainer,
   TranslatePipe,
 } from 'hmdm-ui-kit';
-import { debounceTime, distinctUntilChanged, tap } from 'rxjs';
+import { debounce, distinctUntilChanged, merge, of, startWith, Subject, tap, timer } from 'rxjs';
 import { SearchMessagesFormConfig } from '../../config/search-messages-form.config';
 import { PushDialogService } from '../../services/push-dialog.service';
 import { PushFacadeService } from '../../services/push-facade.service';
@@ -39,6 +40,7 @@ import { SearchForm } from '../search-form/search-form';
     MatCardModule,
     LoaderDirective,
     SearchContainer,
+    PersistFormDirective,
     MatDivider,
     MatIconModule,
     MessagesTable,
@@ -58,21 +60,24 @@ export class Messages extends BaseComponent implements OnInit {
   isLoadingMessages = this.pushFacadeService.isLoadingMessages;
   formGroup = this.searchMessagesFormConfig.getFormGroup();
   activeFiltersCount: WritableSignal<number> = signal(0);
+  readonly searchNow = new Subject<void>();
 
   ngOnInit(): void {
     if (this.activatedRoute.snapshot.queryParams['deviceNumber']) {
       const value = this.activatedRoute.snapshot.queryParams['deviceNumber'];
 
-      setTimeout(() => {
-        this.formGroup.patchValue({
-          deviceFilter: value,
+      timer(0)
+        .pipe(this.untilDestroyed())
+        .subscribe(() => {
+          this.formGroup.patchValue({
+            deviceFilter: value,
+          });
         });
-      });
     }
 
-    this.formGroup.valueChanges
+    merge(this.formGroup.valueChanges, this.tableSearchControl.valueChanges.pipe(distinctUntilChanged()), this.searchNow)
       .pipe(
-        this.untilDestroyed(),
+        startWith(null),
         tap(() => {
           let cnt = 0;
 
@@ -88,18 +93,12 @@ export class Messages extends BaseComponent implements OnInit {
 
           this.activeFiltersCount.set(cnt);
         }),
-        debounceTime(300),
+        debounce(change => change === undefined ? of(0) : timer(300)),
+        this.untilDestroyed(),
       )
       .subscribe(() => {
         this.table?.resetPagination();
-        this.pushFacadeService.setFormData(this.formGroup.getRawValue());
-      });
-
-    this.tableSearchControl.valueChanges
-      .pipe(this.untilDestroyed(), debounceTime(300), distinctUntilChanged())
-      .subscribe(() => {
-        this.table?.resetPagination();
-        this.pushFacadeService.setSearchTerm(this.tableSearchControl.value);
+        this.pushFacadeService.setFilters(this.formGroup.getRawValue(), this.tableSearchControl.value);
       });
   }
 

@@ -1,6 +1,6 @@
-import { Component, inject, OnInit, Signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, effect, inject, OnInit, Signal, ChangeDetectionStrategy } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { MatAnchor, MatButton } from '@angular/material/button';
+import { MatButtonModule } from '@angular/material/button';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BaseComponent, RebrandingService, TextInputComponent, TranslatePipe } from 'hmdm-ui-kit';
 import { TAuthConfig } from '../../../shared/types/auth-config.type';
@@ -8,6 +8,7 @@ import { AuthService } from '../../../shared/services/auth.service';
 import { SignInFormConfig } from '../../configuration/sign-in-form.config';
 import { TwoFactor } from '../two-factor/two-factor';
 import { OnboardingService } from '../../../onboarding/services/onboarding.service';
+import { finalize } from 'rxjs';
 
 @Component({
   selector: 'core-sign-in',
@@ -17,11 +18,10 @@ import { OnboardingService } from '../../../onboarding/services/onboarding.servi
   imports: [
     TextInputComponent,
     RouterLink,
-    MatAnchor,
     ReactiveFormsModule,
     TranslatePipe,
     TwoFactor,
-    MatButton,
+    MatButtonModule,
   ],
 })
 export class SignIn extends BaseComponent implements OnInit {
@@ -37,15 +37,40 @@ export class SignIn extends BaseComponent implements OnInit {
   authOptions: Signal<TAuthConfig | null> = this.authService.authOptions;
   public showTwoFactorInput = false;
   public isSetupFlow = false;
+  isSubmitting = false;
+  isOptionsLoading = false;
+  optionsLoadFailed = false;
+  mfaExpired = false;
+
+  constructor() {
+    super();
+    effect(() => {
+      if (!this.authService.twoFactorPending() && !this.authService.currentUser() && this.showTwoFactorInput) {
+        this.showTwoFactorInput = false;
+        this.mfaExpired = true;
+      }
+    });
+  }
 
   ngOnInit(): void {
-    this.authService.loadAuthOptions().pipe(this.untilDestroyed()).subscribe();
+    this.loadOptions();
+  }
+
+  loadOptions(): void {
+    if (this.isOptionsLoading) return;
+    this.isOptionsLoading = true;
+    this.optionsLoadFailed = false;
+    this.authService.loadAuthOptions().pipe(this.untilDestroyed(), finalize(() => this.isOptionsLoading = false))
+      .subscribe({ error: () => this.optionsLoadFailed = true });
   }
 
   onSignIn() {
-    if (this.formGroup.invalid) return;
+    if (this.formGroup.invalid || this.isSubmitting || this.isOptionsLoading || this.optionsLoadFailed || !this.authOptions()) return;
+    this.isSubmitting = true;
+    this.mfaExpired = false;
 
-    this.authService.signIn(this.formGroup.getRawValue()).subscribe((result) => {
+    this.authService.signIn(this.formGroup.getRawValue())
+      .pipe(this.untilDestroyed(), finalize(() => this.isSubmitting = false)).subscribe({ next: (result) => {
       if (!result) return;
 
       if (result.flow === 'DIRECT') {
@@ -54,11 +79,14 @@ export class SignIn extends BaseComponent implements OnInit {
         this.isSetupFlow = result.flow === 'SETUP';
         this.showTwoFactorInput = true;
       }
-    });
+    }, error: () => {} });
   }
 
   onTwoFactorSuccess() {
-    this.navigateToHome();
+    if (this.authService.currentUser()) {
+      this.showTwoFactorInput = false;
+      this.navigateToHome();
+    }
   }
 
   private navigateToHome() {

@@ -3,6 +3,7 @@
   "breadcrumb.plugin.push.main": "Push-сообщения",
   "plugin.push.settings.title": "Настройки плагина \"Push\"",
   "plugin.push.settings.message.purge.period": "Удалить Push-сообщения старше (дней)",
+  "plugin.push.settings.message.purge.confirm": "Удалить сообщения старше {{days}} дн.?",
   "plugin.push.settings.message.purge.button": "Очистить",
   "plugin.push.settings.message.purge.success": "Старые Push-сообщения были удалены",
   "format.date.plugin.push.createTime": "dd/MM/yyyy HH:mm:ss",

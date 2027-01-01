@@ -1,27 +1,20 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, signal, WritableSignal, ChangeDetectionStrategy } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { BaseCellRenderer } from '../../base/base-cell-renderer';
+
+export const HMDM_DATETIME_FORMAT = 'MMM/dd/yy, HH:mm:ss';
+export const HMDM_DATE_FORMAT = 'MMM/dd/yy';
 
 @Component({
   selector: 'hmdm-datetime-cell',
   templateUrl: './datetime-cell.html',
   styleUrl: './datetime-cell.css',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DatePipe, TranslatePipe],
 })
-export class DatetimeCell extends BaseCellRenderer implements OnInit {
-  date: WritableSignal<Date | null> = signal(null);
-
+export class DatetimeCell extends BaseCellRenderer {
   get timeFormat(): string {
-    return this.params().provided.timeFormat || 'short';
-  }
-
-  ngOnInit(): void {
-    const value = this.params().value;
-
-    if (typeof value === 'number') {
-      this.date.set(new Date(value));
-    }
+    return this.params().provided?.timeFormat || HMDM_DATETIME_FORMAT;
   }
 }

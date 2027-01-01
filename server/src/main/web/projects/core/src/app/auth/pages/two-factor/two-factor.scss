@@ -1,11 +1,13 @@
 .two-factor-container {
   display: flex;
   flex-direction: column;
+  gap: 12px;
 }
 
 .auth-buttons {
   display: flex;
   justify-content: flex-end;
+  margin-top: 4px;
 }
 
 .auth-input-wrapper {
@@ -14,23 +16,31 @@
 
 .auth-title {
   text-align: center;
-  margin-bottom: 24px;
+  text-wrap: balance;
+  margin: 0 0 8px;
+  font-size: var(--hmdm-text-xl, 1.25rem);
+  font-weight: 600;
+  line-height: var(--hmdm-leading-tight, 1.3);
 }
 
 .qr {
-  width: 300px;
-  height: 300px;
-  margin: 0 0 24px;
+  width: min(300px, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0;
   align-self: center;
 }
 
 .qr-desc {
   max-width: 400px;
-  font-size: 12px;
-  margin-bottom: 8px;
+  font-size: var(--hmdm-text-xs, 0.75rem);
+  line-height: var(--hmdm-leading-normal, 1.45);
+  color: var(--hmdm-ink-muted, #5a6f7b);
 }
 
 .input-title {
+  font-size: var(--hmdm-text-base, 0.875rem);
   font-weight: 500;
-  margin-bottom: 4px;
+  line-height: var(--hmdm-leading-tight, 1.3);
+  margin: 0;
 }

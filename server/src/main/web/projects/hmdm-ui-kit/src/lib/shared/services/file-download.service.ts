@@ -1,3 +1,8 @@
+import { Injectable } from '@angular/core';
+
+@Injectable({
+  providedIn: 'root',
+})
 export class FileDownloadService {
   downloadTextFile(filename: string, content: string): void {
     this.downloadFile(filename, content, 'text/plain');
@@ -23,6 +28,6 @@ export class FileDownloadService {
     a.href = url;
     a.download = filename;
     a.click();
-    window.URL.revokeObjectURL(url);
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
   }
 }

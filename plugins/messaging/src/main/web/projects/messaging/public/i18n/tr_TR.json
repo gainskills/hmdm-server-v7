@@ -3,6 +3,7 @@
 	"breadcrumb.plugin.messaging.main": "Mesajlar",
 	"plugin.messaging.settings.title": "\"Mesajlaşma\" eklentisinin ayarları",
 	"plugin.messaging.settings.message.purge.period": "(gün)den eski mesajları temizle",
+	"plugin.messaging.settings.message.purge.confirm": "{{days}} günden eski mesajlar silinsin mi?",
 	"plugin.messaging.settings.message.purge.button": "Temizle",
 	"plugin.messaging.settings.message.purge.success": "Eski mesajlar silindi",
 	"format.date.plugin.messaging.createTime": "dd/MM/yyyy HH:mm:ss",

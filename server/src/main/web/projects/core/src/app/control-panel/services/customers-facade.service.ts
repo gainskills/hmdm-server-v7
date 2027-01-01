@@ -3,7 +3,7 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { PageEvent } from '@angular/material/paginator';
 import { Router } from '@angular/router';
 import { ConfirmDialog, InformDialog, TTableSortState } from 'hmdm-ui-kit';
-import { filter, finalize, switchMap, take, takeUntil } from 'rxjs';
+import { defer, filter, finalize, switchMap, take, takeUntil } from 'rxjs';
 import { CustomerService } from '../../entity/customer/services/customer.service';
 import { TCustomerDTO } from '../../entity/customer/types/customer-dto.type';
 import { TCustomerSearchRequest } from '../../entity/customer/types/customer-search-request.type';
@@ -207,9 +207,12 @@ export class CustomersFacadeService {
       .pipe(
         take(1),
         filter(Boolean),
-        switchMap(() => this.customerService.impersonate(id)),
-        switchMap(() => this.authService.init()),
+        switchMap(() => defer(() => {
+          const isCurrent = this.authService.beginIdentityTransition();
+          return this.customerService.impersonate(id).pipe(filter(isCurrent));
+        })),
         switchMap(() => this.authService.getCurrentUser()),
+        switchMap(() => this.authService.init()),
         take(1),
       )
       .subscribe(() => {

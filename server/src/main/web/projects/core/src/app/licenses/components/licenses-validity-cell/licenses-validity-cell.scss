@@ -7,7 +7,7 @@
   justify-content: center;
 
   mat-icon.expiring {
-    color: #ED554DFF;
+    color: var(--hmdm-danger, #c93b3b);
   }
 
   @include mat.icon-button-overrides(

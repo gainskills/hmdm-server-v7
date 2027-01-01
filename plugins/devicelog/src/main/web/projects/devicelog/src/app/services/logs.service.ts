@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { THttpPageableResponse } from 'hmdm-ui-kit';
-import { map, Observable } from 'rxjs';
+import { filter, map, Observable } from 'rxjs';
 import { TLogsDTO } from '../types/logs-dto.type';
 import { TSearchRequestBody } from '../types/search-logs-request.type';
 
@@ -17,10 +17,8 @@ export class LogsService {
         THttpPageableResponse<TLogsDTO>
       >('rest/private/plugin-devicelog/search', body)
       .pipe(
-        map((response) => ({
-          items: response.data.items,
-          totalItemsCount: response.data.totalItemsCount,
-        })),
+        filter(response => response?.status === 'OK'),
+        map(response => response.data),
       );
   }
 

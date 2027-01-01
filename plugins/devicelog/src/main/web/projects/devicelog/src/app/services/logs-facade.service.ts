@@ -1,6 +1,7 @@
-import { inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DestroyRef, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
 import { FileDownloadService, PageEvent } from 'hmdm-ui-kit';
-import { finalize, take } from 'rxjs';
+import { finalize, Subscription, take } from 'rxjs';
 import { TLogsDTO } from '../types/logs-dto.type';
 import { TSearchLogsFormValue } from '../types/search-logs-form.type';
 import { TSearchRequestBody } from '../types/search-logs-request.type';
@@ -10,6 +11,8 @@ import { LogsService } from './logs.service';
   providedIn: 'root',
 })
 export class LogsFacadeService {
+  private readonly destroyRef = inject(DestroyRef);
+  private request?: Subscription;
   private readonly logsService = inject(LogsService);
   private readonly fileDownloadService = inject(FileDownloadService);
   private readonly _logs: WritableSignal<TLogsDTO[]> = signal([]);
@@ -18,68 +21,44 @@ export class LogsFacadeService {
   private searchTerm: string = '';
   private formData: TSearchLogsFormValue | null = null;
   private pageData: PageEvent = { pageIndex: 0, pageSize: 50, length: 0 };
-  private lastRequestBody: TSearchRequestBody | null = null;
 
   readonly isLoadingMessages: WritableSignal<boolean> = signal(false);
   readonly isUpdatingSilently: WritableSignal<boolean> = signal(false);
   readonly logs: Signal<TLogsDTO[]> = this._logs.asReadonly();
   readonly totalItemsCount: Signal<number> = this._totalItemsCount.asReadonly();
 
-  constructor() {
-    this.searchLogs();
-  }
-
-  setSearchTerm(term: string): void {
-    this.searchTerm = term;
-    this.pageData = { pageIndex: 0, pageSize: this.pageData.pageSize, length: 0 };
-    this.searchLogs();
-  }
-
-  setFormData(formData: TSearchLogsFormValue): void {
+  setFilters(formData: TSearchLogsFormValue, term: string): void {
     this.formData = formData;
-    this.pageData = { pageIndex: 0, pageSize: this.pageData.pageSize, length: 0 };
+    this.searchTerm = term;
+    this.pageData = { ...this.pageData, pageIndex: 0 };
     this.searchLogs();
   }
 
-  searchLogs(): void {
-    this.isLoadingMessages.set(true);
+  searchLogs(silent = false): void {
+    if (silent && this.request && !this.request.closed) return;
+    this.request?.unsubscribe();
+    const loading = silent ? this.isUpdatingSilently : this.isLoadingMessages;
+    loading.set(true);
 
-    const body = this.getRequestBody();
-
-    this.lastRequestBody = body;
-
-    this.logsService
-      .search(body)
+    this.request = this.logsService
+      .search(this.getRequestBody())
       .pipe(
         take(1),
-        finalize(() => this.isLoadingMessages.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => loading.set(false)),
       )
-      .subscribe((response) => {
-        this._logs.set(response.items);
-        this._totalItemsCount.set(response.totalItemsCount);
+      .subscribe({
+        next: (response) => {
+          this._logs.set(response.items);
+          this._totalItemsCount.set(response.totalItemsCount);
+        },
+        error: () => {},
       });
   }
 
   updatePage($event: PageEvent): void {
     this.pageData = $event;
     this.searchLogs();
-  }
-
-  silentUpdateLogs(): void {
-    const body = this.lastRequestBody ?? this.getRequestBody();
-
-    this.isUpdatingSilently.set(true);
-
-    this.logsService
-      .search(body)
-      .pipe(
-        take(1),
-        finalize(() => this.isUpdatingSilently.set(false)),
-      )
-      .subscribe((response) => {
-        this._logs.set(response.items);
-        this._totalItemsCount.set(response.totalItemsCount);
-      });
   }
 
   exportLogs(): void {

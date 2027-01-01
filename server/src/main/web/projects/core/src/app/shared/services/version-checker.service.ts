@@ -50,7 +50,6 @@ export class VersionCheckerService {
             if (res?.version && this.version !== res?.version && !this.userPreventedReload) {
               this.version = res.version;
               this.clearCache();
-              sessionStorage.clear();
               this.ngZone.run(() => this.showPopup());
             }
           }),
@@ -78,6 +77,7 @@ export class VersionCheckerService {
         filter(Boolean),
       )
       .subscribe(() => {
+        sessionStorage.clear();
         window.location.reload();
       });
   }
@@ -95,14 +95,17 @@ export class VersionCheckerService {
     if (!this.swUpdate.isEnabled) {
       return;
     }
-    this.swUpdate.checkForUpdate().then(() => {
-      if ('caches' in window) {
-        caches.keys().then((cacheNames: string[]) => {
-          cacheNames.forEach((cacheName: string) => {
-            caches.delete(cacheName);
+    this.swUpdate
+      .checkForUpdate()
+      .then(() => {
+        if ('caches' in window) {
+          caches.keys().then((cacheNames: string[]) => {
+            cacheNames.forEach((cacheName: string) => {
+              caches.delete(cacheName);
+            });
           });
-        });
-      }
-    });
+        }
+      })
+      .catch(() => {});
   }
 }

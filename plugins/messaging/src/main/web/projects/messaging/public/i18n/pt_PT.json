@@ -3,6 +3,7 @@
   "breadcrumb.plugin.messaging.main": "Notificações",
   "plugin.messaging.settings.title": "Configurações do plugin de \"Notificações\"",
   "plugin.messaging.settings.message.purge.period": "Remover mensagens antigas a partir de (dias)",
+  "plugin.messaging.settings.message.purge.confirm": "Eliminar mensagens com mais de {{days}} dias?",
   "plugin.messaging.settings.message.purge.button": "Remover",
   "plugin.messaging.settings.message.purge.success": "Mensagens Antigas Removidas",
   "format.date.plugin.messaging.createTime": "dd/MM/yyyy HH:mm:ss",

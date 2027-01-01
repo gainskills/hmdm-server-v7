@@ -1,4 +1,10 @@
 {
+  "button.retry": "Riprova",
+  "auth.options.failed": "Impossibile caricare le impostazioni di accesso. Riprova prima di accedere.",
+  "auth.mfa.expired": "La sessione di verifica è terminata. Accedi di nuovo per continuare.",
+  "auth.mfa.qr.failed": "Impossibile caricare il codice QR di registrazione. Riprova o torna all’accesso.",
+  "auth.reset.invalid": "Questo collegamento non è valido o è scaduto. Richiedine uno nuovo.",
+  "auth.reset.failed": "Impossibile caricare le impostazioni di reimpostazione. Riprova o torna all’accesso.",
   "ui.notset": "(non impostato)",
 
   "cache.messageOutdated": "Stai utilizzando una versione obsoleta dell'applicazione - ricarica la pagina per evitare problemi operativi.",
@@ -319,6 +325,9 @@
   "table.filtering.no.selected.group": "Nessun gruppo selezionato",
   "table.filtering.no.selected.permission": "Nessuna autorizzazione selezionata",
   "table.empty": "Nessun dato disponibile",
+  "table.select.all": "Seleziona tutte le righe",
+  "table.select.row": "Seleziona la riga {{number}}",
+  "table.sort.by": "Ordina per {{column}}",
 
   "success.admin.created": "Account amministratore creato:\n {{adminCredentials}}",
   "dialog.admin.credentials.title": "Account amministratore creato",
@@ -854,6 +863,7 @@
   "form.two.factor.auth.title": "Autenticazione a due fattori",
   "form.two.factor.auth.hint": "Per completare la registrazione, installa l'app Authenticator sul tuo dispositivo mobile, scansiona il codice QR, genera e inserisci il codice di verifica.",
   "form.two.factor.auth.code.invalid": "Il codice di verifica non è valido!",
+  "form.two.factor.auth.retry.later": "La verifica è temporaneamente limitata. Attendi fino a cinque minuti, poi accedi e riprova.",
   "form.two.factor.auth.code": "Codice di verifica",
   "form.two.factor.auth.code.hint": "Codice a 6 cifre dall'app di autenticazione",
   "form.two.factor.auth.code.error": "Il codice deve essere un numero a 6 cifre",
@@ -1045,6 +1055,7 @@
   "menu.panel.master": "Pannello principale",
   "menu.panel.main": "Pannello principale",
   "menu.logout": "Disconnetti",
+  "error.logout.unconfirmed": "Il server non è riuscito a confermare la disconnessione. Cancella i dati del sito prima di lasciare un dispositivo condiviso.",
   "menu.functions": "Funzioni",
   "menu.settings": "Impostazioni",
   "menu.show.hints": "Mostra suggerimenti",

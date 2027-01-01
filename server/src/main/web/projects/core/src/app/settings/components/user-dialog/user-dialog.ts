@@ -1,5 +1,11 @@
 import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { DialogBase, DialogCommonButtons, DialogTemplate, MAT_DIALOG_DATA } from 'hmdm-ui-kit';
+import {
+  DialogBase,
+  DialogCommonButtons,
+  DialogTemplate,
+  MAT_DIALOG_DATA,
+  TranslatePipe,
+} from 'hmdm-ui-kit';
 import { UserFormConfig } from '../../configuration/user-form.config';
 import { UserForm } from '../user-form/user-form';
 
@@ -8,12 +14,13 @@ import { UserForm } from '../user-form/user-form';
   templateUrl: './user-dialog.html',
   styleUrl: './user-dialog.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [DialogTemplate, UserForm, DialogCommonButtons],
+  imports: [DialogTemplate, UserForm, DialogCommonButtons, TranslatePipe],
 })
 export class UserDialog extends DialogBase implements OnInit {
-  private readonly data = inject(MAT_DIALOG_DATA);
+  private readonly data = inject(MAT_DIALOG_DATA, { optional: true });
   private readonly userFormConfig = inject(UserFormConfig);
 
+  readonly userName: string = this.data?.user?.name || this.data?.user?.login || '';
   formGroup = this.userFormConfig.getFormGroup(!!this.data?.user);
 
   ngOnInit(): void {

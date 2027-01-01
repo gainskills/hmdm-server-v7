@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
   InputSignal,
@@ -10,7 +11,7 @@ import {
   Signal,
   ChangeDetectionStrategy,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -48,6 +49,7 @@ export class CustomerForm implements OnInit {
   formChange: OutputEmitterRef<TCustomerFormValue> = output();
 
   private readonly customerFormConfig = inject(CustomerFormConfig);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly configurationService = inject(ConfigurationService);
 
   formGroup = this.customerFormConfig.getFormGroup();
@@ -114,18 +116,20 @@ export class CustomerForm implements OnInit {
     }
 
     if (this.isNew()) {
-      this.formGroup.controls.configurationIds.valueChanges.subscribe((ids) => {
-        const currentId = this.formGroup.controls.deviceConfigurationId.value;
-        if (currentId !== null && !ids.includes(currentId)) {
-          this.formGroup.controls.deviceConfigurationId.setValue(null);
-        }
-      });
+      this.formGroup.controls.configurationIds.valueChanges
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((ids) => {
+          const currentId = this.formGroup.controls.deviceConfigurationId.value;
+          if (currentId !== null && !ids.includes(currentId)) {
+            this.formGroup.controls.deviceConfigurationId.setValue(null);
+          }
+        });
     } else {
       this.formGroup.controls.prefix.disable();
       this.formGroup.controls.deviceConfigurationId.disable();
     }
 
-    this.formGroup.valueChanges.subscribe(() => {
+    this.formGroup.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.formChange.emit(this.formGroup.getRawValue());
     });
   }

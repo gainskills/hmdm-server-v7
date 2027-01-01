@@ -41,5 +41,8 @@
   "table.heading.plugin.audit.ipAddress": "Endereço de IP",
   "table.heading.plugin.audit.action": "Ação",
   "table.heading.plugin.audit.payload": "Payload",
-  "notfound.common.plugin.audit.logs": "Nenhum registro encontrado. Tente uma busca diferente."
+  "notfound.common.plugin.audit.logs": "Nenhum registro encontrado. Tente uma busca diferente.",
+  "table.heading.plugin.audit.result": "Resultado",
+  "plugin.audit.result.success": "Sucesso",
+  "plugin.audit.result.error": "Erro"
 }

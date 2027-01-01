@@ -41,5 +41,8 @@
   "table.heading.plugin.audit.ipAddress": "Adresse IP",
   "table.heading.plugin.audit.action": "Action",
   "table.heading.plugin.audit.payload": "Charge utile",
-  "notfound.common.plugin.audit.logs": "Aucun enregistrement du journal d'audit trouvé. Essayez une autre requête."
+  "notfound.common.plugin.audit.logs": "Aucun enregistrement du journal d'audit trouvé. Essayez une autre requête.",
+  "table.heading.plugin.audit.result": "Résultat",
+  "plugin.audit.result.success": "Succès",
+  "plugin.audit.result.error": "Erreur"
 }

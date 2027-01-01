@@ -1,5 +1,5 @@
-import { computed, inject, Injectable, signal, Signal, WritableSignal } from '@angular/core';
-import { finalize, take } from 'rxjs';
+import { computed, inject, Injectable, linkedSignal, signal, Signal, WritableSignal } from '@angular/core';
+import { finalize, Subscription, take } from 'rxjs';
 import { ApplicationService } from '../../entity/application/services/application.service';
 import { TApplicationDTO } from '../../entity/application/types/application-dto.type';
 import { TApplicationsSearchFormValue } from '../types/applications-search-form.type';
@@ -11,11 +11,19 @@ export class ApplicationFacadeService {
   private readonly applicationService: ApplicationService = inject(ApplicationService);
   private readonly userStateService = inject(UserStateService);
   private readonly settingsFacadeService = inject(SettingsFacadeService);
+  private readonly session = this.userStateService.session;
+  private request?: Subscription;
 
-  private _applications: WritableSignal<TApplicationDTO[]> = signal([]);
-  private searchTerm: string = '';
+  private readonly _applications = linkedSignal({
+    source: this.session,
+    computation: (): TApplicationDTO[] => [],
+  });
+  private readonly searchTerm = linkedSignal({ source: this.session, computation: () => '' });
 
-  private readonly _formData = signal<TApplicationsSearchFormValue | null>(null);
+  private readonly _formData = linkedSignal({
+    source: this.session,
+    computation: (): TApplicationsSearchFormValue | null => null,
+  });
   get formData(): TApplicationsSearchFormValue | null {
     return this._formData();
   }
@@ -41,11 +49,11 @@ export class ApplicationFacadeService {
   });
 
   onSearchTermChange(term: string): void {
-    if (this.searchTerm === term) {
+    if (this.searchTerm() === term) {
       return;
     }
 
-    this.searchTerm = term;
+    this.searchTerm.set(term);
     this.searchApplications();
   }
 
@@ -54,19 +62,25 @@ export class ApplicationFacadeService {
   }
 
   searchApplications(): void {
+    const session = this.session();
+    if (!session) return;
+    this.request?.unsubscribe();
     this.isLoadingApplications.set(true);
     this.settingsFacadeService.fetchStorageLimit().subscribe();
 
-    this.applicationService
-      .search(this.searchTerm)
+    this.request = this.applicationService
+      .search(this.searchTerm())
       .pipe(
         take(1),
         finalize(() => this.isLoadingApplications.set(false)),
       )
       .subscribe({
         next: (applications) => {
-          this._applications.set(applications);
+          if (session === this.session()) {
+            this._applications.set(applications ?? []);
+          }
         },
+        error: () => {},
       });
   }
 }

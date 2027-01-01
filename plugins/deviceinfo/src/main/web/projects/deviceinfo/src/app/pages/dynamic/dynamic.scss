@@ -7,13 +7,23 @@
 }
 
 .card {
-  &-header {
-    margin-bottom: 8px;
-    padding: 0 !important;
+  &-toolbar {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    align-items: center;
-    gap: 10px;
+    align-items: flex-end;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  &-search {
+    flex: 1 1 320px;
+    min-width: 0;
+  }
+
+  &-export {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   &-content {
@@ -21,8 +31,12 @@
     flex-direction: column;
     flex: 1;
     min-height: 0;
-    gap: 10px;
+    gap: 12px;
     overflow: hidden;
+  }
+
+  &-panel {
+    flex-shrink: 0;
   }
 
   &-table {
@@ -32,4 +46,10 @@
     min-height: 0;
     overflow: hidden;
   }
+}
+
+.panel-content {
+  max-height: clamp(220px, 38vh, 400px);
+  overflow-y: auto;
+  padding-right: 4px;
 }

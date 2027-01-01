@@ -7,6 +7,7 @@
         [filtersTemplate]="filtersTemplate"
         [activeFiltersCount]="activeFiltersCount()"
         [showSearchButton]="false"
+        (searchClick)="searchNow.next()"
       ></hmdm-search-container>
 
       <ng-template #filtersTemplate>

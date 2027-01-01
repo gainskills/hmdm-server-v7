@@ -1,16 +1,18 @@
-import { inject, Injectable, signal, WritableSignal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DestroyRef, inject, Injectable, signal, WritableSignal } from '@angular/core';
 import { FileDownloadService, PageEvent, TranslateService } from 'hmdm-ui-kit';
-import { finalize, take } from 'rxjs';
+import { finalize, Subscription, take } from 'rxjs';
 import { TDetailsDTO } from '../types/details-dto.type';
 import { TSearchFormValue } from '../types/search-form.type';
 import { DetailsService } from './details.service';
 import { TDynamicRequest } from '../types/dynamic-request.type';
 import { FieldsSelectionService } from './fields-selection.service';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable()
 export class DetailsFacadeService {
+  private readonly destroyRef = inject(DestroyRef);
+  private detailsRequest?: Subscription;
+  private dynamicRequest?: Subscription;
   private readonly detailsService = inject(DetailsService);
   private readonly fileDownloadService = inject(FileDownloadService);
   private readonly fieldsService = inject(FieldsSelectionService);
@@ -29,16 +31,23 @@ export class DetailsFacadeService {
   readonly dynamic = this._dynamic.asReadonly();
   readonly dynamicTotalCount = this._dynamicTotalCount.asReadonly();
 
-  getDetails(deviceNumber: string): void {
+  getDetails(deviceNumber: string | null): void {
+    this.detailsRequest?.unsubscribe();
+    this._details.set(null);
+    if (!deviceNumber) return;
     this.isLoadingDetails.set(true);
 
-    this.detailsService
+    this.detailsRequest = this.detailsService
       .getDetails(deviceNumber)
       .pipe(
         take(1),
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.isLoadingDetails.set(false)),
       )
-      .subscribe((details) => this._details.set(details));
+      .subscribe({
+        next: (details) => this._details.set(details),
+        error: () => {},
+      });
   }
 
   setDeviceNumber(deviceName: string, initialForm?: TSearchFormValue): void {
@@ -72,36 +81,36 @@ export class DetailsFacadeService {
       .export({ ...body, fields, locale: this.translateService.getCurrentLang() })
       .pipe(
         take(1),
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.isLoadingDynamic.set(false)),
       )
-      .subscribe((content) => {
-        this.fileDownloadService.downloadArrayBuffer(`${body.deviceNumber}.csv`, content);
+      .subscribe({
+        next: (content) => {
+          this.fileDownloadService.downloadArrayBuffer(`${body.deviceNumber}.csv`, content);
+        },
+        error: () => {},
       });
   }
 
-  clearState(): void {
-    this._details.set(null);
-    this._dynamic.set(null);
-    this._dynamicTotalCount.set(0);
-    this.form = null;
-    this.pageData = { pageIndex: 0, pageSize: 50, length: 0 };
-    this.deviceNumber = '';
-  }
-
   private searchDynamic(): void {
+    this.dynamicRequest?.unsubscribe();
     this.isLoadingDynamic.set(true);
 
     const body = this.getBody();
 
-    this.detailsService
+    this.dynamicRequest = this.detailsService
       .getDynamic(body)
       .pipe(
         take(1),
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.isLoadingDynamic.set(false)),
       )
-      .subscribe((res) => {
-        this._dynamic.set(res.items);
-        this._dynamicTotalCount.set(res.totalItemsCount);
+      .subscribe({
+        next: (res) => {
+          this._dynamic.set(res.items);
+          this._dynamicTotalCount.set(res.totalItemsCount);
+        },
+        error: () => {},
       });
   }
 

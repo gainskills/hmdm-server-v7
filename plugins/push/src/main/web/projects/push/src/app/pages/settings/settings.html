@@ -1,8 +1,4 @@
 <mat-card class="card">
-  <mat-card-header>
-    <mat-card-title>{{ 'plugin.push.settings.title' | translate }}</mat-card-title>
-  </mat-card-header>
-
   <mat-card-content class="card-content">
     <hmdm-text-input
       class="card-input"
@@ -11,7 +7,7 @@
       [label]="'plugin.push.settings.message.purge.period' | translate"
     ></hmdm-text-input>
 
-    <button matButton="filled" class="primary" (click)="onPurge()">
+    <button matButton="filled" type="button" class="primary" [disabled]="purgeControl.invalid || isSaving()" (click)="onPurge()">
       {{ 'plugin.push.settings.message.purge.button' | translate }}
     </button>
   </mat-card-content>

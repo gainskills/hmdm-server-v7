@@ -1,4 +1,4 @@
-import { DOCUMENT, inject, Injectable, signal, WritableSignal } from '@angular/core';
+import { computed, DOCUMENT, inject, Injectable, signal, WritableSignal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { ChartConfiguration } from 'chart.js';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -34,6 +34,25 @@ export class DashboardFacadeService {
   applicationCircleData = this._applicationCircleData.asReadonly();
   applicationChartData = this._applicationChartData.asReadonly();
   summary = this._summary.asReadonly();
+
+  readonly activeDevicesCount = computed(() =>
+    this.getSummaryCount(this._summary()?.statusSummary, 'green'),
+  );
+  readonly offlineDevicesCount = computed(() =>
+    this.getSummaryCount(this._summary()?.statusSummary, 'red'),
+  );
+  readonly idleDevicesCount = computed(() =>
+    this.getSummaryCount(this._summary()?.statusSummary, 'yellow'),
+  );
+  readonly installFailedCount = computed(() =>
+    this.getSummaryCount(this._summary()?.installSummary, 'FAILURE'),
+  );
+  readonly installMismatchCount = computed(() =>
+    this.getSummaryCount(this._summary()?.installSummary, 'VERSION_MISMATCH'),
+  );
+  readonly installCompletedCount = computed(() =>
+    this.getSummaryCount(this._summary()?.installSummary, 'SUCCESS'),
+  );
 
   getSummaryCount(items: { stringAttr: string; number: number }[] | undefined, key: string): number {
     return items?.find((item) => item.stringAttr === key)?.number ?? 0;

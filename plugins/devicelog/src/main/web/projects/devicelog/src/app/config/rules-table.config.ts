@@ -16,11 +16,16 @@ export class RulesTableConfig {
         {
           field: 'active',
           title: 'plugin.devicelog.settings.rules.heading.active',
+          width: '80px',
+          maxWidth: '80px',
+          headerAlign: 'center',
           cellRenderer: BooleanCell,
         },
         {
           field: 'severity',
           title: 'plugin.devicelog.settings.rules.heading.severity',
+          width: '104px',
+          maxWidth: '104px',
         },
         {
           field: 'filter',

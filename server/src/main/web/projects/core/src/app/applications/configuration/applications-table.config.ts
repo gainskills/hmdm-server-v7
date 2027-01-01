@@ -38,6 +38,9 @@ export class ApplicationsTableConfig {
         {
           field: 'icon',
           title: 'table.heading.application.label',
+          width: '84px',
+          maxWidth: '84px',
+          headerAlign: 'center',
           cellRenderer: BooleanCell,
           cellRendererParams: {
             isShow: (data: TApplicationDTO) => {
@@ -48,6 +51,7 @@ export class ApplicationsTableConfig {
         {
           field: 'size',
           title: sizeTitle,
+          width: '112px',
           cellRenderer: SizeCell,
           headerAlign: 'end',
           cellRendererParams: {
@@ -58,7 +62,8 @@ export class ApplicationsTableConfig {
         {
           field: 'actions',
           title: 'table.heading.application.actions',
-          width: '200px',
+          width: '148px',
+          headerAlign: 'end',
           stickyEnd: true,
           cellRenderer: ApplicationActionCell,
         },

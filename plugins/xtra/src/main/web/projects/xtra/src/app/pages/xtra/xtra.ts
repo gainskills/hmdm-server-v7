@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { TranslatePipe } from '@ngx-translate/core';
-import { MatDivider, MatList, MatListItem } from '@angular/material/list';
+import { MatList, MatListItem } from '@angular/material/list';
 import { MatIcon } from '@angular/material/icon';
 import { MatButton } from '@angular/material/button';
 
@@ -20,7 +20,7 @@ const PLUGIN_TRANSLATION_KEYS: string[] = [
 
 @Component({
   selector: 'app-xtra',
-  imports: [MatCardModule, TranslatePipe, MatDivider, MatList, MatListItem, MatIcon, MatButton],
+  imports: [MatCardModule, TranslatePipe, MatList, MatListItem, MatIcon, MatButton],
   templateUrl: './xtra.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './xtra.scss',

@@ -15,7 +15,8 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { BaseControlValueAccessor, TOption } from '../../../public-api';
+import { BaseControlValueAccessor } from '../../shared/base/control-value-accessor';
+import { TOption } from '../../shared/types/option.type';
 import { ErrorMessage } from '../error-message/error-message';
 import { HelpTooltip } from '../help-tooltip/help-tooltip.component';
 

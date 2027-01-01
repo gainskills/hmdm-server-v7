@@ -17,14 +17,16 @@
         <ng-container matColumnDef="select">
           <th mat-header-cell *matHeaderCellDef>
             <mat-checkbox
+              [aria-label]="'table.select.all' | translate"
               (change)="$event ? toggleAllRows() : null"
               [checked]="selection.hasValue() && isAllSelected()"
               [indeterminate]="selection.hasValue() && !isAllSelected()"
             >
             </mat-checkbox>
           </th>
-          <td mat-cell *matCellDef="let row">
+          <td mat-cell *matCellDef="let row; let i = index">
             <mat-checkbox
+              [aria-label]="'table.select.row' | translate: { number: i + 1 }"
               (click)="$event.stopPropagation()"
               (change)="$event ? selection.toggle(row) : null"
               [checked]="selection.isSelected(row)"
@@ -40,17 +42,25 @@
             [sticky]="column.sticky"
             [stickyEnd]="column.stickyEnd"
           >
-            <th mat-header-cell *matHeaderCellDef class="table-header" [style.width]="column.width">
+            <th mat-header-cell *matHeaderCellDef class="table-header"
+                [style.width]="column.width"
+                [style.min-width]="column.minWidth"
+                [style.max-width]="column.maxWidth"
+                [attr.aria-sort]="column.sortable ? getAriaSort(getColumnDef(column)) : null">
+              @let title = column.title | translate;
               <div
                 class="table-header-inner"
+                [class.table-header-inner-center]="column.headerAlign === 'center'"
                 [class.table-header-inner-end]="column.headerAlign === 'end'"
               >
                 <div class="table-header-title">
-                  {{ column.title | translate }}
+                  {{ title }}
                 </div>
 
                 @if (column.sortable) {
-                  <button mat-icon-button type="button" class="table-sort" (click)="onChangeSort(column)">
+                  <button mat-icon-button type="button" class="table-sort"
+                          [attr.aria-label]="'table.sort.by' | translate: { column: title }"
+                          (click)="onChangeSort(column)">
                     <mat-icon class="table-header-icon">
                       {{ getSortIcon(getColumnDef(column)) }}
                     </mat-icon>
@@ -59,7 +69,10 @@
               </div>
             </th>
 
-            <td mat-cell *matCellDef="let element; let i = index" [style.width]="column.width">
+            <td mat-cell *matCellDef="let element; let i = index"
+                [style.width]="column.width"
+                [style.min-width]="column.minWidth"
+                [style.max-width]="column.maxWidth">
               <!-- Custom Cell Renderer -->
               @if (column.cellRenderer) {
                 <ng-container

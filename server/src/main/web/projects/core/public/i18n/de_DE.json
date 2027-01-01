@@ -1,4 +1,10 @@
 {
+  "button.retry": "Erneut versuchen",
+  "auth.options.failed": "Die Anmeldeeinstellungen konnten nicht geladen werden. Versuchen Sie es vor der Anmeldung erneut.",
+  "auth.mfa.expired": "Ihre Verifizierungssitzung wurde beendet. Melden Sie sich erneut an.",
+  "auth.mfa.qr.failed": "Der QR-Code zur Einrichtung konnte nicht geladen werden. Versuchen Sie es erneut oder kehren Sie zur Anmeldung zurück.",
+  "auth.reset.invalid": "Dieser Link ist ungültig oder abgelaufen. Fordern Sie einen neuen Link an.",
+  "auth.reset.failed": "Die Einstellungen zum Zurücksetzen konnten nicht geladen werden. Versuchen Sie es erneut oder kehren Sie zur Anmeldung zurück.",
   "ui.notset": "Nicht festgelegt",
 
   "cache.messageOutdated": "Sie verwenden eine veraltete Version der Anwendung - laden Sie die Seite neu, um Betriebsprobleme zu vermeiden.",
@@ -319,6 +325,9 @@
   "table.filtering.no.selected.group": "Keine ausgewählten Gruppen",
   "table.filtering.no.selected.permission": "Keine Berechtigungen ausgewählt",
   "table.empty": "Keine Daten verfügbar",
+  "table.select.all": "Alle Zeilen auswählen",
+  "table.select.row": "Zeile {{number}} auswählen",
+  "table.sort.by": "Nach {{column}} sortieren",
 
   "success.admin.created": "Administratorkonto erstellt:\n {{adminCredentials}}",
   "dialog.admin.credentials.title": "Administratorkonto erstellt",
@@ -854,6 +863,7 @@
   "form.two.factor.auth.title": "Zwei-Faktor-Authentifizierung",
   "form.two.factor.auth.hint": "Um Ihre Anmeldung abzuschließen, installieren Sie bitte die Authenticator-App auf Ihrem Mobilgerät, scannen Sie den QR-Code, generieren Sie den Bestätigungscode und geben Sie ihn ein.",
   "form.two.factor.auth.code.invalid": "Der Bestätigungscode ist ungültig!",
+  "form.two.factor.auth.retry.later": "Die Verifizierung ist vorübergehend eingeschränkt. Warten Sie bis zu fünf Minuten, melden Sie sich dann erneut an und versuchen Sie es noch einmal.",
   "form.two.factor.auth.code": "Bestätigungscode",
   "form.two.factor.auth.code.hint": "6-stelliger Code aus der Authentifizierungs-App",
   "form.two.factor.auth.code.error": "Der Code muss eine 6-stellige Zahl sein",
@@ -1045,6 +1055,7 @@
   "menu.panel.master": "Master Panel",
   "menu.panel.main": "Hauptpanel",
   "menu.logout": "Abmelden",
+  "error.logout.unconfirmed": "Der Server konnte die Abmeldung nicht bestätigen. Löschen Sie die Websitedaten, bevor Sie ein gemeinsam genutztes Gerät verlassen.",
   "menu.functions": "Funktionen",
   "menu.settings": "Einstellungen",
   "menu.show.hints": "Hinweise anzeigen",

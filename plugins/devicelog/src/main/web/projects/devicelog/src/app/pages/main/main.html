@@ -4,6 +4,7 @@
       <hmdm-search-container
         persistKey="logs-search-control"
         [searchControl]="tableSearchControl"
+        (searchClick)="searchNow.next()"
         [filtersTemplate]="filtersTemplate"
         [activeFiltersCount]="activeFiltersCount()"
         [showSearchButton]="false"

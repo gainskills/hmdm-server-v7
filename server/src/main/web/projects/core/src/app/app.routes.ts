@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { provideCharts, withDefaultRegisterables } from 'ng2-charts';
 import { SignIn } from './auth/pages/sign-in/sign-in';
 import { IndexAuth } from './auth';
 import { isAuthenticatedGuard } from './shared/guards/is-authenticated.guard';
@@ -72,6 +73,7 @@ export const routes: Routes = [
       },
       {
         path: 'dashboard',
+        providers: [provideCharts(withDefaultRegisterables())],
         loadComponent: () =>
           import('./dashboard/pages/dashboard/dashboard').then((m) => m.Dashboard),
       },
@@ -196,5 +198,9 @@ export const routes: Routes = [
           import('./control-panel/pages/control-panel/control-panel').then((m) => m.ControlPanel),
       },
     ],
+  },
+  {
+    path: '**',
+    redirectTo: 'home',
   },
 ];

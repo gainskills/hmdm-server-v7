@@ -12,15 +12,19 @@ export class AlertsTableConfig {
         {
           field: 'createTime',
           title: 'alerts.table.date.and.time',
+          width: '168px',
           cellRenderer: DatetimeCell,
         },
         {
           field: 'deviceNumber',
-          title: 'form.qr.device.number'
+          title: 'form.qr.device.number',
+          width: '160px',
         },
         {
           field: 'level',
           title: 'table.heading.alerts.level',
+          width: '112px',
+          maxWidth: '112px',
           cellRenderer: SeverityCell,
         },
         {

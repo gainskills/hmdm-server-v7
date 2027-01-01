@@ -1,18 +1,4 @@
 mat-card {
-  mat-card-header {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 0 !important;
-
-    .title {
-      margin-bottom: 12px;
-      font-size: var(--hmdm-text-xl, 1.25rem);
-      font-weight: 600;
-      line-height: 1.35;
-    }
-  }
-
   mat-card-content {
     display: flex;
     flex-direction: column;

@@ -3,7 +3,7 @@ import { MatCard, MatCardContent, MatCardTitle } from '@angular/material/card';
 import { MatDivider } from '@angular/material/divider';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LicensesRestService } from '../../services/licenses-rest.service';
-import { LoaderDirective, SnackBarService } from 'hmdm-ui-kit';
+import { LoaderDirective } from 'hmdm-ui-kit';
 import { LicensesTable } from '../../components/licenses-table/licenses-table';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';

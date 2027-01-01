@@ -1,6 +1,6 @@
 @if (isSuccess) {
   <div class="auth-form">
-    <h1 class="auth-title">{{ 'signup.title' | translate }}</h1>
+    <h2 class="auth-title">{{ 'signup.title' | translate }}</h2>
 
     <p class="auth-description">{{ 'signup.email.check' | translate }}</p>
 
@@ -9,8 +9,8 @@
     </a>
   </div>
 } @else {
-  <form class="auth-form" [formGroup]="formGroup!">
-    <h1 class="auth-title">{{ 'signup.title' | translate }}</h1>
+  <form class="auth-form" [formGroup]="formGroup!" (ngSubmit)="onSubmit()">
+    <h2 class="auth-title">{{ 'signup.title' | translate }}</h2>
 
     <hmdm-text-input
       [label]="'signup.email' | translate"
@@ -18,12 +18,14 @@
       formControlName="email"
     ></hmdm-text-input>
 
-    <button matButton="filled" class="primary" (click)="onSubmit()" [disabled]="isLoading">
-      {{ (isLoading ? 'signup.progress' : 'signup.submit') | translate }}
-    </button>
+    <div class="auth-actions">
+      <button matButton="filled" class="primary" type="submit" [disabled]="isLoading">
+        {{ (isLoading ? 'signup.progress' : 'signup.submit') | translate }}
+      </button>
 
-    <a class="auth-link" routerLink="/auth/sign-in">
-      {{ 'forgot.password.back.to.login' | translate }}
-    </a>
+      <a matButton routerLink="/auth/sign-in">
+        {{ 'forgot.password.back.to.login' | translate }}
+      </a>
+    </div>
   </form>
 }

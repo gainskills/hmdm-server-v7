@@ -26,7 +26,7 @@ export class DevicesTableService {
     }
 
     if (!device.oldNumber) {
-      this.openEditDialogFor(device, id);
+      this.openEditDialogFor(device);
       return;
     }
 
@@ -38,13 +38,12 @@ export class DevicesTableService {
         next: (response) =>
           this.openEditDialogFor(
             response.status === 'OK' ? { ...device, oldNumber: response.data?.oldNumber ?? null } : device,
-            id,
           ),
-        error: () => this.openEditDialogFor(device, id),
+        error: () => this.openEditDialogFor(device),
       });
   }
 
-  private openEditDialogFor(device: TDevice, id: number): void {
+  private openEditDialogFor(device: TDevice): void {
     const dialogRef = this.dialog.open(DevicesFormDialog, {
       data: device,
       minWidth: '400px',
@@ -53,25 +52,7 @@ export class DevicesTableService {
     dialogRef
       .afterClosed()
       .pipe(take(1), filter(Boolean))
-      .subscribe((result) => {
-        // Changing the number of an enrolled device requires a migration:
-        // the device keeps requesting the config by the old number until it gets the new one
-        if (!device.oldNumber && result.number !== device.number && device.lastUpdate > 0) {
-          this.dialog
-            .open(ConfirmDialog, {
-              data: {
-                message: 'form.device.migration.warning',
-                confirmButtonText: 'button.yes',
-                cancelButtonText: 'button.cancel',
-              },
-            })
-            .afterClosed()
-            .pipe(take(1), filter(Boolean))
-            .subscribe(() => this.deviceFacadeService.updateDevice(result, id, device.number));
-          return;
-        }
-        this.deviceFacadeService.updateDevice(result, id, device.oldNumber ?? null);
-      });
+      .subscribe(() => this.deviceFacadeService.searchDevices({ force: true }));
   }
 
   openAppSettingsDialog(device: TDevice): void {
@@ -101,7 +82,7 @@ export class DevicesTableService {
       .subscribe(() =>
         this.deviceService
           .delete(deviceId.id!)
-          .pipe(take(1))
+          .pipe(take(1), filter(response => response.status === 'OK'))
           .subscribe(() => {
             this.deviceFacadeService.searchDevices({ force: true });
             this.settingsFacadeService.fetchSettings().subscribe();

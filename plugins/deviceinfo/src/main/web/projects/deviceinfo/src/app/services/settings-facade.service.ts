@@ -4,11 +4,12 @@ import { finalize, take } from 'rxjs';
 import { TSettingsDTO } from '../types/settings-dto.type';
 import { SettingsService } from './settings.service';
 import { TSettingsFormValue } from '../types/settings-form.type';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DestroyRef } from '@angular/core';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable()
 export class SettingsFacadeService {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly settingsService = inject(SettingsService);
   private readonly snackBarService = inject(SnackBarService);
   private readonly _settings: WritableSignal<TSettingsDTO | null> = signal(null);
@@ -22,7 +23,7 @@ export class SettingsFacadeService {
 
   saveSettings(form: TSettingsFormValue): void {
     const current = this._settings();
-    if (!current) {
+    if (!current || this.isLoadingSettings()) {
       return;
     }
 
@@ -39,14 +40,15 @@ export class SettingsFacadeService {
       .saveSettings(body)
       .pipe(
         take(1),
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.isLoadingSettings.set(false)),
       )
-      .subscribe((ok) => {
+      .subscribe({ next: (ok) => {
         if (ok) {
           this._settings.set(body);
           this.snackBarService.success('success.plugin.deviceinfo.settings.saved');
         }
-      });
+      }, error: () => {} });
   }
 
   private fetchSettings(): void {
@@ -56,10 +58,11 @@ export class SettingsFacadeService {
       .fetchSettings()
       .pipe(
         take(1),
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.isLoadingSettings.set(false)),
       )
-      .subscribe((settings) => {
+      .subscribe({ next: (settings) => {
         this._settings.set(settings);
-      });
+      }, error: () => {} });
   }
 }

@@ -1,7 +1,7 @@
 import { HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { SKIP_ALERT } from 'hmdm-ui-kit';
-import { catchError, forkJoin, map, Observable, of, switchMap, tap } from 'rxjs';
+import { catchError, EMPTY, expand, forkJoin, map, Observable, of, reduce, switchMap, tap } from 'rxjs';
 import { ApplicationDialogService } from '../../applications/services/application-dialog.service';
 import { TApplicationFormEmitValue } from '../../applications/types/application-form.type';
 import { APP_ACTION } from '../../configurations/const/app-action.const';
@@ -37,8 +37,6 @@ export type TKioskApp = {
 export type TWizardDevice = {
   id: number;
   number: string;
-  // Empty if the device has never connected
-  lastUpdate?: number | null;
 };
 
 // Server calls of the enrollment wizard
@@ -168,34 +166,33 @@ export class EnrollmentWizardService {
       );
   }
 
+  private devicePages(configurationId?: number, enrollmentDateFrom?: string) {
+    const pageSize = 100;
+    const context = enrollmentDateFrom ? new HttpContext().set(SKIP_ALERT, true) : undefined;
+    const load = (pageNum: number) => this.devicesService.getAllDevices({
+      pageNum, pageSize, sortBy: null, sortDir: 'asc', configurationId, enrollmentDateFrom,
+    }, context);
+    return load(1).pipe(
+      expand(({ data }, index) => (index + 1) * pageSize < data.totalItemsCount ? load(index + 2) : EMPTY),
+      map(({ data }) => data.items as TDevice[]),
+    );
+  }
+
   // Number of the enrolled devices using the configuration: a change of it applies to them immediately
   countEnrolledDevices(configurationId: number): Observable<number> {
-    return this.devicesService
-      .getAllDevices({ pageNum: 1, pageSize: 1000000, sortBy: null, sortDir: 'asc', configurationId })
-      .pipe(
-        map(
-          (response) =>
-            (response.data.items as TWizardDevice[]).filter((device) => device.lastUpdate).length,
-        ),
-      );
+    // dateFrom is inclusive; devices with no report have a null or zero lastUpdate.
+    return this.devicesService.getAllDevices({
+      pageNum: 1, pageSize: 1, sortBy: null, sortDir: 'asc', configurationId, dateFrom: new Date(1).toISOString(),
+    }).pipe(map(({ data }) => data.totalItemsCount));
   }
 
   // Devices with this configuration enrolled since yesterday: the margin covers a difference between
   // the server's and the browser's clocks. Polled, so errors aren't shown
   getRecentlyEnrolledDevices(configurationId: number): Observable<TDevice[]> {
-    return this.devicesService
-      .getAllDevices(
-        {
-          pageNum: 1,
-          pageSize: 1000000,
-          sortBy: null,
-          sortDir: 'asc',
-          configurationId,
-          enrollmentDateFrom: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-        },
-        new HttpContext().set(SKIP_ALERT, true),
-      )
-      .pipe(map((response) => response.data.items as TDevice[]));
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    return this.devicePages(configurationId, since).pipe(
+      reduce((devices, page) => { devices.push(...page); return devices; }, [] as TDevice[]),
+    );
   }
 
   // Free number for a new device; empty if it can't be generated: the user may type it
@@ -225,25 +222,27 @@ export class EnrollmentWizardService {
   // configuration.
   // Returns the first device (null if there are none); fails if the server rejects the change
   assignToDevices(configurationId: number): Observable<TWizardDevice | null> {
-    return this.devicesService
-      .getAllDevices({ pageNum: 1, pageSize: 1000000, sortBy: null, sortDir: 'asc' })
+    return this.devicePages()
       .pipe(
-        switchMap((response) => {
-          const devices = (response.data.items as TWizardDevice[])
-            .filter((device) => !device.lastUpdate)
-            .sort((a, b) => a.id - b.id);
-          if (!devices.length) {
+        reduce((pending, page) => {
+          for (const device of page) {
+            if (!device.lastUpdate && device.id != null) pending.set(device.id, { id: device.id, number: device.number });
+          }
+          return pending;
+        }, new Map<number, TWizardDevice>()),
+        switchMap((pending) => {
+          if (!pending.size) {
             return of(null);
           }
 
           return this.devicesService
-            .configurationBulk({ ids: devices.map((device) => device.id), configurationId })
+            .configurationBulk({ ids: [...pending.keys()].sort((a, b) => a - b), configurationId }, true)
             .pipe(
               map((result) => {
                 if (result.status !== 'OK') {
                   throw new Error(result.message ?? 'error.internal.server');
                 }
-                return devices[0];
+                return result.data == null ? null : pending.get(result.data) ?? null;
               }),
             );
         }),

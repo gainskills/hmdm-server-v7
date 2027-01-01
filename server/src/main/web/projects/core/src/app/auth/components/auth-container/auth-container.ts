@@ -12,7 +12,7 @@ import { MatButton } from '@angular/material/button';
   selector: 'core-auth-container',
   templateUrl: './auth-container.html',
   styleUrl: './auth-container.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, RouterLink, CookieNotice, MatButton],
 })
 export class AuthContainer implements OnInit {

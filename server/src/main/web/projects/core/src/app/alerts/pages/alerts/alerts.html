@@ -13,6 +13,15 @@
         <core-alerts-form [formGroup]="alertsFormGroup"></core-alerts-form>
       </ng-template>
 
+      <button
+        matButton="outlined"
+        [disabled]="isExporting() || isAlertsLoading()"
+        (click)="onExportClick()"
+      >
+        <mat-icon>download</mat-icon>
+        {{ 'button.export' | translate }}
+      </button>
+
     </mat-card-title>
 
     <mat-divider></mat-divider>

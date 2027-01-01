@@ -1,9 +1,8 @@
-import { Component, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDivider } from '@angular/material/divider';
-import { MatIconModule } from '@angular/material/icon';
 import { TranslateService } from '@ngx-translate/core';
 import { BaseComponent, LoaderDirective, TranslatePipe } from 'hmdm-ui-kit';
 import { forkJoin, map, of, switchMap, take } from 'rxjs';
@@ -28,7 +27,6 @@ type TPluginItem = {
     MatButtonModule,
     MatCheckboxModule,
     MatDivider,
-    MatIconModule,
     TranslatePipe,
     LoaderDirective,
   ],
@@ -42,14 +40,21 @@ export class PluginsSettings extends BaseComponent implements OnInit {
   readonly loaded = signal(false);
   readonly loading = signal(false);
   readonly saving = signal(false);
-  readonly plugins = signal<TPluginItem[]>([]);
+  // Save the full registration list so an absent remote keeps its customer preference.
+  private readonly registrations = signal<TPluginItem[]>([]);
+  readonly plugins = computed(() => {
+    const remotes: TPluginDTO[] = (window as any).__DYNPLUGINS__ ?? [];
+    return remotes.some(p => p.identifier === 'xtra')
+      ? this.registrations()
+      : this.registrations().filter(p => p.identifier !== 'xtra');
+  });
 
   ngOnInit(): void {
     this.loadPlugins();
   }
 
   togglePlugin(id: number, enabled: boolean): void {
-    this.plugins.update((items) =>
+    this.registrations.update((items) =>
       items.map((item) => (item.id === id ? { ...item, enabled } : item)),
     );
   }
@@ -59,7 +64,7 @@ export class PluginsSettings extends BaseComponent implements OnInit {
       return;
     }
 
-    const disabledIds = this.plugins()
+    const disabledIds = this.registrations()
       .filter((plugin) => !plugin.enabled)
       .map((plugin) => plugin.id);
 
@@ -117,7 +122,7 @@ export class PluginsSettings extends BaseComponent implements OnInit {
             }))
             .sort((a, b) => a.label.localeCompare(b.label));
 
-          this.plugins.set(items);
+          this.registrations.set(items);
           this.loaded.set(true);
         },
         error: () => {

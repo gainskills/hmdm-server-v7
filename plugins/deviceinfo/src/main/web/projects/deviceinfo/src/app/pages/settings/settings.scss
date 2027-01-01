@@ -1,13 +1,14 @@
 .card {
-  &-header {
+  &-form {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 16px;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 480px;
   }
 
-  &-form {
-    max-width: 400px;
-    margin: 0 auto;
+  &-actions {
+    display: flex;
+    justify-content: flex-start;
+    margin-top: 4px;
   }
 }

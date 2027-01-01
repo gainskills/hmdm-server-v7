@@ -6,7 +6,7 @@ import { BaseCellRenderer } from '../../base/base-cell-renderer';
   selector: 'hmdm-boolean-cell',
   templateUrl: './boolean-cell.html',
   styleUrl: './boolean-cell.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule],
 })
 export class BooleanCell extends BaseCellRenderer {

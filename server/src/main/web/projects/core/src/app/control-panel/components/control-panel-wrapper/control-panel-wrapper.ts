@@ -10,7 +10,7 @@ import { User } from '../../../shared/components/user/user';
   selector: 'core-control-panel-wrapper',
   templateUrl: './control-panel-wrapper.html',
   styleUrl: './control-panel-wrapper.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatToolbarModule, MatButtonModule, MatIconModule, RouterOutlet, User, TranslatePipe],
 })
 export class ControlPanelWrapper {

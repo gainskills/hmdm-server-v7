@@ -1,4 +1,4 @@
-import { HttpErrorResponse, HttpEvent, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpEvent, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { throwError } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
@@ -8,13 +8,16 @@ import { SKIP_ALERT } from 'hmdm-ui-kit';
 
 const UNKNOWN_ERROR_MESSAGE = 'alerts.unknown.error';
 
+// These callers own application feedback, but still need automatic transport feedback.
+export const AUTH_HANDLES_APPLICATION_ERROR = new HttpContextToken<boolean>(() => false);
+
 export const responseAlertInterceptor: HttpInterceptorFn = (req, next) => {
   const snackBarService = inject(SnackBarService);
   const skipAlert = req.context.get(SKIP_ALERT);
 
   return next(req).pipe(
     tap((event: HttpEvent<any>) => {
-      if (skipAlert) return;
+      if (skipAlert || req.context.get(AUTH_HANDLES_APPLICATION_ERROR)) return;
 
       if (
         event instanceof HttpResponse &&
@@ -26,7 +29,9 @@ export const responseAlertInterceptor: HttpInterceptorFn = (req, next) => {
     }),
 
     catchError((error: HttpErrorResponse) => {
-      if (!skipAlert && error.status !== 403) {
+      const isSessionExpired403 =
+        error.status === 403 && !error.headers.has('X-HMDM-Permission-Denied');
+      if (!skipAlert && !isSessionExpired403) {
         snackBarService.error(getMessage(error));
       }
       return throwError(() => error);

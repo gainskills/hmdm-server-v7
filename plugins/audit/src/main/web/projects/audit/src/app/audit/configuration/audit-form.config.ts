@@ -10,6 +10,7 @@ export class AuditFormConfig {
     return this.fb.group<TAuditForm>({
       date: this.fb.control(null),
       messageFilter: this.fb.control(''),
+      errorCode: this.fb.control<number | null>(null),
     });
   }
 }

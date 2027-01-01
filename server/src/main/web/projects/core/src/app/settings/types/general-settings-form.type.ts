@@ -17,6 +17,7 @@ export type TGeneralSettingsFormValue = {
   passwordLength: number;
   passwordStrength: number;
   passwordReset: boolean;
+  twoFactor: boolean;
   idleLogout: number;
   createNewDevices: boolean;
   newDeviceConfigurationId: number;
