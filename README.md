@@ -40,95 +40,63 @@ size of web application updates.
 
 ## Quick start
 
-The recommended operating system for the deployment of Headwind MDM is
-Ubuntu Linux (24.04 LTS).
+Choose the guide for your starting point.
 
-Here's the deployment workflow:
+- **Release ZIP** — follow the [deployment guide](install/README.md) for Ubuntu
+  or Docker. It ships as `hmdm-install/README.md` in the archive.
+- **Source checkout** — follow the [build instructions](BUILD.md#build-instructions)
+  and [create a release](BUILD.md#release-archive).
+- **Existing server** — review [compatibility changes](BUILD.md#upgrading-an-existing-installation)
+  and the [upgrade procedure](install/README.md#upgrades). Back up the database
+  before upgrading. The fresh installer can erase existing data.
 
-- Clone the project and follow the [build instructions](BUILD.md#build-instructions)
-- Deploy the built artifact to Tomcat using the installer script
-- Sign in to the web panel and generate a provisioning QR code
-- Factory-reset your Android device and tap the welcome screen 6 times
-- Scan the QR code to install the Headwind MDM mobile agent
-
-Run `./release.sh` from a configured checkout to create a [deployment ZIP](BUILD.md#release-archive)
-for [Ubuntu or a custom Docker image](install/README.md).
+After installation, change the default administrator password and generate a
+provisioning QR code in the web console. On a new or factory-reset Android
+device, tap the welcome screen six times and scan the code.
 
 ## Security configuration
 
-Set these optional `<Parameter>` entries inside the deployed core application's
-Tomcat `<Context>` (`conf/Catalina/localhost/ROOT.xml` for a root deployment,
-or `mdm.xml` for `/mdm`). See the [deployment template](install/context_template.xml)
-for the full set of parameters. Adapt the example addresses before enabling the
-filters, and restart Tomcat after editing the descriptor.
+Use the [deployment guide](install/README.md#network-access-and-proxies) for
+HTTPS, trusted proxies, HTTP allowlists and MQTT network controls. The
+[context template](install/context_template.xml) lists the deployment parameters.
 
-```xml
-<Parameter name="proxy.addresses" value="192.0.2.10"/>
-<Parameter name="proxy.ip.header" value="X-Real-IP"/>
-<Parameter name="device.allowed.address" value="198.51.100.0/24,203.0.113.20"/>
-<Parameter name="ui.allowed.address" value="203.0.113.20"/>
-```
+### Multi-factor authentication (MFA)
 
-| Parameter | What it controls |
-| --- | --- |
-| `proxy.addresses` | Comma-separated IP addresses of trusted reverse proxies as seen by Tomcat. Headwind also trusts forwarding headers when the peer address matches the connector's local address. |
-| `proxy.ip.header` | Header used to identify the client for IP checks and application reporting. Defaults to `X-Real-IP`. If the header is absent or blank, Headwind uses the connection's peer address. |
-| `device.allowed.address` | Comma-separated IP addresses or CIDR ranges for the core `/rest/public/*` routes, device notification and long-polling requests, and `/files/*` downloads. The public REST filter also covers panel endpoints under `/rest/public/*`, such as login. |
-| `ui.allowed.address` | Comma-separated IP addresses or CIDR ranges for the panel, including panel-only public endpoints and the core private REST API. Set network rules separately for any standalone plugin routes with their own access controls. |
+See [MFA deployment and enrollment](install/README.md#multi-factor-authentication-mfa)
+for the encryption key, console settings, lost authenticators and retry limits.
 
-An unset or empty allowlist adds no IP restriction. If you enable both lists,
-include administrators' addresses in both so they can sign in. Test panel login,
-device sync and APK downloads from allowed and disallowed networks before rollout.
+### Password recovery and signup links
 
-At the trusted proxy, overwrite the selected header with the verified client IP
-and restrict direct access to Tomcat where practical. If using `X-Forwarded-For`,
-Headwind reads its first entry, so rebuild the header at the trust boundary and
-ensure the first entry is the verified client IP. Keep HTTPS enabled for the
-panel and device API.
+See [recovery and signup operations](install/README.md#recovery-and-signup-operations)
+for link expiry, cross-account sign-out and failed signup recovery.
 
-For exposed MQTT, keep authentication enabled (`mqtt.auth=1`) and use TLS.
-Embedded MQTT uses an `ssl://` value for `mqtt.server.uri` with the Tomcat-readable
-`ssl.pem.key.path` and `ssl.pem.cert.path` parameters. Configure authentication,
-TLS and network access on the broker itself in [external Mosquitto mode](install/mosquitto/README.md).
-The HTTP allowlists do not apply to MQTT. Embedded Artemis caps the broker idle
-timeout at a nominal 16 minutes; external brokers enforce their own timeouts.
-If devices use HTTP long polling, keep the reverse proxy's upstream read timeout
-above `polling.timeout` (60 seconds by default).
+### Fail2ban
+
+The [Fail2ban setup](install/README.md#fail2ban) covers audit logs, a filter and
+jail, validation, unbanning, and reverse-proxy/Docker caveats.
+
+### Rotating `hash.secret` (`SHARED_SECRET`)
+
+Follow the [coordinated rotation procedure](install/README.md#rotating-hashsecret-shared_secret).
+Changing only the server secret can lock deployed launchers out.
 
 ## Frontend development
 
-The Angular shell loads plugins through Native Federation. With the backend
-running, build `hmdm-ui-kit` first, then start the shell and only the plugins
-you need. Open `http://localhost:4200/`. See the [local commands and ports](BUILD.md#frontend-development)
-and [plugin generator](plugin-dev/README.md#adding-a-new-plugin).
+See [local commands and ports](BUILD.md#frontend-development) for the Angular
+shell and Native Federation remotes, or the [plugin generator](plugin-dev/README.md#adding-a-new-plugin)
+to create a plugin.
 
 ## Operating a large fleet
 
-The server recalculates device status in batches on startup. If the background
-queue rejects a status update, the server schedules a recovery scan. This scan
-only recomputes status and never resends device commands. While updates are
-pending, the visible dashboard refreshes with increasing delays up to 32 seconds.
-For sustained load, check PostgreSQL query time, JVM allocation and background queue pressure
-before increasing concurrency. Log uploads can return an error when the queue
-is full. A successful push request means the server accepted the work.
-If a bulk send fails, some devices may already have received it. Check
-delivery before resending.
-
-The optional Linux `cpu_monitor.sh` uses systemd and procfs. Set
-`TOMCAT_SERVICE=tomcat11` explicitly on hosts with multiple Tomcat instances.
-It can **restart the service** after three consecutive five-second samples
-above 200% CPU, with an hour between restart attempts. Two fully busy cores can be
-normal during startup. Review the threshold for your workload before enabling
-the script. Monitor hardware temperatures and throttling through the host's
-thermal management tools separately.
+See [fleet operations](install/README.md#operating-a-large-fleet) for report-age
+status, bulk changes, plugin defaults, overload behavior and CPU monitoring.
 
 ## How to migrate from version 5?
 
-Back up PostgreSQL and your installation first. For Ubuntu installations on
-Tomcat 9, review the [upgrade instructions](BUILD.md#upgrading-an-existing-installation)
-and run `sudo bash migrate.sh` from the built release directory. Migration installs
-Tomcat 11 and backs up the old connector configuration. Review HTTPS settings
-and keep AJP disabled.
+For Ubuntu installations running Tomcat 9, follow the
+[Tomcat 9 migration procedure](install/README.md#tomcat-9-migration).
+Review the [compatibility changes](BUILD.md#upgrading-an-existing-installation)
+before starting.
 
 ## Features
 
@@ -143,6 +111,7 @@ and keep AJP disabled.
  - Managed application configurations
  - Collection of application logs
  - Integration with third-party mobile apps
+ - Built-in two-factor authentication (authenticator-app TOTP)
  - Extensible platform architecture allowing custom plugin development
  - REST API
 
@@ -158,53 +127,27 @@ The **Enterprise edition** of the platform provides additional features:
  - Collection of photos and other files from mobile devices (proof of work)
  - Remote control and screen mirroring
  - URL filtering and ad blocking
- - Two-factor authentication
  - Multi-tenant operation
  - Self-signup
  - LDAP-based user authentication
  - Rebranding
  - Cloud-based automatic generation of platform-signed builds
 
-More details here: https://h-mdm.com/headwind-mdm-version-comparison/
-
-If you're interested in the Enterprise license, please [contact the sales team](https://h-mdm.com/contact-us).
+Feature availability varies by edition. See the
+[edition comparison](https://h-mdm.com/headwind-mdm-version-comparison/)
+or [contact sales](https://h-mdm.com/contact-us).
 
 ## Feedback
 
-### Setup inquiries and how-tos
-
-If you're struggling with the system setup, take a look at our Q&A forum: https://qa.h-mdm.com. 
-
-The forum is indexed by Google and AI. If you can't find an answer to your question, sign up and
-submit your question on the forum.
-
-### Bug reports, feature requests, and security issues
-
-Please report bugs, request for new features, and submit security issues
-and vulnerabilities on [Headwind MDM website](https://h-mdm.com/contact-us) 
-or [GitHub](https://github.com/h-mdm/hmdm-server-v7/issues).
+Use the [Q&A forum](https://qa.h-mdm.com) for setup questions and
+[GitHub issues](https://github.com/h-mdm/hmdm-server-v7/issues) for bugs and
+feature requests. Report security concerns privately through the
+[Headwind contact page](https://h-mdm.com/contact-us).
 
 ## Contributing
 
-Headwind MDM team acknowledges our contributors. To ensure your efforts to be processed as quickly as possible, we kindly ask you to follow these rules.
-
- - Contact us and send us the contribution request
-
-**IMPORTANT: Pull requests without prior consent to contribution will be rejected!**
-
- - Clone and build the project, test it by granting device owner permissions by the adb utility.
- - Pull the changes to the repository as a contributor branch
- - Submit a pull request.
-
-**IMPORTANT: please provide the commit description:**
-
-    – Which use case or feature is covered
-    – Testing instructions
-
-**Please do not merge multiple features into one commit unless agreed with 
-our team. Each feature or bugfix is reviewed independently, so merging 
-multiple features into one commit makes this process difficult to manage.**
-
- - Once accepted, the new feature will become available in the next release (2-4 weeks).
-
-
+Contact the team before submitting a contribution. Pull requests require
+prior agreement. Build and test your change, including device-owner behavior
+where relevant. Submit a contributor branch with a description of the use
+case and testing instructions. Keep each fix or feature in a separate commit
+unless agreed otherwise.

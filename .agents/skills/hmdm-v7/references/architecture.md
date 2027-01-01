@@ -12,7 +12,7 @@ Build-tool compatibility covers Maven 3.10 with JDK 25 and JDK 27. Declare annot
 - `jwt/` — JJWT `TokenProvider`, `JWTFilter`, `JWTAuthResource`.
 - `notification/` — `PushService`, MQTT (`PushSenderMqtt`, `MqttThrottledSender`, `NotificationMqttTaskModule`, `DeviceMqttUrl`), HTTP/long-polling (`PushSenderPolling`, `LongPollingServlet`, `NotificationResource`).
 - `ui-library/` — builds shared Angular `hmdm-ui-kit` library (`server/src/main/web/projects/hmdm-ui-kit`).
-- `plugins/{audit,deviceinfo,devicelog,messaging,push,xtra}/` — built-in plugins supporting both embedded JAR (in `server` WAR) and standalone WAR (`AbstractPluginInitializer`).
+- `plugins/{audit,deviceinfo,devicelog,messaging,push}/` — default built-in plugins supporting both embedded JAR (in `server` WAR) and standalone WAR (`AbstractPluginInitializer`). `plugins/xtra/` (“More plugins”) is opt-in through `-Pmore-plugins`, which adds both its reactor module and server runtime dependency; release builds explicitly disable it. Built-in TOTP MFA lives in the core server, not xtra or an external plugin.
 - `server/` — main WAR (`server/target/launcher.war`) + Angular core app (`server/src/main/web/projects/core`).
 - `plugin-dev/` — plugin scaffolding templates and license keygen.
 
@@ -35,6 +35,8 @@ Retain `@Deprecated LiquibaseJARResourceAccessor` (used by `platform`) and `@Dep
 The external `com.hmdm.plugin:platform:0.1.0` JAR is declared in `server/pom.xml`. Its compiled `PluginPlatformLiquibaseResourceAccessor.openStreams` instantiates `com.hmdm.guice.LiquibaseJARResourceAccessor`. Run `PluginIndexMigrationTest` when changing resource loading and verify the packaged dependency before retiring the shim.
 
 ## Keep `target/shared-libs/` and standalone plugin WARs clean
+
+- The plugin parent manages frontend execution and embedded resource copying. Compare embedded manifests and standalone WARs after changing it. Keep the Jakarta Mail API and its Angus provider together; verify SMTP provider resolution from the deployed classpath.
 
 - Exclude `jakarta.servlet`, `jakarta.websocket` (provided by Tomcat), compile-only `org.projectlombok` and static-analysis annotation JARs (`jsr305`, `jspecify`), legacy `javax.xml.bind:jaxb-api`, and `commons-logging` (replaced by `jcl-over-slf4j`).
 - Keep Commons Collections 3.2.2 alongside Collections 4 while Artemis and BeanUtils depend on the older namespace. Check the packaged classpath independently of Maven's test classpath.

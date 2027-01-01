@@ -24,6 +24,43 @@ Event listeners running on `BackgroundTaskRunnerService` (e.g., `CustomerCreated
 
 ## PostgreSQL, MyBatis, Query Performance & Transactions
 
+For auth mutations, match ID/customer and expected credential/reset or enrollment
+generation in conditional SQL, then inspect row counts/reload as appropriate.
+Contact writes change name/email only; token initialization must not call password
+SQL; MFA writes change only secret or acceptance. Preserve broad external methods
+and MFA fields in the general updater. Administrative password writes clear
+`passwordResetTime` atomically with token issuance. Emailed recovery issuance
+matches the expected generation/email and admits `timestamp <= now - 60000`;
+consumption requires the exact token and `timestamp > now - 86400000`, or an
+explicit timestamp-less forced reset. Do not resurrect MFA/role/access snapshots.
+Self-service password changes must match the full credential/reset generation
+verified with the old password. A concurrent administrator reset wins; update
+only password/token/reset fields, never the request's stale MFA enrollment.
+
+Use MyBatis `affectData=true` and flushCache for signup `DELETE ... RETURNING` so
+claim-only result statements commit. Do not wrap customer filesystem/events/mail
+in a new transaction or restore a consumed signup token on failure. Exercise
+actual mapper SQL with the opt-in disposable PostgreSQL fixture; fake stores and
+SQL-binding tests do not establish real concurrent database behavior.
+
+- Share identical result/count predicates. Deduplicate devices before pagination using the first alphabetic accessible matching group in both directions. Keep full group details for the page. Break ties with stable IDs, including equal timestamps in history and export queries.
+- Load configuration applications and files for the page in batches. Order by case-insensitive application name, application ID and version ID; keep the selected version distinct from the latest.
+- Bulk configuration assignments preserve partial completion. Check the shared configuration once, scope each write to the customer and accessible groups, and publish events and notifications after the write. Group-only edits must not overwrite device fields or inaccessible memberships. Lock the tenant's device row before reading the membership delta in a separate statement. Verify concurrent additions produce one membership and one notification target.
+- For Device Log rule edits, page the union of old and new group and configuration targets in device ID order. Retain only explicit device IDs for deduplication. Check upload compatibility with both number-only and ID-aware providers.
+
+## Missing plugin settings
+
+Built-in Device Info and PostgreSQL Device Log initialize absent defaults at
+authoritative DAO access, not solely from customer-created events (standalone
+injectors have separate event buses). Device Info's unique-key insert must not
+overwrite explicit collection opt-outs. PostgreSQL Device Log serializes missing
+settings admission on the customer row in one transaction; flush MyBatis cache
+before rechecking the winner. Copy retention and only portable global rules with
+new IDs, no group/configuration/device scope, and destination/shared applications.
+Keep existing empty rule lists and saved settings intact. Do not route trusted
+initialization through authenticated rule-update methods or infer that this fixes
+other standalone events. External providers retain their existing contracts.
+
 ## Take care with DB query performance at fleet scale
 
 - Avoid N+1 query loops (batch lookups with `GROUP BY` / `ANY(?)` / `IN` queries instead of querying per row).
@@ -65,6 +102,8 @@ Shared application status comes from the owning `customers.master` flag. Keep te
 Keep each plugin's Liquibase SQL inside its own JAR so standalone deployments can load it. Test migration reruns and recovery from an invalid index.
 
 ## Asynchronous device identity and status
+
+Use `DeviceMapper.xml`'s `reportStatus` for connectivity display, sorting and counts. Exercise both exact cutoffs and never-reported devices with PostgreSQL. Preserve distinct device counts under overlapping group grants, top-five configuration ordering, and zero-filled enrollment months across local time-zone changes.
 
 Capture device and customer IDs when accepting uploads. Revalidate the pair during insertion because numbers can be reassigned. Publish device and configuration status events after transactional writes return for every operation that changes required apps, versions, or device-to-configuration bindings (`ConfigurationDAO.updateConfiguration` / `upgradeConfigurationApplication`, `DeviceDAO.insertDevice` / `updateDevice` / `updateDeviceConfiguration`, `ApplicationDAO` link and version mutations). Scope `mainAppId`/`contentAppId` rechecks to the affected configuration IDs (never customer-wide), notify devices for removed version assignments as well as submitted rows, bound startup scans and configuration reuse to one page, preserve first-match semantics for duplicate telemetry, and skip unchanged status writes.
 

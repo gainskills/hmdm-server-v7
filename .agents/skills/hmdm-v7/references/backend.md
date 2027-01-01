@@ -20,9 +20,12 @@ Validate `Origin` against `base.url` in `AlertWebsocketEndpoint.Configurator.che
 
 ### Fail-closed crypto, audit safety & zero secret logging
 
+- Log JWT rejection categories without parser exceptions. Keep command bodies, message text and free-text searches out of diagnostic `toString()` methods. Verify MQTT and polling copies still carry the intended payload and keep explicit audit redaction separate.
+
 - `CryptoUtil.checkRequestSignature` must use constant-time `MessageDigest.isEqual` and return `false` on exceptions; `RsaKeyService` should use 2048-bit+ keys with `0600` private-key permissions and synchronized initialization.
 - Never log plaintext passwords, Wi-Fi provisioning passwords (`QRCodeResource`), expected signatures, or unparseable payloads of password-bearing endpoints. Use SLF4J consistently (no raw `e.printStackTrace()` or `System.out.println`).
 - In `AuditFilter`/`ResourceAuditor`, redact all secret keys (`password`, `newPassword`, `oldPassword`, `confirm`, `wifiPassword`, `twoFactorSecret`, `authToken`, `passwordResetToken`), cap captured request/response body bytes to prevent heap OOM, and fall back to `SecurityContext.get().getCurrentUser()` when no cookie session exists so JWT mutations retain actor and `customerId`.
+- Keep `AuditLogRecord.toLogString()` single-line (escaping `\r`/`\n`) with `errorCode` placed **before** `payload` so `fail2ban` filters match `ipAddress='<HOST>', action='...', errorCode='[12]'` reliably without log injection. Built-in `TwoFactorResource` logs failed 2FA verifications to `AuditLogger` in the same format (without logging TOTP codes) and supports optional AES-256-GCM encryption of `users.twoFactorSecret` via `twofactor.encryption.key`.
 
 ### Consistent REST error handling, auth & lifecycle
 
@@ -31,6 +34,34 @@ Validate `Origin` against `base.url` in `AlertWebsocketEndpoint.Configurator.che
 - Route background work through `BackgroundTaskRunnerService` (which wraps runnables in `try/catch(Throwable)` so scheduled jobs never silently die and shuts down executors on WAR destroy). Avoid unused `ExecutorService` fields or unclosed temporary `PooledDataSource`s. Extend `AbstractPluginInitializer` for standalone plugin WARs.
 
 ## Session and authentication compatibility
+
+Core contact edits use `UserDAO.updateContactDetails`; never persist a loaded
+security snapshot just to change contact fields. Browser/JWT login and both
+impersonations use `UnsecureDAO.ensureAuthToken` to initialize authToken only,
+reject changed credentials/reset state, and reload the winning token. Prepare
+impersonation targets before invalidating the administrator's session.
+
+Built-in MFA initialization/acceptance use conditional enrollment-only SQL and
+reload the current generation. A reset/replacement wins over an in-flight QR or
+verification. Require a still-valid matching pending session before elevation.
+Native providers return fresh wrappers: compare the underlying servlet session
+identity, not native wrapper references; still reject invalidated/replaced sessions.
+Serialize each account with fixed striped locks; hold the map lock only for
+bounded admission/accounting, never DB/TOTP/session work. Retain five failures
+for the original 300,000-ms window, expire at its exact boundary, and reject new
+admissions at 10,000 entries without evicting restrictions or in-flight reserves.
+This state is single-process, not restart-persistent. Keep codes/secrets out of
+diagnostics and preserve the threshold audit event.
+
+Password reset settings and consumption share the DAO lifetime rule: timestamps
+expire at exactly 24 hours regardless of forced-reset flag; timestamp-less
+tokens require that flag. Consumption must win its conditional update before
+updating a same-user session; never copy identity into another user's session.
+Recovery issuance wins a 60-second conditional cooldown before synchronous SMTP
+outside transactions. Signup canonicalizes with trim/Locale.ROOT, claims the
+exact token once before creation, rechecks canonical email availability and
+never restores the claim after creation failure. Keep general/plugin methods,
+MFA GET endpoints and headless JWT behavior intact.
 
 ### `UserMapper.updateUserMainDetails` must keep `twoFactorSecret=#{twoFactorSecret}`
 

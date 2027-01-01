@@ -1,17 +1,35 @@
-# Building the Headwind MDM Web Console 
+# Building Headwind MDM Server and the web console
 
-This instruction has been tested on Ubuntu Linux 24.04 LTS.
-
-You need a server or virtual machine having at least 4Gb RAM (8Gb recommended).
+Use this guide from a source checkout. For a prebuilt ZIP, use the
+[deployment guide](install/README.md).
 
 ## Upgrading an existing installation
 
-This release changes how the server derives its JWT signing key. When upgrading from
-a version that used the previous key format, existing JWTs (including Remember Me
-tokens) become invalid even if you keep the same `jwt.secretkey`. Renew JWTs used
-by API integrations. This key change alone does not invalidate database or native
-Tomcat browser sessions. Upgrade all nodes together to avoid intermittent
-authentication failures while nodes use different key formats.
+### Authentication changes
+
+Test login, logout, impersonation and password resets with the deployed session
+provider. Rebuild external plugins against the same revision as the server.
+
+Check [existing-user enrollment](install/README.md#enable-mfa-for-existing-users)
+and [recovery and signup links](README.md#password-recovery-and-signup-links)
+before rollout.
+
+Shared DAO/password-setter methods and legacy MFA GET endpoints remain for
+external plugins, and headless JWT login still has no mandatory TOTP. External
+twofactor/LDAP runtime compatibility needs deployment testing with those binaries.
+
+Review [JWT invalidation and plugin compatibility](install/README.md#compatibility-checks)
+before upgrading, including API integrations that persist JWTs.
+
+### Device reporting
+
+The Devices page, dashboard and usage statistics now use the same
+[report-age thresholds](install/README.md#operating-a-large-fleet). API clients
+reading `statusCode` should handle `gray` for devices that have never reported.
+Devices search filters are now stored per customer and user; reapply previous
+filters once after upgrading.
+
+### MQTT migration
 
 If you use an external MQTT broker with authentication, set `mqtt.admin.password`
 to the broker credential before upgrading. A missing or blank password now stops
@@ -26,22 +44,13 @@ context XML and rerun migration. For embedded TLS, keep the generated
 
 Back up PostgreSQL before updating. For releases with shared dependency changes,
 check and synchronize Tomcat's shared libraries using the matching release first.
-A WAR update alone cannot upgrade those dependencies. This build provides
-`org.json:json:20261213` in the shared libraries. Replace the previous JSON JAR
-while Tomcat is stopped and check every standalone plugin on that host.
+A WAR update alone cannot upgrade those dependencies. This build updates shared
+libraries including `org.json:json:20261213`, `jakarta.mail:jakarta.mail-api:2.1.5`,
+`org.eclipse.angus:angus-mail:2.0.5`, and `org.glassfish.jersey.*:3.1.12`. Replace
+the previous JARs from the matching release while Tomcat is stopped and check every
+standalone plugin on that host.
 
-The installed `update-web-app.sh` needs Python 3. It validates the staged archive
-and web descriptor, then saves the current WAR under `$TOMCAT_HOME/<name>.war.bak.<suffix>`.
-Keep the printed backup path. A successful update requires a fresh `OK` signal
-within 120 seconds. The generated updater knows the installation's signal path.
-If running the source script directly, set `INSTALL_FLAG_FILE` to the context's
-`initialization.completion.signal.file` when it differs from `$TOMCAT_HOME/work/hmdm_install_flag`.
-
-If startup fails, the updater stops Tomcat and keeps the download and manifest.
-Check the logs and the status of Liquibase migrations before recovery. With Tomcat
-stopped, restore the matching database and shared libraries if needed, then copy
-the saved WAR back to its original name in `webapps/` with mode `0644`. Restart
-Tomcat and verify the application before removing old backups.
+See [upgrades and WAR rollback](install/README.md#upgrades).
 
 ### Device identity
 
@@ -68,6 +77,11 @@ ambiguous old numbers without marking messages delivered.
   2,147,483,647 return a validation error. Use multiple pages or an available
   export for larger results. Fleet notifications use separate, ID-ordered batches
   of 500. Failure to resolve a scheduled target leaves other schedules running.
+- The enrollment wizard uses `PUT /rest/private/devices?onlyUnreported=true`
+  for bulk configuration assignment. The update skips devices that have already
+  reported, including those that reported during the search. The response data
+  is the first assigned ID or null if none qualified. With the parameter omitted,
+  bulk assignment applies to all selected accessible devices as before.
 - Messaging requires a positive ID for group and configuration targets.
   Use the explicit `all` scope for a broadcast to accessible devices.
 - Device Log checks the stored rule and the replacement before saving. Users
@@ -76,14 +90,6 @@ ambiguous old numbers without marking messages delivered.
 - When a request carries both a verified bearer token and a browser session,
   the audit record follows the bearer identity. Plugin access changes are
   recorded under `POST /rest/private/plugin/main/disabled` when audit is enabled.
-
-For Let's Encrypt renewals, keep Python 3 installed so the renewal script can inspect
-the active connector in Tomcat's `conf/server.xml`. Both Tomcat 11 HTTPS and
-embedded MQTT TLS use native PEM files installed atomically in `$TOMCAT_HOME/ssl/`
-(`<domain>.key.pem` at `0640` and `<domain>.fullchain.pem` at `0644`), referenced by
-`certificateKeyFile` and `certificateFile` without `keytool` or JKS keystores.
-If an existing connector still uses a legacy `.jks` keystore, the renewal script prints
-a warning so you can switch it to native PEM.
 
 ### External MQTT plugins
 
@@ -94,9 +100,10 @@ Use `new MqttEnvelope(address, payloadBytes, mqttQos)` with HiveMQ's `MqttQos`
 and pass a HiveMQ `Mqtt3BlockingClient` to `setClient`. Plugins using only the
 existing `PushService` methods need no changes for this migration.
 
-The `NotificationDAO.getPendingMessagesForDelivery(String)` overload has been
-removed. External plugins using it must resolve a unique device and pass the
-integer ID. The mapper's number lookup remains available. User-scoped push
+The `NotificationDAO.getPendingMessagesForDelivery(String)` overload accepts a
+current or former number only when it identifies one device. Ambiguous numbers
+return no messages and leave deliveries pending. Prefer the integer ID overload
+when the device has already been resolved. User-scoped push
 iteration requires an authenticated user. Scheduled tasks use customer-scoped
 targets.
 
@@ -120,13 +127,10 @@ separately for those checks. The reactor compiles with `--release 25`
 on newer JDKs.
 
 Install a current [Tomcat 11.0.x release](https://tomcat.apache.org/download-11.cgi).
-The installer can install `tomcat11` when available from apt. Otherwise install
-Apache Tomcat 11 and configure its systemd service before running the installer.
-For a distribution archive under `/var/lib/tomcat11`, use `tomcat11.service`
-as a template and set its `JAVA_HOME` to the installed JDK. The Tomcat 9 migration downloads
-Tomcat 11 and installs `tomcat11.service` with an explicit `JAVA_HOME`. See the
-[migration instructions](install/README.md#ubuntu-2404-or-later) if your package
-repository does not supply Java 25.
+See [host preparation](install/README.md#ubuntu-2404-or-later) and
+[Tomcat migration](install/README.md#tomcat-9-migration) for service and deployment
+requirements. For a distribution archive, `tomcat11.service` is the supplied
+template; set `JAVA_HOME` to the installed JDK.
 
 On each host, compare the running version in the latest startup log with the
 Apache release or distribution security updates. Headwind uses HTTP(S). Keep
@@ -151,14 +155,13 @@ CHECK
 
 ### 2. Create the PostgreSQL database and user
 
-    sudo su - postgres
-    psql
-    postgres=# CREATE USER hmdm WITH PASSWORD 'topsecret';
-    postgres=# CREATE DATABASE hmdm WITH OWNER=hmdm;
-    postgres=# \q
-    exit
+For a new local installation, create a dedicated login and database on the
+PostgreSQL host. The first command prompts for a password.
 
-*If you get "Connection refused" error, fix the PostgreSQL installation issues.*
+```bash
+sudo -u postgres createuser --pwprompt hmdm
+sudo -u postgres createdb --owner=hmdm hmdm
+```
 
 ### 3. Clone the repository
 
@@ -170,7 +173,11 @@ CHECK
     cp server/build.properties.example server/build.properties
     cp plugins/audit/build.properties.example plugins/audit/build.properties
 
-Update the contents of the server/build.properties file.
+Customize `server/build.properties` for the deployment. For an existing checkout,
+keep local values and merge missing keys from `server/build.properties.example`.
+After building, inspect active parameters in `server/target/context.xml` for
+unresolved placeholders. Keep `${username}` in the LDAP user DN template.
+The generated context can contain credentials and should stay private.
 
 For local Windows development, update the sample's Tomcat and repository paths
 to match your checkout. If you use `deploy-dev.bat`, keep `base.url` at the
@@ -186,6 +193,12 @@ in the simple plugin template. Deploy the shell and remotes together.
 
     mvn install
 
+Default builds omit `xtra` (the “More plugins” promotional plugin) from both the
+reactor and the core WAR. To include it explicitly for development, use
+`mvn install -Pmore-plugins`. Built-in MFA is part of the core and does not depend
+on xtra or an external twofactor plugin. See the
+[MFA configuration instructions](install/README.md#multi-factor-authentication-mfa).
+
 Run one Maven build per checkout. Concurrent builds can remove each other's
 Node installation files under `target/node/tmp`. Use separate worktrees for
 parallel builds. If Node installation fails there, let other builds finish
@@ -198,7 +211,9 @@ previously packaged bundles and rebuilds the UI kit before its consumers.
 
 Incremental builds compare each module's `target/frontend.built` timestamp with
 the project sources, workspace manifests, lockfile, Angular and TypeScript
-configuration, Maven configuration and built UI kit. Missing entry files also
+configuration, Maven configuration and built UI kit. A backend-only run with
+`-Dskip.web.build=true` leaves the last successful frontend timestamps unchanged.
+Use a normal build before deploying. Missing entry files also
 force a rebuild, including either `index.html` or `remoteEntry.json` for the
 core. Use a clean build after deleting or renaming inputs,
 restoring cached outputs, or switching branches. Timestamp checks cannot
@@ -239,28 +254,27 @@ After step 4, run `./release.sh` from the repository root with Bash and Python 3
 The script selects a JDK 25 or later using `JAVA_HOME`, the JDK behind `java`
 on `PATH`, then macOS (Homebrew or `java_home`) or Linux (`/usr/lib/jvm`)
 discovery. For a JDK installed elsewhere, set `JAVA_HOME` explicitly.
-It runs `mvn clean install -Pfrontend`, validates the WAR and shared libraries,
+It runs `mvn clean install '-Pfrontend,!more-plugins'`, validates the WAR and shared libraries,
 and writes `target/hmdm-<server-version>.zip` and `target/hmdm-<server-version>.zip.sha256`. Ordinary `mvn install` still
 produces `server/target/launcher.war` and `target/shared-libs/` separately.
 The archive includes [deployment instructions](install/README.md), template
 files and installer utilities. Keep local settings in `server/build.properties`;
 the generated Tomcat context is private and excluded from the ZIP.
+Release packaging disables the `more-plugins` profile and checks the WAR for
+built-in MFA and the absence of an embedded `xtra` JAR. Supply the MFA key at
+deployment time. Upgrades preserve plugin registrations and standalone WARs.
+If **More Plugins** still appears, compare the `xtra` entry in
+`rest/public/plugin/main/registered` with its deployed `remoteEntry.json`.
+**Settings → Plugins** hides an unloaded `xtra` registration and preserves its
+disabled preference when saving. **Functions** uses remotes loaded at console
+startup. Check both after an upgrade.
 
-### 6. Deploy the built artifact 
+### 6. Deploy the built artifact
 
-Notice: ***To deploy Headwind MDM, you need a static IP address and a domain name.** 
-We do not recommend running the deployment script on a laptop or developer's
-computer using `127.0.0.1`. For development purposes, deploy the software
-on an Internet-based host, then dump the database and copy it to the 
-developer machine.*
-
-Configure and start the Tomcat systemd service with Java 25 or later, then run
-the installer script (as root):
-
-    sudo ./hmdm_install.sh
-
-This script will deploy the compiled WAR file, configure the web application,
-and install the HTTPS certificate using Let's Encrypt.
+Use the [Ubuntu instructions](install/README.md#ubuntu-2404-or-later) or
+[Docker instructions](install/README.md#building-a-docker-image) from the
+extracted ZIP. The archive contains its own `README.md`, installer, versioned
+WAR and matching libraries.
 
 For Windows development, build with Maven, stop a dedicated local Tomcat
 instance, and run `deploy-dev.bat` from Command Prompt with `CATALINA_HOME` set.
@@ -270,20 +284,7 @@ build properties, update the existing context yourself. Before redeploying with
 changed dependencies, move obsolete Headwind JARs out of both Tomcat library
 directories. Start Tomcat and open the URL configured in `base.url`.
 
-### 7. You're all set!
-
-On success, the installer script provides you with the URL. Open 
-Headwind MDM in browser (use `admin:admin` for the first sign-in and 
-change the password to a stronger one).
-
-
 ### Runtime requirements and shared libraries
-
-This build requires **Java 25 or later** and **Tomcat 11**
-(Jakarta Servlet 6.1 and WebSocket 2.2).
-Before deploying the WAR, configure the Tomcat service to use Java 25 and
-check the JVM version in its startup log. Apply this to standalone plugin
-hosts as well. A WAR-only update cannot install a new JVM or shared libraries.
 
 Tomcat 11 can run connector tasks on virtual threads with
 [`useVirtualThreads="true"`](https://tomcat.apache.org/tomcat-11.0-doc/config/http.html#Standard_Implementation)
@@ -323,9 +324,9 @@ use `bash install/check-shared-libs.sh target/shared-libs "$TOMCAT_HOME/lib"`.
 At startup, Liquibase checks nine core indexes, three notification indexes and
 nine indexes across the built-in plugins. Missing indexes are created concurrently,
 including indexes dropped manually. Plan for the extra database load on the next
-restart after a drop. A warning about an unexpected index definition means the
-existing valid index was left in place. Compare its table, columns, ordering and
-predicate with the corresponding changelog before deciding whether to replace it.
+restart after a drop.
+
+See [startup checks](install/README.md#startup-checks) for expected skips and definition warnings.
 
 ### MQTT, TLS, and update statistics settings
 
@@ -363,20 +364,27 @@ after the broker accepts a message.
 - **Single-domain topology:** Set `mqtt.server.uri=ssl://mqtt.example.org:8883` and leave `mqtt.device.uri` empty. Both the server publisher and Android devices target `mqtt.example.org:8883` (matching the TLS certificate SAN).
 - **Split internal/public topology:** Point `mqtt.server.uri` at the internal broker hostname (for example `tcp://mosquitto:1883`) and set `mqtt.device.uri=ssl://mqtt.example.org:8883` for Android devices. Note that setting `mqtt.device.uri` alone does not enable TLS on the broker.
 - **Embedded TLS & PEM automatic reload:** With `mqtt.external=0` and an `ssl://` URI, provide readable `ssl.pem.key.path` and `ssl.pem.cert.path` files. Embedded Artemis loads them via `PEMCFG` with `sslAutoReload=true`, so renewed PEM files (such as Let's Encrypt renewals) reload automatically without restarting Tomcat. Startup fails closed if PEM files are missing or unreadable, or if the embedded publisher cannot complete verified TLS to the broker; no plaintext fallback is attempted.
-- **Docker routing & embedded hostname verification (pending):** If the embedded broker listens on `mqtt.bind.host=0.0.0.0` while `mqtt.server.uri` uses a public domain, the publisher still resolves and connects to the hostname in `mqtt.server.uri` with full TLS hostname verification enabled. Automated Docker `extra_hosts` wiring and loopback-socket connection with original TLS SNI/hostname verification remain pending as agreed.
-- **Embedded vs. external Mosquitto (`install/mosquitto/`):** The embedded ActiveMQ Artemis broker keeps queued messages in memory only (`persistenceEnabled=false`). If Tomcat restarts while a device is offline, pending push commands (`reboot`, `lock`, etc.) are lost (configuration and settings changes are unaffected because they are stored in PostgreSQL and fetched by the launcher on reconnect). To persist offline push commands across restarts, run an external Mosquitto broker as documented in `install/mosquitto/README.md` (`mqtt.external=1`, `mqtt.server.uri=mosquitto:1883`, plus `mqtt.admin.password`). `PushSenderMqtt` publishes with QoS 2 (`EXACTLY_ONCE`), which Mosquitto writes to disk for persistent device sessions. Pair `mqtt.server.uri=mosquitto:1883` with an optional `mqtt.device.uri=ssl://mqtt.example.org:8883` if devices connect over TLS or a separate public hostname.
+- In Docker, make sure the publisher can reach the hostname in `mqtt.server.uri`
+  and that the certificate covers that hostname. `mqtt.bind.host` only selects
+  the embedded listener interface.
+- Embedded Artemis keeps broker queues in memory. A restart loses queued offline
+  commands. For durable offline sessions, see the [Mosquitto guide](install/mosquitto/README.md).
+  Verify persistence and client session settings before relying on redelivery.
+
 - **External brokers:** Require no local server key (`ssl.pem.*` is unused). The HiveMQ publisher validates the broker certificate against the JVM truststore (or `mqtt.ca.path` when set), and Android devices validate the certificate independently.
 
-#### Update statistics capability (`send.stats`)
-
-Update statistics reporting is **enabled by default** (`send.stats=true`). To disable it for an installation, set `<Parameter name="send.stats" value="false"/>` in the Tomcat context XML (or `send.stats=false` in `server/build.properties`). When disabled, the backend ignores `sendStats=true` in update requests and the Updates page renders the checkbox unchecked and disabled.
-
-#### Installer environment variables
-
-`hmdm_install.sh` installs `logback-hmdm.xml` (30-day rotation for application and audit logs) and accepts `MQTT_SERVER_URI`, `MQTT_DEVICE_URI`, `MQTT_EXTERNAL`, `MQTT_BIND_HOST`, `MQTT_ADMIN_PASSWORD`, `MQTT_CA_PATH`, `SSL_PEM_KEY_PATH`, `SSL_PEM_CERT_PATH`, and `SSL_PEM_CONFIG_PATH`. With no overrides it defaults `MQTT_SERVER_URI` to `$BASE_DOMAIN:31000` (legacy server-only) and generates a random embedded broker password. For an external broker, provide `MQTT_ADMIN_PASSWORD`. For embedded TLS, provision readable PEM files before running the installer and pass `SSL_PEM_KEY_PATH` and `SSL_PEM_CERT_PATH`. Keep `SSL_PEM_CONFIG_PATH` separate from both inputs. Before the database reset prompt, the installer checks any nonempty MQTT endpoint overrides using `install/check-mqtt-uri.py` (Python 3.8+ required for overrides), validates the admin password, and checks embedded TLS file access as the Tomcat user.
-
+See [installer environment variables](install/README.md#installer-environment-variables) for deployment overrides.
 
 ## Regression checks
+
+After building the frontend, run the core and plugin suites sequentially from the repository root.
+
+```bash
+(cd server/src/main/web && ./node_modules/.bin/ng test core --watch=false --browsers=ChromeHeadless)
+for plugin in audit deviceinfo devicelog messaging push; do
+    (cd "plugins/$plugin/src/main/web" && ./node_modules/.bin/ng test "$plugin" --watch=false --browsers=ChromeHeadless) || exit 1
+done
+```
 
 Surefire writes test stdout and stderr, including expected failure-path traces,
 to each module's `target/surefire-reports/*-output.txt`. Failures and summaries
@@ -384,11 +392,29 @@ remain visible in Maven. Use `-Dmaven.test.redirectTestOutputToFile=false` to
 stream test logs to the console while debugging.
 
 Set `HMDM_TEST_PG_URL` to a PostgreSQL JDBC URL for a test database before running
-`mvn package -Dsurefire.timeout=120` to include the device group, Device Log and
-push schedule mapper tests and index definition checks. These tests use
+`mvn package -Dsurefire.timeout=120` to include group pagination, bulk assignment,
+selected versus latest application versions, Device Log, push schedules and
+index definition checks. These tests use
 session-local temporary tables. Run `bash tests/shared-libs-validation.sh`, `bash tests/installer-preflight.sh`, and
 `bash tests/deployment.sh` to check shared-library exclusions, installer preflights,
 migration and updater behavior using private fixtures and stubbed host commands.
+Run `bash tests/release.sh` to check release payloads, MFA/xtra guards, private-file
+exclusion and checksums without performing another Maven build.
+`bash tests/maven-context.sh` exercises actual Maven context generation in a
+private fixture, including XML-special/entity-like key values, literal property
+tokens and an unset key, without reading local deployment credentials.
+
+When profiling Device Info ingestion, count the parent insert and each populated
+data group separately. Generated keys come back from the parent insert; there
+is no separate key query. A local PostgreSQL probe inserted 500 parent-only
+records in 500 statements, or 3,000 statements with all five groups populated.
+
+For HTTP polling, measure serialized response bytes as well as SQL statements.
+A local probe with 256-byte payloads claimed 10,000 commands in one ordered read
+and ten status updates and produced a 2,940,039-byte JSON response. The status
+update batch size does not cap the response. These synthetic probes measure
+work per request; use real backlog sizes and upload group counts to decide
+whether either path needs further optimization.
 Run `bash tests/https-renewal.sh` with OpenSSL and Python 3 to exercise native PEM
 certificate installation, connector detection, and renewal without changing firewall
 rules or restarting Tomcat.

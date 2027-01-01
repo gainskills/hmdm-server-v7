@@ -18,9 +18,24 @@ Build MQTT JSON envelopes with Jackson `JsonMapper` configured with `Deserializa
 
 ## Long-polling (`PushSenderPolling`, `LongPollingServlet`)
 
+One poll claims the full ordered backlog. Only delivery updates are batched. [Measure response size as well as SQL counts](../../../../BUILD.md#regression-checks) before changing delivery limits. A successful dispatch does not confirm device execution; never automatically replay partially accepted sends.
+
 - Keep `deviceIdMap` and `deviceContextMap` as `ConcurrentHashMap`s, guard `AsyncContext.complete()` with an `AtomicBoolean`, supersede stale contexts cleanly on reconnect, use `remove(deviceId, entry)`, and re-queue undelivered messages on `onError`.
 
 - A disconnect can happen while the database marks messages delivered. Claim the current entry after the read, drain it once on completion or error, and persist unclaimed messages. Test timeout, reconnect and disconnect during a read with `PushSenderPollingTest`.
+
+- Serialize backlog reads through transfer with live sends and the servlet's
+  initial drain using bounded lock storage. Do not hold context/message locks
+  during the database read; timeout and disconnect must still complete. Cover
+  older backlog versus newer live sends, replacement polls and at-most-once
+  completion. Preserve public legacy methods for external callers.
+
+## Alert WebSocket handoff
+
+Publish callback continuation and transfer drain ownership atomically, including
+synchronous `sendText` callbacks. Keep stack-safe synchronous draining, per-session
+serialization and the 64-message pending bound. `AlertWebsocketHandoffTest` covers
+the callback/return boundary; a queued alert must not lose its sender owner.
 
 ## Bulk dispatch
 
