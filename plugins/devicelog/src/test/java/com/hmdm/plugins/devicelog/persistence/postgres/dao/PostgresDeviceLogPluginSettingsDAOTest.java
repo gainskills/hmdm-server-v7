@@ -104,6 +104,43 @@ class PostgresDeviceLogPluginSettingsDAOTest {
     }
 
     @Test
+    void editingRuleRefreshesFormerAndCurrentTargetsOnceAfterWrite() {
+        original.setGroupId(8);
+        var former = device(3);
+        var current = device(4);
+        var groupOnly = device(6);
+        when(mapper.getPluginSettingsRuleDevices(5)).thenReturn(List.of(new LookupItem(3, "old")));
+        when(mapper.getAccessibleRuleDevices(10, 42, new Integer[]{3})).thenReturn(List.of(former));
+        when(mapper.getAccessibleRuleDevices(10, 42, new Integer[]{4})).thenReturn(List.of(current));
+        doAnswer(call -> {
+            Consumer<Device> send = call.getArgument(2);
+            send.accept(device(4));
+            send.accept(groupOnly);
+            return null;
+        }).when(devices).forEachScopedPushTarget(eq(java.util.Set.of(8)), eq(java.util.Set.of()), any());
+
+        assertEquals(ResponseStatus.OK, resource.saveSettingsRule("""
+                {"id":5,"devices":[{"id":4,"name":"new"}]}
+                """).getStatus());
+        var order = inOrder(mapper, push);
+        order.verify(mapper).insertPluginSettingsRuleDevices(5, List.of(4));
+        order.verify(push, times(3)).sendSimpleMessage(any(Device.class), eq(PushMessage.TYPE_CONFIG_UPDATED));
+        for (Device target : List.of(former, current, groupOnly)) {
+            verify(push).sendSimpleMessage(target, PushMessage.TYPE_CONFIG_UPDATED);
+        }
+        verifyNoMoreInteractions(push);
+        verify(devices, never()).forEachPushTarget(isNull(), isNull(), any());
+    }
+
+    @Test
+    void narrowingGlobalRuleRefreshesFleetOnce() {
+        SecurityContext.get().getCurrentUser().orElseThrow().setAllDevicesAvailable(true);
+        assertEquals(ResponseStatus.OK, resource.saveSettingsRule("{\"id\":5,\"groupId\":8}").getStatus());
+        verify(devices).forEachPushTarget(isNull(), isNull(), any());
+        verifyNoMoreInteractions(devices);
+    }
+
+    @Test
     void groupAndExplicitTargetsAreNotifiedOnceAfterDeletion() {
         original.setGroupId(8);
         var shared = device(3);
@@ -115,7 +152,7 @@ class PostgresDeviceLogPluginSettingsDAOTest {
             send.accept(device(3));
             send.accept(other);
             return null;
-        }).when(devices).forEachPushTarget(eq(8), isNull(), any());
+        }).when(devices).forEachScopedPushTarget(eq(java.util.Set.of(8)), eq(java.util.Set.of()), any());
 
         assertEquals(ResponseStatus.OK, resource.removeRule(5).getStatus());
         var order = inOrder(mapper, push);
@@ -129,5 +166,55 @@ class PostgresDeviceLogPluginSettingsDAOTest {
         var device = new Device();
         device.setId(id);
         return device;
+    }
+
+    @Test
+    void standaloneReadInitializesOnceAndEmbeddedEventDoesNotReuseDonorRules() {
+        SecurityContext.release();
+        var rows = new java.util.HashMap<Integer, PostgresDeviceLogPluginSettings>();
+        var master = new PostgresDeviceLogPluginSettings();
+        master.setId(1);
+        master.setCustomerId(1);
+        master.setLogsPreservePeriod(17);
+        var donor = new PostgresDeviceLogRule();
+        donor.setId(9);
+        donor.setSettingId(1);
+        master.setRules(List.of(donor));
+        rows.put(1, master);
+        var db = mock(PostgresDeviceLogMapper.class, call -> {
+            switch (call.getMethod().getName()) {
+                case "findPluginSettingsByCustomerId": return rows.get(call.getArgument(0));
+                case "lockSettingsCustomer": return call.getArgument(0);
+                case "insertPluginSettings": {
+                    PostgresDeviceLogPluginSettings settings = call.getArgument(0);
+                    settings.setId(20);
+                    assertNull(rows.putIfAbsent(settings.getCustomerId(), settings), "duplicate initialization");
+                    return null;
+                }
+                case "copyPortableSettingsRules": {
+                    assertEquals(20, (int) call.getArgument(0));
+                    assertEquals(10, (int) call.getArgument(1));
+                    var copy = new PostgresDeviceLogRule();
+                    copy.setId(30);
+                    copy.setSettingId(20);
+                    rows.get(10).setRules(List.of(copy));
+                    return 1;
+                }
+                default: return RETURNS_DEFAULTS.answer(call);
+            }
+        });
+        var settingsDAO = new PostgresDeviceLogPluginSettingsDAO(db, null, null, null);
+        var initialized = settingsDAO.getPluginSettings(10);
+        assertNotNull(initialized);
+        assertEquals(17, initialized.getLogsPreservePeriod());
+        assertEquals("30", initialized.getRules().getFirst().getIdentifier());
+        var customer = new com.hmdm.persistence.domain.Customer();
+        customer.setId(10);
+        new com.hmdm.plugins.devicelog.persistence.CustomerCreatedEventListener(settingsDAO, null, null)
+                .onEvent(new com.hmdm.event.CustomerCreatedEvent(customer));
+        assertSame(initialized, settingsDAO.getPluginSettings(10));
+        assertEquals(9, donor.getId());
+        assertEquals(1, donor.getSettingId());
+        verify(db, never()).updatePluginSettingsRule(any());
     }
 }

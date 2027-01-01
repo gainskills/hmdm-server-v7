@@ -234,11 +234,8 @@ public class DeviceLogFilter implements Serializable {
         return "DeviceLogFilter{" +
                 "pageSize=" + pageSize +
                 ", pageNum=" + pageNum +
-                ", deviceFilter='" + deviceFilter + '\'' +
-                ", messageFilter='" + messageFilter + '\'' +
                 ", dateFrom=" + dateFrom +
                 ", dateTo=" + dateTo +
-                ", applicationFilter=" + applicationFilter +
                 ", severity='" + severity + '\'' +
                 ", sortValue='" + sortValue + '\'' +
                 ", customerId=" + customerId +

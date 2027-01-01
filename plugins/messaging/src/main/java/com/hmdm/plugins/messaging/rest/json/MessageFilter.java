@@ -220,8 +220,6 @@ public class MessageFilter implements Serializable {
         return "MessageFilter{" +
                 "pageSize=" + pageSize +
                 ", pageNum=" + pageNum +
-                ", deviceFilter='" + deviceFilter + '\'' +
-                ", messageFilter='" + messageFilter + '\'' +
                 ", dateFrom=" + dateFrom +
                 ", dateTo=" + dateTo +
                 ", status='" + status + '\'' +

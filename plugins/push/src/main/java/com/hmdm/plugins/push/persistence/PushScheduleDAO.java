@@ -24,11 +24,9 @@ package com.hmdm.plugins.push.persistence;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.hmdm.persistence.AbstractDAO;
-import com.hmdm.plugins.push.persistence.domain.PluginPushMessage;
 import com.hmdm.plugins.push.persistence.domain.PluginPushSchedule;
-import com.hmdm.plugins.push.persistence.mapper.PushMessageMapper;
 import com.hmdm.plugins.push.persistence.mapper.PushScheduleMapper;
-import com.hmdm.plugins.push.rest.json.PushMessageFilter;
+import com.hmdm.util.StringUtil;
 import com.hmdm.plugins.push.rest.json.PushScheduleFilter;
 import com.hmdm.security.SecurityContext;
 import org.apache.ibatis.annotations.Param;
@@ -168,16 +166,7 @@ public class PushScheduleDAO extends AbstractDAO<PluginPushSchedule> {
      * @param filter a filter provided by request.
      */
     private static void prepareFilter(PushScheduleFilter filter) {
-        if (filter.getMessageFilter() != null) {
-            if (filter.getMessageFilter().trim().isEmpty()) {
-                filter.setMessageFilter(null);
-            } else {
-                String term = filter.getMessageFilter().trim();
-                if (!term.startsWith("%")) term = "%" + term;
-                if (!term.endsWith("%")) term += "%";
-                filter.setMessageFilter(term);
-            }
-        }
+        filter.setMessageFilter(StringUtil.normalizeLikeFilter(filter.getMessageFilter()));
     }
 
     public static final class InvalidScheduleException extends Exception {

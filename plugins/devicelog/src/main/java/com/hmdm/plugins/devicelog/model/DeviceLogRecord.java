@@ -142,7 +142,6 @@ public abstract class DeviceLogRecord implements Serializable {
                 ", deviceId=" + deviceId +
                 ", ipAddress='" + ipAddress + '\'' +
                 ", severity=" + severity +
-                ", message='" + message + '\'' +
                 ", deviceNumber='" + deviceNumber + '\'' +
                 ", applicationPkg='" + applicationPkg + '\'' +
                 '}';

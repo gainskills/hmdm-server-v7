@@ -144,8 +144,6 @@ public class PushScheduleFilter implements Serializable {
         return "PushScheduleFilter{" +
                 "pageSize=" + pageSize +
                 ", pageNum=" + pageNum +
-                ", messageFilter='" + messageFilter + '\'' +
-                ", payloadFilter='" + payloadFilter + '\'' +
                 ", sortValue='" + sortValue + '\'' +
                 ", customerId=" + customerId +
                 '}';

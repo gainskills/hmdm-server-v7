@@ -65,13 +65,7 @@ public class CustomerCreatedEventListener implements EventListener<CustomerCreat
      */
     @Override
     public void onEvent(CustomerCreatedEvent event) {
-        DeviceInfoPluginSettings settings = settingsDAO.getPluginSettings(event.getCustomer().getId());
-        if (settings == null) {
-            settings = new DeviceInfoPluginSettings();
-            settings.setCustomerId(event.getCustomer().getId());
-        }
-        settings.setSendData(true);
-        settingsDAO.savePluginSettingsUnsecure(settings);
+        settingsDAO.getPluginSettings(event.getCustomer().getId());
     }
 
     /**

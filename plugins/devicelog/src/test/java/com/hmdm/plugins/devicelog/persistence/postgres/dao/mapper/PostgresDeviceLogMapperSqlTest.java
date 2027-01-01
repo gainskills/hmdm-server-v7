@@ -77,6 +77,44 @@ class PostgresDeviceLogMapperSqlTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "HMDM_TEST_PG_URL", matches = "jdbc:postgresql:.*")
+    void postgresInheritanceCopiesOnlyPortableRulesWithoutChangingDonorIds() throws Exception {
+        try (var connection = java.sql.DriverManager.getConnection(System.getenv("HMDM_TEST_PG_URL"));
+             var session = new org.apache.ibatis.session.SqlSessionFactoryBuilder().build(configuration).openSession(connection);
+             var sql = connection.createStatement()) {
+            sql.execute("""
+                    CREATE TEMP TABLE customers(id int, master boolean);
+                    CREATE TEMP TABLE applications(id int, customerId int);
+                    CREATE TEMP TABLE plugin_devicelog_settings(id int, customerId int);
+                    CREATE TEMP TABLE plugin_devicelog_settings_rules(id serial, settingId int, name text,
+                        active boolean, applicationId int, severity text, filter text, groupId int, configurationId int);
+                    CREATE TEMP TABLE plugin_devicelog_setting_rule_devices(ruleId int, deviceId int);
+                    INSERT INTO customers VALUES (1,false),(2,true),(10,false),(11,false);
+                    INSERT INTO applications VALUES (1,1),(2,2),(10,10),(11,11);
+                    INSERT INTO plugin_devicelog_settings VALUES (1,1),(20,10);
+                    INSERT INTO plugin_devicelog_settings_rules(settingId,name,applicationId,groupId,configurationId)
+                        VALUES (1,'global',null,null,null), (1,'shared',2,null,null), (1,'destination',10,null,null),
+                            (1,'donor-local',1,null,null), (1,'foreign',11,null,null),
+                            (1,'group',null,8,null), (1,'configuration',null,null,9),
+                            (1,'device',null,null,null), (1,'missing-app',99,null,null);
+                    INSERT INTO plugin_devicelog_setting_rule_devices VALUES (8,123);
+                    """);
+            var mapper = session.getMapper(PostgresDeviceLogMapper.class);
+            assertEquals(10, mapper.lockSettingsCustomer(10));
+            assertEquals(3, mapper.copyPortableSettingsRules(20, 10));
+            try (var result = sql.executeQuery("SELECT name FROM plugin_devicelog_settings_rules WHERE settingId=20 ORDER BY name")) {
+                var names = new java.util.ArrayList<String>();
+                while (result.next()) names.add(result.getString(1));
+                assertEquals(java.util.List.of("destination", "global", "shared"), names);
+            }
+            try (var result = sql.executeQuery("SELECT count(*) FROM plugin_devicelog_settings_rules WHERE settingId=1 AND id BETWEEN 1 AND 9")) {
+                result.next();
+                assertEquals(9, result.getInt(1));
+            }
+        }
+    }
+
+    @Test
     void explicitTargetsRequireTenantAndDeviceGroupAccess() {
         String sql = selectSql("getAccessibleRuleDevices");
         assertTrue(sql.contains("u.customerid = d.customerid"));

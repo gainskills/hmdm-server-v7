@@ -34,6 +34,24 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class PushResourceTest {
+    @Test
+    void pushDiagnosticsOmitContent() {
+        var message = new PluginPushMessage();
+        message.setPayload("private-content");
+        var schedule = new PluginPushSchedule();
+        schedule.setPayload("private-content");
+        schedule.setComment("private-note");
+        var filter = new com.hmdm.plugins.push.rest.json.PushScheduleFilter();
+        filter.setPayloadFilter("private-content");
+        filter.setMessageFilter("private-content");
+        var history = new com.hmdm.plugins.push.rest.json.PushMessageFilter();
+        history.setMessageFilter("private-content");
+        history.setDeviceFilter("private-content");
+        for (var value : java.util.List.of(message, schedule, filter, history)) {
+            assertFalse(value.toString().contains("private-"));
+        }
+    }
+
     private final PushDAO messages = mock(PushDAO.class);
     private final PushScheduleDAO schedules = mock(PushScheduleDAO.class);
     private final UnsecureDAO system = mock(UnsecureDAO.class);

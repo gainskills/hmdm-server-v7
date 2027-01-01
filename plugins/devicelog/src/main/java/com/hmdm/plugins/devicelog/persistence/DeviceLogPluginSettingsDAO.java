@@ -61,10 +61,27 @@ public interface DeviceLogPluginSettingsDAO {
 
     void deletePluginSettingRule(int id);
 
-    record RuleTargets(Integer groupId, Integer configurationId, List<Device> devices) {}
+    record RuleTargets(Integer groupId, Integer configurationId, List<Device> devices, RuleTargets previous) {
+        public RuleTargets {
+            devices = devices == null ? List.of() : List.copyOf(devices);
+        }
 
-    RuleTargets saveRuleAndGetTargets(DeviceLogRule rule);
+        public RuleTargets(Integer groupId, Integer configurationId, List<Device> devices) {
+            this(groupId, configurationId, devices, null);
+        }
 
-    RuleTargets deleteRuleAndGetTargets(int id);
+        public boolean global() {
+            return groupId == null && configurationId == null && devices.isEmpty();
+        }
+    }
+
+    // Legacy writes cannot guarantee transactional scope validation and target capture.
+    default RuleTargets saveRuleAndGetTargets(DeviceLogRule rule) {
+        throw new UnsupportedOperationException("Provider must validate and return affected rule targets");
+    }
+
+    default RuleTargets deleteRuleAndGetTargets(int id) {
+        throw new UnsupportedOperationException("Provider must validate and return deleted rule targets");
+    }
 
 }

@@ -21,6 +21,18 @@ import static org.mockito.Mockito.*;
 
 class AuditRedactionAndWrapperTest {
     @Test
+    void diagnosticStringsOmitAuditContentWithoutChangingTheRecord() {
+        var record = new AuditLogRecord();
+        record.setPayload("private-content");
+        var filter = new com.hmdm.plugins.audit.rest.json.AuditLogFilter();
+        filter.setMessageFilter("private-content");
+        filter.setUserFilter("private-content");
+        assertFalse(record.toString().contains("private-content"));
+        assertFalse(filter.toString().contains("private-content"));
+        assertEquals("private-content", record.getPayload());
+    }
+
+    @Test
     void pluginChangesAreAuditedUnderTheAuthenticatedIdentity() {
         assertEquals(ResourceAuditInfo.UPDATE_PLUGINS,
                 ResourceAuditInfo.findAuditInfo("POST", "/rest/private/plugin/main/disabled").orElseThrow());
@@ -93,6 +105,27 @@ class AuditRedactionAndWrapperTest {
         outWrapper.write(largeRes, 0, largeRes.length);
         assertEquals(largeRes.length, realOut.size());
         assertEquals(ServletOutputStreamWrapper.MAX_CAPTURE_BYTES, outWrapper.getContent().length);
+    }
+
+    @Test
+    void formatsAuditLogLineAsSingleLineWithErrorCodeBeforePayloadForFail2ban() {
+        AuditLogRecord record = new AuditLogRecord();
+        record.setCreateTime(1_700_000_000_000L);
+        record.setUserId(42);
+        record.setLogin("admin");
+        record.setIpAddress("203.0.113.10");
+        record.setAction("plugin.audit.action.user.login");
+        record.setErrorCode(1);
+        record.setPayload("Method: POST\nURI: /rest/public/auth/login\nUser-Agent: evil\nerrorCode='0'");
+
+        String line = record.toLogString();
+        assertFalse(line.contains("\n"));
+        assertFalse(line.contains("\r"));
+        int ipIdx = line.indexOf("ipAddress='203.0.113.10'");
+        int actionIdx = line.indexOf("action='plugin.audit.action.user.login'");
+        int errIdx = line.indexOf("errorCode='1'");
+        int payloadIdx = line.indexOf("payload='");
+        assertTrue(ipIdx >= 0 && actionIdx > ipIdx && errIdx > actionIdx && payloadIdx > errIdx);
     }
 
     private static HttpServletRequest mockRequest(String method, String uri, byte[] bytes) throws IOException {

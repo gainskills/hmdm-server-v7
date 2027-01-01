@@ -69,10 +69,7 @@
         </if>
     </delete>
 
-    <select id="findAllMessages"
-            parameterType="com.hmdm.plugins.messaging.rest.json.MessageFilter"
-            resultType="com.hmdm.plugins.messaging.persistence.domain.Message">
-        SELECT pmm.*, devices.number deviceNumber
+    <sql id="searchScope">
         FROM plugin_messaging_messages pmm
         INNER JOIN users ON users.id = #{userId}
         LEFT JOIN devices ON devices.id = pmm.deviceId AND devices.customerId = pmm.customerId
@@ -110,22 +107,19 @@
         <if test="dateTo != null">
             AND ( pmm.ts &lt;= #{dateToMillis} )
         </if>
-        <if test="'createTime'.equals(sortValue)">
-            <if test="export == true">
-                ORDER BY pmm.ts ASC
-            </if>
-            <if test="export == false">
-                ORDER BY pmm.ts DESC
-            </if>
-        </if>
-        <if test="'deviceNumber'.equals(sortValue)">
-            <if test="export == true">
-                ORDER BY devices.number ASC, pmm.ts ASC
-            </if>
-            <if test="export == false">
-                ORDER BY devices.number ASC, pmm.ts DESC
-            </if>
-        </if>
+    </sql>
+
+    <select id="findAllMessages"
+            parameterType="com.hmdm.plugins.messaging.rest.json.MessageFilter"
+            resultType="com.hmdm.plugins.messaging.persistence.domain.Message">
+        SELECT pmm.*, devices.number deviceNumber
+        <include refid="searchScope"/>
+        ORDER BY
+        <if test="'deviceNumber'.equals(sortValue)">devices.number ASC,</if>
+        <choose>
+            <when test="export">pmm.ts ASC, pmm.id ASC</when>
+            <otherwise>pmm.ts DESC, pmm.id DESC</otherwise>
+        </choose>
         OFFSET (#{pageNum} - 1) * #{pageSize}
         LIMIT #{pageSize}
     </select>
@@ -134,43 +128,7 @@
             parameterType="com.hmdm.plugins.messaging.rest.json.MessageFilter"
             resultType="long">
         SELECT COUNT(pmm.*) AS counter
-        FROM plugin_messaging_messages pmm
-        INNER JOIN users ON users.id = #{userId}
-        LEFT JOIN devices ON devices.id = pmm.deviceId AND devices.customerId = pmm.customerId
-        WHERE
-            pmm.customerId = #{customerId}
-        AND (users.allDevicesAvailable = TRUE
-            OR (devices.id IS NOT NULL AND EXISTS (
-                SELECT 1
-                FROM deviceGroups dg
-                INNER JOIN groups g ON g.id = dg.groupId AND g.customerId = #{customerId}
-                INNER JOIN userDeviceGroupsAccess access ON dg.groupId = access.groupId AND access.userId = users.id
-                WHERE dg.deviceId = pmm.deviceId
-            ))
-        )
-        <if test="deviceFilter != null">
-            AND (
-            devices.number ILIKE #{deviceFilter}
-            )
-        </if>
-        <if test="messageFilter != null">
-            AND (
-            pmm.message ILIKE #{messageFilter}
-            )
-        </if>
-        <if test="status != null">
-            <if test="status != -1">
-                AND (
-                pmm.status = #{status}
-                )
-            </if>
-        </if>
-        <if test="dateFrom != null">
-            AND ( pmm.ts &gt;= #{dateFromMillis} )
-        </if>
-        <if test="dateTo != null">
-            AND ( pmm.ts &lt;= #{dateToMillis} )
-        </if>
+        <include refid="searchScope"/>
     </select>
 
 </mapper>

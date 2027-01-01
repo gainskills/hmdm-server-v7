@@ -56,6 +56,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
 import java.util.HashSet;
+import java.util.function.Consumer;
 
 /**
  * <p>A resource to be used for accessing the settings for <code>Photo Plugin</code>.</p>
@@ -250,17 +251,25 @@ public class DeviceLogSettingsResource {
     }
 
     private void notifyRuleDevices(RuleTargets targets) {
-        var explicit = new HashSet<Integer>();
-        for (Device device : targets.devices()) {
-            explicit.add(device.getId());
-            pushService.sendSimpleMessage(device, PushMessage.TYPE_CONFIG_UPDATED);
+        Consumer<Device> send = device -> pushService.sendSimpleMessage(device, PushMessage.TYPE_CONFIG_UPDATED);
+        if (targets.global() || (targets.previous() != null && targets.previous().global())) {
+            deviceDAO.forEachPushTarget(null, null, send);
+            return;
         }
-        if (explicit.isEmpty() || targets.groupId() != null || targets.configurationId() != null) {
-            deviceDAO.forEachPushTarget(targets.groupId(), targets.configurationId(), device -> {
-                if (!explicit.contains(device.getId())) {
-                    pushService.sendSimpleMessage(device, PushMessage.TYPE_CONFIG_UPDATED);
-                }
-            });
+
+        var sent = new HashSet<Integer>();
+        var groups = new HashSet<Integer>();
+        var configurations = new HashSet<Integer>();
+        for (RuleTargets scope : new RuleTargets[]{targets, targets.previous()}) {
+            if (scope == null) continue;
+            if (scope.groupId() != null) groups.add(scope.groupId());
+            if (scope.configurationId() != null) configurations.add(scope.configurationId());
+            for (Device device : scope.devices()) {
+                if (sent.add(device.getId())) send.accept(device);
+            }
         }
+        deviceDAO.forEachScopedPushTarget(groups, configurations, device -> {
+            if (!sent.contains(device.getId())) send.accept(device);
+        });
     }
 }

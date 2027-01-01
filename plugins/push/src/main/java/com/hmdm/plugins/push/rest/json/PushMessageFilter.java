@@ -206,8 +206,6 @@ public class PushMessageFilter implements Serializable {
         return "PushMessageFilter{" +
                 "pageSize=" + pageSize +
                 ", pageNum=" + pageNum +
-                ", deviceFilter='" + deviceFilter + '\'' +
-                ", messageFilter='" + messageFilter + '\'' +
                 ", dateFrom=" + dateFrom +
                 ", dateTo=" + dateTo +
                 ", sortValue='" + sortValue + '\'' +

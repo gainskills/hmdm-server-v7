@@ -135,7 +135,6 @@ public class Message implements CustomerData, Serializable {
                 "id=" + id +
                 ", deviceId=" + deviceId +
                 ", ts=" + ts +
-                ", message=" + message +
                 ", status=" + status +
                 '}';
     }

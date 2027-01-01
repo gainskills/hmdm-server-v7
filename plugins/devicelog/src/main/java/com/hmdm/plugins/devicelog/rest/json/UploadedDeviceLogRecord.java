@@ -89,7 +89,6 @@ public class UploadedDeviceLogRecord implements Serializable {
                 "timestamp=" + timestamp +
                 ", packageId='" + packageId + '\'' +
                 ", logLevel=" + logLevel +
-                ", message='" + message + '\'' +
                 '}';
     }
 }

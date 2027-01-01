@@ -36,7 +36,7 @@ import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
-import org.apache.ibatis.annotations.SelectKey;
+import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.cursor.Cursor;
 
 import java.util.List;
@@ -52,6 +52,11 @@ public interface DeviceInfoMapper {
             "FROM plugin_deviceinfo_settings settings " +
             "WHERE customerId = #{customerId}")
     DeviceInfoPluginSettings findPluginSettingsByCustomerId(@Param("customerId") Integer customerId);
+
+    @Insert("INSERT INTO plugin_deviceinfo_settings (dataPreservePeriod, intervalMins, sendData, customerId) " +
+            "VALUES (#{dataPreservePeriod}, #{intervalMins}, #{sendData}, #{customerId}) " +
+            "ON CONFLICT ON CONSTRAINT plugin_deviceinfo_settings_customer_unique DO NOTHING")
+    void insertDefaultPluginSettings(DeviceInfoPluginSettings settings);
 
     @Insert({
             "INSERT INTO plugin_deviceinfo_settings " +
@@ -70,8 +75,7 @@ public interface DeviceInfoMapper {
     void savePluginSettings(DeviceInfoPluginSettings settings);
 
     @Insert("INSERT INTO plugin_deviceinfo_deviceParams (deviceId, customerId, ts) VALUES (#{deviceId}, #{customerId}, #{ts})")
-    @SelectKey(statement = "SELECT currval('plugin_deviceinfo_deviceParams_id_seq')",
-            keyColumn = "id", keyProperty = "id", before = false, resultType = int.class)
+    @Options(useGeneratedKeys = true, keyColumn = "id", keyProperty = "id")
     int insertDeviceInfoMain(DeviceDynamicInfo record);
 
     @Insert("INSERT INTO plugin_deviceinfo_deviceParams_device (" +

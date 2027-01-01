@@ -71,6 +71,9 @@ public class CustomerCreatedEventListener implements EventListener<CustomerCreat
      */
     @Override
     public void onEvent(CustomerCreatedEvent event) {
+        // PostgreSQL initializes defaults transactionally on access, including standalone WARs.
+        // Retain the legacy provider fallback and its public interfaces.
+        if (settingsDAO.getPluginSettings(event.getCustomer().getId()) != null) return;
         // Copy rules from admin's account
         DeviceLogPluginSettings masterPluginSettings = this.settingsDAO.getPluginSettings(1);
         DeviceLogPluginSettings defaultPluginSettings = this.settingsDAO.getDefaultSettings(event.getCustomer());

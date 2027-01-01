@@ -272,7 +272,6 @@ public class PushResource {
 
             return Response.OK();
         } catch (Exception e) {
-            e.printStackTrace();
             logger.error("Unexpected error when purging old Push messages", e);
             return Response.ERROR();
         }

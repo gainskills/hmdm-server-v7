@@ -24,10 +24,7 @@
 <mapper namespace="com.hmdm.plugins.audit.persistence.mapper.AuditMapper">
 
 
-    <select id="findAllLogRecordsByCustomerId"
-            parameterType="com.hmdm.plugins.audit.rest.json.AuditLogFilter"
-            resultType="AuditLogRecord">
-        SELECT data.*
+    <sql id="searchScope">
         FROM plugin_audit_log data
         <if test="userFilter != null">
             LEFT JOIN users ON data.userId=users.id
@@ -47,7 +44,20 @@
         <if test="dateTo != null">
             AND ( data.createTime &lt;= #{dateToMillis} )
         </if>
-        ORDER BY data.createTime DESC
+        <if test="errorCode != null and errorCode == 0">
+            AND ( data.errorCode = 0 )
+        </if>
+        <if test="errorCode != null and errorCode != 0">
+            AND ( data.errorCode != 0 )
+        </if>
+    </sql>
+
+    <select id="findAllLogRecordsByCustomerId"
+            parameterType="com.hmdm.plugins.audit.rest.json.AuditLogFilter"
+            resultType="AuditLogRecord">
+        SELECT data.*
+        <include refid="searchScope"/>
+        ORDER BY data.createTime DESC, data.id DESC
         OFFSET (#{pageNum} - 1) * #{pageSize}
         LIMIT #{pageSize}
     </select>
@@ -56,25 +66,7 @@
             parameterType="com.hmdm.plugins.audit.rest.json.AuditLogFilter"
             resultType="long">
         SELECT COUNT(data.*) AS counter
-        FROM plugin_audit_log data
-        <if test="userFilter != null">
-            LEFT JOIN users ON data.userId=users.id
-        </if>
-        WHERE data.customerId = #{customerId}
-        <if test="userFilter != null">
-            AND ( users.name = #{userFilter} )
-        </if>
-        <if test="messageFilter != null">
-            AND (
-                data.ipAddress ILIKE #{messageFilter} OR data.login ILIKE #{messageFilter} or data.action ILIKE #{messageFilter}
-            )
-        </if>
-        <if test="dateFrom != null">
-            AND ( data.createTime &gt;= #{dateFromMillis} )
-        </if>
-        <if test="dateTo != null">
-            AND ( data.createTime &lt;= #{dateToMillis} )
-        </if>
+        <include refid="searchScope"/>
     </select>
 
 </mapper>

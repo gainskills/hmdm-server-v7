@@ -62,6 +62,12 @@ public class AuditLogFilter implements Serializable {
     private String userFilter;
 
     /**
+     * <p>An optional filter by result: 0 = success, 1 = error (errorCode != 0).</p>
+     */
+    @Schema(description = "Result filter (0 = success, 1 = error, null = all)")
+    private Integer errorCode;
+
+    /**
      * <p>A timestamp for <code>FROM</code> boundary for filtering the data records by dates.</p>
      */
     @Schema(description = "A timestamp for FROM boundary for filtering the data records by dates")
@@ -139,6 +145,14 @@ public class AuditLogFilter implements Serializable {
         this.userFilter = userFilter;
     }
 
+    public Integer getErrorCode() {
+        return errorCode;
+    }
+
+    public void setErrorCode(Integer errorCode) {
+        this.errorCode = errorCode;
+    }
+
     public int getCustomerId() {
         return customerId;
     }
@@ -176,12 +190,11 @@ public class AuditLogFilter implements Serializable {
         return "AuditLogFilter{" +
                 "pageSize=" + pageSize +
                 ", pageNum=" + pageNum +
-                ", messageFilter='" + messageFilter + '\'' +
-                ", userFilter='" + userFilter + '\'' +
                 ", dateFrom=" + dateFrom +
                 ", dateTo=" + dateTo +
                 ", customerId=" + customerId +
                 ", userId=" + userId +
+                ", errorCode=" + errorCode +
                 '}';
     }
 

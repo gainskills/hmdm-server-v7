@@ -55,7 +55,7 @@ class PushScheduleMapperTest {
         user.setCustomerId(10);
         SecurityContext.init(user);
         try {
-            for (String term : List.of(" alert ", "%alert", "alert%", "%alert%", "   ")) {
+            for (String term : List.of(" alert ", "%alert", "alert%", "%alert%", "%%alert%%", "   ")) {
                 var filter = new PushScheduleFilter();
                 filter.setMessageFilter(term);
                 String expected = term.isBlank() ? null : "%alert%";

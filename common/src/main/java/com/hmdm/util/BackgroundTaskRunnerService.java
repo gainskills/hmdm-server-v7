@@ -29,6 +29,8 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -54,6 +56,7 @@ public class BackgroundTaskRunnerService {
      */
     private final ScheduledThreadPoolExecutor scheduledExecutor
             = (ScheduledThreadPoolExecutor) Executors.newScheduledThreadPool(4);
+    private final Semaphore pendingInitializationRetries = new Semaphore(16);
 
     /**
      * <p>Constructs new <code>BackgroundTaskRunnerService</code> instance. This implementation does nothing.</p>
@@ -79,6 +82,29 @@ public class BackgroundTaskRunnerService {
         } catch (InterruptedException e) {
             service.shutdownNow();
             Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Retry admission once after a short overload. Never run plugin code on the request or timer thread. */
+    public void submitCustomerInitialization(Integer customerId, Runnable task) {
+        try {
+            submitTask(task);
+        } catch (RejectedExecutionException busy) {
+            if (executor.isShutdown() || !pendingInitializationRetries.tryAcquire()) throw busy;
+            try {
+                scheduledExecutor.schedule(() -> {
+                    try {
+                        submitTask(task);
+                    } catch (RejectedExecutionException rejected) {
+                        logger.error("Customer {} plugin initialization rejected after retry", customerId);
+                    } finally {
+                        pendingInitializationRetries.release();
+                    }
+                }, 1, TimeUnit.SECONDS);
+            } catch (RejectedExecutionException stopped) {
+                pendingInitializationRetries.release();
+                throw stopped;
+            }
         }
     }
 

@@ -131,7 +131,6 @@ public class PluginPushMessage implements CustomerData, Serializable {
                 ", deviceId=" + deviceId +
                 ", ts=" + ts +
                 ", messageType=" + messageType +
-                ", payload=" + payload +
                 '}';
     }
 }

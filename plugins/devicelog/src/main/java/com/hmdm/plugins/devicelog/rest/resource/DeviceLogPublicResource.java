@@ -160,8 +160,12 @@ public class DeviceLogPublicResource {
                     return Response.ERROR();
                 }
 
+                if (!deviceLogDAO.supportsIdentityBoundUploads()) {
+                    logger.error("Device log provider does not support identity-bound uploads");
+                    return Response.ERROR();
+                }
                 this.taskRunner.submitTask(
-                        new InsertDeviceLogRecordsTask(dbDevice.getId(), dbDevice.getCustomerId(), httpRequest.getRemoteAddr(), logs, this.deviceLogDAO)
+                        new InsertDeviceLogRecordsTask(deviceNumber, dbDevice.getId(), dbDevice.getCustomerId(), httpRequest.getRemoteAddr(), logs, this.deviceLogDAO)
                 );
                 return Response.OK();
             } finally {

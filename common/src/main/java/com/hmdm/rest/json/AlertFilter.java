@@ -234,7 +234,6 @@ public class AlertFilter implements Serializable {
                 "pageSize=" + pageSize +
                 ", pageNum=" + pageNum +
                 ", deviceFilter='" + deviceFilter + '\'' +
-                ", messageFilter='" + messageFilter + '\'' +
                 ", dateFrom=" + dateFrom +
                 ", dateTo=" + dateTo +
                 ", userId=" + userId +

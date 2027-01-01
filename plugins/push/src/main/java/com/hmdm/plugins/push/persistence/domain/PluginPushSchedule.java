@@ -313,8 +313,6 @@ public class PluginPushSchedule implements CustomerData, Serializable {
                 ", target=" + target +
                 ", scope=" + scope +
                 ", messageType=" + messageType +
-                ", payload=" + payload +
-                ", comment=" + comment +
                 ", min=" + min +
                 ", hour=" + hour +
                 ", day=" + day +

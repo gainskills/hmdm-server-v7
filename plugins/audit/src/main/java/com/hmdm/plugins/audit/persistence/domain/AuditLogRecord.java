@@ -160,7 +160,6 @@ public class AuditLogRecord implements CustomerData, Serializable {
                 ", createTime=" + createTime +
                 ", login='" + login + '\'' +
                 ", action='" + action + '\'' +
-                ", payload='" + payload + '\'' +
                 ", ipAddress='" + ipAddress + '\'' +
                 ", errorCode='" + errorCode + '\'' +
                 '}';
@@ -170,11 +169,20 @@ public class AuditLogRecord implements CustomerData, Serializable {
         return "" +
                 "createTime=" + createTime +
                 ", userId=" + userId +
-                ", login='" + login + '\'' +
-                ", ipAddress='" + ipAddress + '\'' +
-                ", action='" + action + '\'' +
-                ", payload='" + payload + '\'' +
-                ", errorCode='" + errorCode + '\''
+                ", login='" + sanitizeLogValue(login) + '\'' +
+                ", ipAddress='" + sanitizeLogValue(ipAddress) + '\'' +
+                ", action='" + sanitizeLogValue(action) + '\'' +
+                ", errorCode='" + errorCode + '\'' +
+                ", payload='" + sanitizeLogValue(payload) + '\''
         ;
+    }
+
+    private static String sanitizeLogValue(String value) {
+        if (value == null) {
+            return "null";
+        }
+        return value.replace("\\", "\\\\")
+                .replace("\r", "\\r")
+                .replace("\n", "\\n");
     }
 }

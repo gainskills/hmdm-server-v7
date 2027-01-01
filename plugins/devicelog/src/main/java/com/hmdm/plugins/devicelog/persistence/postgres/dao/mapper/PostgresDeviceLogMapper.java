@@ -21,6 +21,8 @@
 
 package com.hmdm.plugins.devicelog.persistence.postgres.dao.mapper;
 
+import org.apache.ibatis.annotations.Options;
+
 import com.hmdm.plugins.devicelog.persistence.postgres.dao.domain.PostgresDeviceLogPluginSettings;
 import com.hmdm.plugins.devicelog.persistence.postgres.dao.domain.PostgresDeviceLogRecord;
 import com.hmdm.plugins.devicelog.persistence.postgres.dao.domain.PostgresDeviceLogRule;
@@ -56,6 +58,22 @@ public interface PostgresDeviceLogMapper {
 
     // ------------ devicelog plugin settings ------------------------------------------------------------------------------
     PostgresDeviceLogPluginSettings findPluginSettingsByCustomerId(@Param("customerId") Integer customerId);
+
+    @Select("SELECT id FROM customers WHERE id = #{customerId} FOR UPDATE")
+    @Options(flushCache = Options.FlushCachePolicy.TRUE, useCache = false)
+    Integer lockSettingsCustomer(@Param("customerId") int customerId);
+
+    @Insert("INSERT INTO plugin_devicelog_settings_rules " +
+            "(settingId, name, active, applicationId, severity, filter) " +
+            "SELECT #{settingId}, r.name, r.active, r.applicationId, r.severity, r.filter " +
+            "FROM plugin_devicelog_settings_rules r " +
+            "JOIN plugin_devicelog_settings s ON s.id = r.settingId AND s.customerId = 1 " +
+            "WHERE r.groupId IS NULL AND r.configurationId IS NULL " +
+            "AND NOT EXISTS (SELECT 1 FROM plugin_devicelog_setting_rule_devices d WHERE d.ruleId = r.id) " +
+            "AND (r.applicationId IS NULL OR EXISTS (SELECT 1 FROM applications a " +
+            "JOIN customers owner ON owner.id = a.customerId " +
+            "WHERE a.id = r.applicationId AND (a.customerId = #{customerId} OR owner.master)))")
+    int copyPortableSettingsRules(@Param("settingId") int settingId, @Param("customerId") int customerId);
 
 
     @Insert("INSERT INTO plugin_devicelog_settings (customerId, logsPreservePeriod) " +

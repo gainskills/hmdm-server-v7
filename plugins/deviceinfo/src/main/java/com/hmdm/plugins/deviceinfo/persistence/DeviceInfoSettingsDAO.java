@@ -26,6 +26,7 @@ import com.google.inject.Singleton;
 import com.hmdm.persistence.AbstractDAO;
 import com.hmdm.plugins.deviceinfo.persistence.domain.DeviceInfoPluginSettings;
 import com.hmdm.plugins.deviceinfo.persistence.mapper.DeviceInfoMapper;
+import org.mybatis.guice.transactional.Transactional;
 
 /**
  * <p>A DAO for {@link DeviceInfoPluginSettings} domain objects.</p>
@@ -51,10 +52,11 @@ public class DeviceInfoSettingsDAO extends AbstractDAO<DeviceInfoPluginSettings>
     /**
      * <p>Gets the plugin settings for the customer account associated with the current user.</p>
      *
-     * @return plugin settings for current customer account or <code>null</code> if there are no such settings found.
+     * @return saved or lazily initialized settings for the current customer account.
      */
+    @Transactional
     public DeviceInfoPluginSettings getPluginSettings() {
-        return getSingleRecord(this.deviceInfoMapper::findPluginSettingsByCustomerId);
+        return getSingleRecord(this::getPluginSettings);
     }
 
     /**
@@ -69,10 +71,20 @@ public class DeviceInfoSettingsDAO extends AbstractDAO<DeviceInfoPluginSettings>
     /**
      * <p>Gets the plugin settings for the specified customer account.</p>
      *
-     * @return plugin settings for customer account or <code>null</code> if there are no such settings found.
+     * @return saved or lazily initialized settings for this trusted customer ID.
      */
+    @Transactional
     public DeviceInfoPluginSettings getPluginSettings(int customerId) {
-        return this.deviceInfoMapper.findPluginSettingsByCustomerId(customerId);
+        DeviceInfoPluginSettings settings = this.deviceInfoMapper.findPluginSettingsByCustomerId(customerId);
+        if (settings == null) {
+            settings = new DeviceInfoPluginSettings();
+            settings.setCustomerId(customerId);
+            settings.setSendData(true);
+            this.deviceInfoMapper.insertDefaultPluginSettings(settings);
+            // An explicit save may have won the unique-key race. Return its values.
+            settings = this.deviceInfoMapper.findPluginSettingsByCustomerId(customerId);
+        }
+        return settings;
     }
 
     /**

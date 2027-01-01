@@ -51,14 +51,44 @@ public interface DeviceLogDAO {
      */
     long countAll(DeviceLogFilter filter);
 
-    void export(DeviceLogFilter filter, RecordWriter writer) throws java.io.IOException;
+    // Providers predating cursor exports implement only the paged lookup.
+    default void export(DeviceLogFilter filter, RecordWriter writer) throws java.io.IOException {
+        filter.setExport(true);
+        filter.setPageSize(500);
+        for (int page = 1; ; page++) {
+            filter.setPageNum(page);
+            List<DeviceLogRecord> records = findAll(filter);
+            if (records == null || records.isEmpty()) return;
+            for (DeviceLogRecord record : records) writer.write(record);
+        }
+    }
 
     @FunctionalInterface
     interface RecordWriter {
         void write(DeviceLogRecord record) throws java.io.IOException;
     }
 
-    int insertDeviceLogRecords(int deviceId, int customerId, String ipAddress, List<UploadedDeviceLogRecord> logs);
+    /** Providers built before this flag may already implement the identity-bound insert. */
+    default boolean supportsIdentityBoundUploads() {
+        try {
+            return getClass().getMethod("insertDeviceLogRecords", int.class, int.class, String.class, List.class)
+                    .getDeclaringClass() != DeviceLogDAO.class
+                    || getClass().getMethod("insertDeviceLogRecords", String.class, int.class, int.class, String.class, List.class)
+                    .getDeclaringClass() != DeviceLogDAO.class;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
+    }
+
+    /** Identity-bound signature used by devicelog-postgres 0.2.0. */
+    default int insertDeviceLogRecords(String number, int deviceId, int customerId, String ipAddress,
+                                       List<UploadedDeviceLogRecord> logs) {
+        return insertDeviceLogRecords(deviceId, customerId, ipAddress, logs);
+    }
+
+    default int insertDeviceLogRecords(int deviceId, int customerId, String ipAddress, List<UploadedDeviceLogRecord> logs) {
+        throw new UnsupportedOperationException("Provider must verify device and customer IDs at insertion");
+    }
 
     /**
      * <p>Inserts the specified log records uploaded by the specified device into underlying persistent data store.</p>

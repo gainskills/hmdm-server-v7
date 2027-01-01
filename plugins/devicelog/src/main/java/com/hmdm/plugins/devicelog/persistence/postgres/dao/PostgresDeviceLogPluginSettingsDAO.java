@@ -56,6 +56,8 @@ import java.util.stream.Collectors;
 public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDeviceLogPluginSettings>
         implements DeviceLogPluginSettingsDAO {
 
+    private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(PostgresDeviceLogPluginSettingsDAO.class);
+
     /**
      * <p>An ORM mapper for domain object type.</p>
      */
@@ -79,12 +81,9 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
     }
 
     @Override
+    @Transactional
     public DeviceLogPluginSettings getPluginSettings() {
-        final PostgresDeviceLogPluginSettings settings = getSingleRecord(this.mapper::findPluginSettingsByCustomerId);
-        if (settings != null && settings.getRules() != null && settings.getRules().size() == 1 && settings.getRules().get(0).getIdentifier() == null) {
-            settings.setRules(new ArrayList<>());
-        }
-        return settings;
+        return getSingleRecord(customerId -> (PostgresDeviceLogPluginSettings) getPluginSettings(customerId));
     }
 
     @Override
@@ -100,16 +99,33 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
     }
 
     @Override
+    @Transactional
     public void insertPluginSettings(DeviceLogPluginSettings settings) {
         PostgresDeviceLogPluginSettings postgresSettings = (PostgresDeviceLogPluginSettings) settings;
-        insertRecord(postgresSettings, this.mapper::insertPluginSettings);
+        insertRecord(postgresSettings, s -> {
+            mapper.lockSettingsCustomer(s.getCustomerId());
+            var existing = mapper.findPluginSettingsByCustomerId(s.getCustomerId());
+            if (existing == null) {
+                mapper.insertPluginSettings(s);
+            } else {
+                s.setId(existing.getId());
+                mapper.updatePluginSettings(s);
+            }
+        });
     }
 
     @Override
+    @Transactional
     public void insertPluginSettings(DeviceLogPluginSettings settings, Customer customer) {
         PostgresDeviceLogPluginSettings postgresSettings = (PostgresDeviceLogPluginSettings) settings;
         postgresSettings.setCustomerId(customer.getId());
-        this.mapper.insertPluginSettings(postgresSettings);
+        mapper.lockSettingsCustomer(customer.getId());
+        var existing = mapper.findPluginSettingsByCustomerId(customer.getId());
+        if (existing == null) {
+            this.mapper.insertPluginSettings(postgresSettings);
+        } else {
+            postgresSettings.setId(existing.getId());
+        }
     }
 
     @Override
@@ -140,13 +156,18 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
                 throw SecurityException.onCustomerDataAccessViolation(rule.getApplicationId(), "application");
             }
         }
-        savePluginSettingsRule(getPluginSettings(), rule);
-        return targets;
+        RuleTargets previous = persistRule(getPluginSettings(), rule);
+        return new RuleTargets(targets.groupId(), targets.configurationId(), targets.devices(), previous);
     }
 
     @Override
     @Transactional
     public void savePluginSettingsRule(@NotNull DeviceLogPluginSettings settings, @NotNull DeviceLogRule rule) {
+        persistRule(settings, rule);
+    }
+
+    private RuleTargets persistRule(DeviceLogPluginSettings settings, DeviceLogRule rule) {
+        RuleTargets previous = null;
         PostgresDeviceLogPluginSettings postgresSettings = (PostgresDeviceLogPluginSettings) settings;
         if (postgresSettings != null) {
             PostgresDeviceLogRule postgresRule = (PostgresDeviceLogRule) rule;
@@ -160,7 +181,7 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
                 if (original == null) {
                     throw SecurityException.onCustomerDataAccessViolation(postgresRule.getId(), "pluginDeviceLogRule");
                 }
-                validateRuleScope(original);
+                previous = validateRuleScope(original);
                 this.mapper.updatePluginSettingsRule(postgresRule);
             }
 
@@ -182,6 +203,7 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
             throw new IllegalStateException("Device Log Plugin settings record is required to be created prior " +
                     "to saving the rule: " + rule);
         }
+        return previous;
     }
 
     @Transactional
@@ -261,8 +283,27 @@ public class PostgresDeviceLogPluginSettingsDAO extends AbstractDAO<PostgresDevi
     }
 
     @Override
+    @Transactional
     public DeviceLogPluginSettings getPluginSettings(int customerId) {
-        final PostgresDeviceLogPluginSettings settings = this.mapper.findPluginSettingsByCustomerId(customerId);
+        PostgresDeviceLogPluginSettings settings = this.mapper.findPluginSettingsByCustomerId(customerId);
+        if (settings == null) {
+            if (mapper.lockSettingsCustomer(customerId) == null) return null;
+            // The lock query flushes the MyBatis cache before rechecking the winning initializer.
+            settings = mapper.findPluginSettingsByCustomerId(customerId);
+            if (settings == null) {
+                settings = new PostgresDeviceLogPluginSettings();
+                settings.setCustomerId(customerId);
+                var master = customerId == 1 ? null : mapper.findPluginSettingsByCustomerId(1);
+                if (master != null) settings.setLogsPreservePeriod(master.getLogsPreservePeriod());
+                mapper.insertPluginSettings(settings);
+                if (master != null) {
+                    int copied = mapper.copyPortableSettingsRules(settings.getId(), customerId);
+                    long total = master.getRules().stream().filter(r -> r.getIdentifier() != null).count();
+                    if (total > copied) logger.info("Skipped {} non-portable Device Log rules for customer {}", total - copied, customerId);
+                }
+                settings = mapper.findPluginSettingsByCustomerId(customerId);
+            }
+        }
         if (settings != null && settings.getRules() != null && settings.getRules().size() == 1 && settings.getRules().get(0).getIdentifier() == null) {
             settings.setRules(new ArrayList<>());
         }

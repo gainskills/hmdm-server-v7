@@ -115,7 +115,12 @@ public class EventService {
             var target = (EventListener<T>) listener;
             try {
                 if (!status) {
-                    taskRunner.submitTask(new HandleEventTask<>(events.getFirst(), target));
+                    var task = new HandleEventTask<>(events.getFirst(), target);
+                    if (events.getFirst() instanceof CustomerCreatedEvent created) {
+                        taskRunner.submitCustomerInitialization(created.getCustomer().getId(), task);
+                    } else {
+                        taskRunner.submitTask(task);
+                    }
                     continue;
                 }
                 events.forEach(event -> pendingStatuses.merge(event, 1, Integer::sum));

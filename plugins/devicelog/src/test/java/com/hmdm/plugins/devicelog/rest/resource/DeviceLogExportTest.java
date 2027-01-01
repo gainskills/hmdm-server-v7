@@ -1,6 +1,7 @@
 package com.hmdm.plugins.devicelog.rest.resource;
 
 import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.hmdm.persistence.domain.User;
 import com.hmdm.persistence.domain.UserRole;
@@ -21,6 +22,20 @@ class DeviceLogExportTest {
     private final DeviceLogDAO dao = mock(DeviceLogDAO.class);
     private final DeviceLogFilter filter = new DeviceLogFilter();
     private final DeviceLogResource resource = new DeviceLogResource(dao, null, null);
+
+    @Test
+    void diagnosticsOmitDeviceLogContent() {
+        var record = new com.hmdm.plugins.devicelog.persistence.postgres.dao.domain.PostgresDeviceLogRecord();
+        record.setMessage("private-content");
+        var upload = new com.hmdm.plugins.devicelog.rest.json.UploadedDeviceLogRecord();
+        upload.setMessage("private-content");
+        filter.setMessageFilter("private-content");
+        filter.setDeviceFilter("private-content");
+        filter.setApplicationFilter("private-content");
+        assertFalse(record.toString().contains("private-content"));
+        assertFalse(upload.toString().contains("private-content"));
+        assertFalse(filter.toString().contains("private-content"));
+    }
 
     @BeforeEach
     void setUp() throws IOException {

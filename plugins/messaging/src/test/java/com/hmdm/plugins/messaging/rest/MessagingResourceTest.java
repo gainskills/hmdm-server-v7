@@ -20,9 +20,21 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.*;
 
 class MessagingResourceTest {
+    @Test
+    void messageDiagnosticsOmitContent() {
+        var message = new Message();
+        message.setMessage("private-content");
+        var filter = new com.hmdm.plugins.messaging.rest.json.MessageFilter();
+        filter.setMessageFilter("private-content");
+        filter.setDeviceFilter("private-content");
+        assertFalse(message.toString().contains("private-content"));
+        assertFalse(filter.toString().contains("private-content"));
+    }
+
     @BeforeEach
     void init() {
         var permission = new UserRolePermission();

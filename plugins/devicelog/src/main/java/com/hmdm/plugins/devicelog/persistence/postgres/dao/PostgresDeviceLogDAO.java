@@ -148,6 +148,11 @@ public class PostgresDeviceLogDAO extends AbstractDAO<PostgresDeviceLogRecord> i
     }
 
     @Override
+    public boolean supportsIdentityBoundUploads() {
+        return true;
+    }
+
+    @Override
     @Transactional
     public int insertDeviceLogRecords(int deviceId, int customerId, String ipAddress, List<UploadedDeviceLogRecord> logs) {
         // A number can be reassigned while the upload waits for a worker.

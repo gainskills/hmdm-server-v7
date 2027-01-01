@@ -45,7 +45,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -103,52 +102,40 @@ public class DeviceInfoDAO {
      */
     @Transactional
     public void saveDeviceDynamicData(List<DeviceDynamicInfo> data) {
-        AtomicInteger countMain = new AtomicInteger(0);
-        AtomicInteger countDevice = new AtomicInteger(0);
-        AtomicInteger countWifi = new AtomicInteger(0);
-        AtomicInteger countGps = new AtomicInteger(0);
-        AtomicInteger countMobile1 = new AtomicInteger(0);
-        AtomicInteger countMobile2 = new AtomicInteger(0);
+        int countMain = 0;
+        int countDevice = 0;
+        int countWifi = 0;
+        int countGps = 0;
+        int countMobile1 = 0;
+        int countMobile2 = 0;
 
-        data.forEach(record -> {
-            countMain.addAndGet(
-                    this.deviceInfoMapper.insertDeviceInfoMain(record)
-            );
+        for (DeviceDynamicInfo record : data) {
+            countMain += this.deviceInfoMapper.insertDeviceInfoMain(record);
             if (record.getDevice() != null) {
-                countDevice.addAndGet(
-                    this.deviceInfoMapper.insertDeviceInfoGroupDevice(record.getId(), record.getDevice())
-                );
+                countDevice += this.deviceInfoMapper.insertDeviceInfoGroupDevice(record.getId(), record.getDevice());
             }
             if (record.getWifi() != null) {
-                countWifi.addAndGet(
-                    this.deviceInfoMapper.insertDeviceInfoGroupWifi(record.getId(), record.getWifi())
-                );
+                countWifi += this.deviceInfoMapper.insertDeviceInfoGroupWifi(record.getId(), record.getWifi());
             }
             if (record.getGps() != null) {
-                countGps.addAndGet(
-                    this.deviceInfoMapper.insertDeviceInfoGroupGps(record.getId(), record.getGps())
-                );
+                countGps += this.deviceInfoMapper.insertDeviceInfoGroupGps(record.getId(), record.getGps());
             }
             if (record.getMobile() != null) {
-                countMobile1.addAndGet(
-                        this.deviceInfoMapper.insertDeviceInfoGroupMobile(record.getId(), record.getMobile())
-                );
+                countMobile1 += this.deviceInfoMapper.insertDeviceInfoGroupMobile(record.getId(), record.getMobile());
             }
             if (record.getMobile2() != null) {
-                countMobile2.addAndGet(
-                        this.deviceInfoMapper.insertDeviceInfoGroupMobile2(record.getId(), record.getMobile2())
-                );
+                countMobile2 += this.deviceInfoMapper.insertDeviceInfoGroupMobile2(record.getId(), record.getMobile2());
             }
-        });
+        }
 
         logger.debug("Number of records inserted: main {}, device group: {}, wi-fi group: {}, gps group: {}, " +
                         "mobile data group 1: {}, mobile data group 2: {} ",
-                countMain.get(),
-                countDevice.get(),
-                countWifi.get(),
-                countGps.get(),
-                countMobile1.get(),
-                countMobile2.get()
+                countMain,
+                countDevice,
+                countWifi,
+                countGps,
+                countMobile1,
+                countMobile2
         );
     }
 

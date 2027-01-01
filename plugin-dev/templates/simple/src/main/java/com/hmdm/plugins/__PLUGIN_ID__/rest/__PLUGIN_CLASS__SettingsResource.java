@@ -95,7 +95,7 @@ public class __PLUGIN_CLASS__SettingsResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public Response getSettings() {
-        if (!SecurityContext.get().hasPermission("plugin___PLUGIN_ID___settings_access")) {
+        if (!SecurityContext.get().hasPermission("__SETTINGS_PERMISSION__")) {
             return Response.PERMISSION_DENIED();
         }
         return Response.OK(
@@ -124,7 +124,7 @@ public class __PLUGIN_CLASS__SettingsResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     public Response saveSettings(__PLUGIN_CLASS__Settings settings) {
-        if (!SecurityContext.get().hasPermission("plugin___PLUGIN_ID___settings_access")) {
+        if (!SecurityContext.get().hasPermission("__SETTINGS_PERMISSION__")) {
             return Response.PERMISSION_DENIED();
         }
         try {

@@ -1,5 +1,9 @@
 package com.hmdm.security;
 
+import com.hmdm.event.CustomerCreatedEvent;
+import com.hmdm.event.EventListener;
+import com.hmdm.event.EventService;
+import com.hmdm.event.EventType;
 import com.hmdm.persistence.domain.Customer;
 import com.hmdm.persistence.domain.User;
 import com.hmdm.service.EmailService;
@@ -21,6 +25,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SecurityHardeningTest {
+    @Test
+    void alertSearchDiagnosticsOmitMessageContent() {
+        var filter = new com.hmdm.rest.json.AlertFilter();
+        filter.setMessageFilter("private-content");
+        assertFalse(filter.toString().contains("private-content"));
+    }
+
 
     @Test
     void scopedUserDoesNotEscapeAndRestoresLegacyContext() {
@@ -86,6 +97,20 @@ class SecurityHardeningTest {
             assertThrows(java.util.concurrent.RejectedExecutionException.class, () -> runner.submitTask(blocked));
             runner.submitWrite(writes::incrementAndGet);
             assertEquals(1, writes.get());
+            var events = new EventService(runner);
+            var initialized = new CountDownLatch(1);
+            var caller = Thread.currentThread();
+            events.addEventListener(new EventListener<CustomerCreatedEvent>() {
+                public EventType getSupportedEventType() { return EventType.CUSTOMER_CREATED; }
+                public void onEvent(CustomerCreatedEvent event) {
+                    if (Thread.currentThread() != caller) initialized.countDown();
+                }
+            });
+            Customer customer = new Customer();
+            customer.setId(7);
+            events.fireEvent(new CustomerCreatedEvent(customer));
+            release.countDown();
+            assertTrue(initialized.await(3, TimeUnit.SECONDS), "Customer initialization lost during saturation");
         } finally {
             release.countDown();
             runner.shutdown();
