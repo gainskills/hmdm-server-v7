@@ -207,10 +207,6 @@ public class LongPollingServlet extends HttpServlet {
         });
 
         pushSenderPolling.register(device.getId(), asyncContext);
-        List<PushMessage> offlineMessages = notificationDAO.getPendingMessagesForDelivery(device.getId());
-        if (offlineMessages.size() > 0) {
-            // This function completes the inquiry
-            pushSenderPolling.sendPending(device.getId(), offlineMessages);
-        }
+        pushSenderPolling.drainPending(device.getId());
     }
 }

@@ -24,9 +24,9 @@ package com.hmdm.notification.persistence.mapper;
 import com.hmdm.notification.persistence.domain.PushMessage;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
-import org.apache.ibatis.annotations.SelectKey;
 import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
@@ -41,8 +41,10 @@ public interface NotificationMapper {
     @Select("SELECT pushMessages.* " +
             "FROM pendingPushes " +
             "INNER JOIN pushMessages ON pushMessages.id = pendingPushes.messageId " +
-            "INNER JOIN devices ON devices.id = pushMessages.deviceId " +
-            "WHERE (devices.number = #{deviceNumber} OR devices.oldNumber = #{deviceNumber}) " +
+            "WHERE pushMessages.deviceId = (" +
+            "  SELECT MIN(id) FROM (SELECT id FROM devices " +
+            "    WHERE number = #{deviceNumber} OR oldNumber = #{deviceNumber} LIMIT 2" +
+            "  ) candidates HAVING COUNT(*) = 1) " +
             "AND pendingPushes.status = 0 " +
             "ORDER BY pendingPushes.createTime ASC, pendingPushes.messageId FOR UPDATE OF pendingPushes")
     List<PushMessage> getPendingMessagesByNumber(@Param("deviceNumber") String deviceNumber);
@@ -67,7 +69,7 @@ public interface NotificationMapper {
 
     @Insert("INSERT INTO pushMessages (messageType, deviceId, payload) " +
             "VALUES (#{messageType}, #{deviceId}, #{payload})")
-    @SelectKey( statement = "SELECT currval('pushmessages_id_seq')", keyColumn = "id", keyProperty = "id", before = false, resultType = int.class )
+    @Options(useGeneratedKeys = true, keyColumn = "id", keyProperty = "id")
     void insertPushMessage(PushMessage message);
 
     @Insert("INSERT INTO pendingPushes (messageId, status, createTime) " +

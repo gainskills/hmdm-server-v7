@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -19,6 +20,48 @@ class PushSenderPollingTest {
     private final AsyncContext context = mock(AsyncContext.class);
     private final PushMessage pending = new PushMessage();
     private final PushMessage incoming = new PushMessage();
+
+    @Test
+    void newerLiveSendCannotOvertakeAClaimedBacklog() throws Exception {
+        var backlog = new PushMessage("old-backlog", null, 7);
+        backlog.setId(1);
+        var earlier = new PushMessage("earlier-live", null, 7);
+        var newer = new PushMessage("newer-live", null, 7);
+        var claimed = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var delivered = new java.util.concurrent.atomic.AtomicReference<List<PushMessage>>();
+        when(dao.getPendingMessagesForDelivery(7)).thenAnswer(call -> {
+            if (calls.incrementAndGet() == 1) {
+                claimed.countDown();
+                assertTrue(resume.await(5, TimeUnit.SECONDS));
+                return List.of(backlog);
+            }
+            return List.of();
+        });
+        doAnswer(call -> { delivered.set(sender.finish(context)); return null; }).when(context).complete();
+        sender.register(7, context);
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(() -> sender.send(earlier));
+            assertTrue(claimed.await(5, TimeUnit.SECONDS));
+            var secondStarted = new CountDownLatch(1);
+            var second = workers.submit(() -> { secondStarted.countDown(); return sender.send(newer); });
+            assertTrue(secondStarted.await(5, TimeUnit.SECONDS));
+            try {
+                // A broken sender completes this poll with the newer message while the claim is paused.
+                second.get(100, TimeUnit.MILLISECONDS);
+            } catch (TimeoutException expected) {
+                // The ordering-safe sender waits for the first claim/handoff.
+            } finally {
+                resume.countDown();
+            }
+            first.get(5, TimeUnit.SECONDS);
+            second.get(5, TimeUnit.SECONDS);
+        }
+        assertEquals(List.of(backlog, earlier), delivered.get());
+        verify(dao).send(newer);
+        verify(dao, never()).requeue(anyList());
+    }
 
     @Test
     void timeoutCompletesAnUntrackedContextAndToleratesAnAlreadyClosedOne() {

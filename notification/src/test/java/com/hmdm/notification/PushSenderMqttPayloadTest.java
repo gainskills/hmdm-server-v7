@@ -11,6 +11,14 @@ class PushSenderMqttPayloadTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Test
+    void commandContentIsOnlyInWirePayloads() throws Exception {
+        var message = new PushMessage("custom", "private-content", 1);
+        assertFalse(message.toString().contains("private-content"));
+        assertEquals("private-content", MAPPER.readTree(message.toJsonString()).get("payload").asText());
+        assertEquals("private-content", MAPPER.readTree(PushSenderMqtt.buildMqttPayload(message)).get("payload").asText());
+    }
+
+    @Test
     void preservesValidJsonObjectPayload() throws Exception {
         PushMessage msg = new PushMessage("textMessage", "{\"text\":\"hello\"}", 1);
         JsonNode root = MAPPER.readTree(PushSenderMqtt.buildMqttPayload(msg));

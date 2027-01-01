@@ -389,9 +389,9 @@ public class AlertWebsocketEndpoint {
                     sessionMap.remove(session, this);
                     return;
                 }
-                final java.util.concurrent.atomic.AtomicBoolean completedSync = new java.util.concurrent.atomic.AtomicBoolean(false);
-                final java.util.concurrent.atomic.AtomicBoolean inSendCall = new java.util.concurrent.atomic.AtomicBoolean(true);
-                final java.util.concurrent.atomic.AtomicReference<String> syncNext = new java.util.concurrent.atomic.AtomicReference<>();
+                final Object handoff = new Object();
+                final boolean[] inSendCall = {true};
+                final String[] syncNext = {null};
                 try {
                     session.getAsyncRemote().sendText(message, result -> {
                         if (!result.isOK()) {
@@ -409,25 +409,25 @@ public class AlertWebsocketEndpoint {
                                 return;
                             }
                         }
-                        if (inSendCall.get()) {
-                            completedSync.set(true);
-                            syncNext.set(next);
-                        } else {
-                            sendNext(session, next);
+                        synchronized (handoff) {
+                            if (inSendCall[0]) {
+                                syncNext[0] = next;
+                                return;
+                            }
                         }
+                        sendNext(session, next);
                     });
                 } catch (RuntimeException e) {
                     clearPending();
                     sessionMap.remove(session, this);
                     closeQuietly(session, CloseReason.CloseCodes.UNEXPECTED_CONDITION, "Send error");
                     return;
-                } finally {
-                    inSendCall.set(false);
                 }
-                if (completedSync.get()) {
-                    message = syncNext.get();
-                } else {
-                    return;
+                // Either this loop takes the completed callback's next message, or the
+                // callback owns continuation after sendText returns. Never publish these separately.
+                synchronized (handoff) {
+                    inSendCall[0] = false;
+                    message = syncNext[0];
                 }
             }
         }

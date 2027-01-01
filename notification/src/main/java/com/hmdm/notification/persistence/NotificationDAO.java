@@ -49,6 +49,12 @@ public class NotificationDAO {
         this.notificationMapper = notificationMapper;
     }
 
+    /** Claim messages only if the current or former number identifies exactly one device. */
+    @Transactional
+    public List<PushMessage> getPendingMessagesForDelivery(String deviceNumber) {
+        return markDelivered(notificationMapper.getPendingMessagesByNumber(deviceNumber));
+    }
+
     /**
      * <p>Gets the list of messages to be delivered to specified device. The returned messages are immediately marked as
      * delivered.</p>
@@ -58,7 +64,10 @@ public class NotificationDAO {
      */
     @Transactional
     public List<PushMessage> getPendingMessagesForDelivery(int deviceId) {
-        final List<PushMessage> messages = this.notificationMapper.getPendingMessagesById(deviceId);
+        return markDelivered(notificationMapper.getPendingMessagesById(deviceId));
+    }
+
+    private List<PushMessage> markDelivered(List<PushMessage> messages) {
         // Keep one ordered delivery and transaction, with bounded PostgreSQL bind lists.
         for (int start = 0; start < messages.size(); start += DELIVERY_UPDATE_BATCH) {
             int end = Math.min(start + DELIVERY_UPDATE_BATCH, messages.size());

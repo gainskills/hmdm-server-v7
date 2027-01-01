@@ -4,6 +4,7 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.hmdm.notification.persistence.NotificationDAO;
 import com.hmdm.notification.persistence.domain.PushMessage;
+import com.google.common.util.concurrent.Striped;
 import jakarta.servlet.AsyncContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.Lock;
 
 @Singleton
 public class PushSenderPolling implements PushSender {
@@ -19,6 +21,7 @@ public class PushSenderPolling implements PushSender {
     private final NotificationDAO notificationDAO;
     private final ConcurrentHashMap<Integer, DeviceEntry> deviceIdMap = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<AsyncContext, DeviceEntry> deviceContextMap = new ConcurrentHashMap<>();
+    private final Striped<Lock> deliveryLocks = Striped.lock(64);
 
     @Inject
     public PushSenderPolling(NotificationDAO notificationDAO) {
@@ -34,17 +37,36 @@ public class PushSenderPolling implements PushSender {
     // for the core WAR to retrieve on the device's next poll.
     @Override
     public int send(PushMessage message) {
+        Lock lock = deliveryLocks.get(message.getDeviceId());
+        lock.lock();
+        try {
         DeviceEntry deviceEntry = deviceIdMap.get(message.getDeviceId());
         if (deviceEntry == null || deviceEntry.completing.get()) {
             return notificationDAO.send(message);
         }
-        // Fetch outside the entry lock. A timeout, disconnect or reconnect can win meanwhile.
+        // Serialize backlog claim through handoff, but leave context locks free for disconnects.
         List<PushMessage> pending = notificationDAO.getPendingMessagesForDelivery(message.getDeviceId());
         if (deliver(message.getDeviceId(), pending, message)) {
             return 0;
         }
         requeue(pending);
         return notificationDAO.send(message);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public void drainPending(int deviceId) {
+        Lock lock = deliveryLocks.get(deviceId);
+        lock.lock();
+        try {
+            DeviceEntry entry = deviceIdMap.get(deviceId);
+            if (entry == null || entry.completing.get()) return;
+            List<PushMessage> pending = notificationDAO.getPendingMessagesForDelivery(deviceId);
+            if (!pending.isEmpty()) sendPending(deviceId, pending);
+        } finally {
+            lock.unlock();
+        }
     }
 
     public void sendPending(int deviceId, List<PushMessage> messages) {

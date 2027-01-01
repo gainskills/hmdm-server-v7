@@ -97,7 +97,6 @@ public class PushMessage implements Serializable {
                 "id=" + id +
                 ", messageType='" + messageType + '\'' +
                 ", deviceId='" + deviceId + '\'' +
-                ", payload='" + payload + '\'' +
                 '}';
     }
 
