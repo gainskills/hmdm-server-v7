@@ -1,4 +1,5 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
+import { MatTabsModule } from '@angular/material/tabs';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
@@ -7,6 +8,40 @@ import { RebrandingService } from 'hmdm-ui-kit';
 import { of } from 'rxjs';
 import { LicenseService } from '../auth/services/license.service';
 import { AuthService } from './services/auth.service';
+
+@Component({
+  imports: [MatTabsModule],
+  styleUrls: ['../configurations/pages/configuration-details/configuration-details.scss'],
+  template: `
+    <div class="details scroll-content">
+      <nav class="details-breadcrumb"><a class="details-breadcrumb-link">Configurations</a></nav>
+      <mat-tab-group class="details-tabs scroll-content">
+        <mat-tab label="Settings"><div style="height:800px">Configuration fields</div></mat-tab>
+      </mat-tab-group>
+      <div class="details-bottom"><button>Cancel</button><button>Save</button></div>
+    </div>
+  `,
+})
+class ConfigurationLayout {}
+
+describe('Configuration editor layout', () => {
+  it('keeps footer actions within a narrow bounded editor and the breadcrumb visible', async () => {
+    TestBed.configureTestingModule({
+      imports: [ConfigurationLayout], providers: [provideNoopAnimations()],
+    });
+    const fixture = TestBed.createComponent(ConfigurationLayout);
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.cssText = 'width:320px;height:320px';
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const bounds = host.getBoundingClientRect();
+    const footer = host.querySelector('.details-bottom')!.getBoundingClientRect();
+    expect(footer.right).toBeLessThanOrEqual(bounds.right + 1);
+    expect(footer.bottom).toBeLessThanOrEqual(bounds.bottom + 1);
+    expect(host.querySelector('nav')!.getBoundingClientRect().height).toBeGreaterThan(0);
+    expect(host.querySelector('button')!.getBoundingClientRect().height).toBeGreaterThan(0);
+  });
+});
 
 describe('Console visual compatibility', () => {
   let SideMenu: typeof import('./components/side-menu/side-menu').SideMenu;
