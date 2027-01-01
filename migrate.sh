@@ -99,6 +99,8 @@ chmod 644 "$TOMCAT_DIR_NEW/webapps/${CONTEXT_NAME}.war"
 # Keep bin/, lib/, conf/, and ssl/ root-owned (group-readable by tomcat); grant tomcat write access only to runtime directories.
 chown -R root:"$TOMCAT_USER" "$TOMCAT_DIR_NEW/bin" "$TOMCAT_DIR_NEW/lib" "$TOMCAT_DIR_NEW/conf"
 chmod 750 "$TOMCAT_DIR_NEW"/{bin,conf,conf/Catalina,lib}
+find "$TOMCAT_DIR_NEW/conf" -type d -exec chmod 750 {} +
+find "$TOMCAT_DIR_NEW/conf" -type f -exec chmod 640 {} +
 if [[ -d "$TOMCAT_DIR_NEW/ssl" ]]; then
     chown -R root:"$TOMCAT_USER" "$TOMCAT_DIR_NEW/ssl"
     chmod 750 "$TOMCAT_DIR_NEW/ssl"
@@ -117,7 +119,7 @@ trap 'rm -f -- "$unit"; rm -rf -- "$tmp_dir" "$TOMCAT_DIR_NEW"' EXIT
 install -m 0644 "$tmp_dir/tomcat11.service" "$unit"
 systemctl daemon-reload
 
-# Copy live data only once writes have stopped. Leave Tomcat 9 enabled until the new app is ready.
+# Copy live data only once writes have stopped.
 was_active=0
 if systemctl is-active --quiet tomcat9; then was_active=1; fi
 starting=0
@@ -125,7 +127,7 @@ recover() {
     rm -rf "$tmp_dir"
     if (( starting )); then
         systemctl stop tomcat11 || true
-        echo "Tomcat 11 startup failed. Check logs and restore the pre-migration database backup if needed before running systemctl start tomcat9." >&2
+        echo "Tomcat 11 startup failed. Tomcat 9 is disabled. Check logs and restore the pre-migration database backup before rolling back to Tomcat 9." >&2
     else
         rm -f -- "$unit"
         rm -rf -- "$TOMCAT_DIR_NEW"
@@ -141,6 +143,8 @@ if [[ ! -e "$TOMCAT_DIR_NEW/work/logback-hmdm.xml" && ! -L "$TOMCAT_DIR_NEW/work
 fi
 chown -R "$TOMCAT_USER:$TOMCAT_USER" "$TOMCAT_DIR_NEW/work" "$TOMCAT_DIR_NEW/temp" "$TOMCAT_DIR_NEW/logs" "$TOMCAT_DIR_NEW/webapps"
 
+# The first start can migrate PostgreSQL even if the readiness check fails.
+systemctl disable tomcat9
 starting=1
 systemctl start tomcat11
 flag="$TOMCAT_DIR_NEW/temp/hmdm_install_flag"
@@ -153,7 +157,6 @@ done
 trap 'rm -rf "$tmp_dir"' EXIT
 rm -f "$flag"
 systemctl enable tomcat11
-systemctl disable tomcat9
 
 # Update legacy Headwind MDM scripts if present (preserve scripts already using sort -V)
 if [[ -f /opt/hmdm/update-web-app.sh ]]; then

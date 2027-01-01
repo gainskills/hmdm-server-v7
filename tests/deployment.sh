@@ -68,10 +68,16 @@ psql() {
         echo seed >> events
         return 3
     fi
-    case "$(cat)" in
+    local sql
+    sql=$(cat)
+    case "$sql" in
         'SELECT 1') echo connect >> events ;;
         *to_regclass*) echo t ;;
-        'DROP TABLE'*) echo drop >> events; [[ "$FAIL" != drop ]] ;;
+        'DROP TABLE'*)
+            for table in configurationfirststartapps applicationcategories wizardconfigurations; do
+                [[ "$sql" == *" $table,"* ]] || { echo "Reset omitted $table" >> events; return 1; }
+            done
+            echo drop >> events; [[ "$FAIL" != drop ]] ;;
         *) exit 99 ;;
     esac
 }
@@ -100,6 +106,13 @@ for failure in cancel copy mode drop seed; do
     esac
     [[ $(cat events) == "$expected" ]] || { cat events; exit 1; }
 done
+
+# The accepted ampersand storage path must remain a literal XML text value.
+python3 - "$LOCATION/logback-hmdm.xml" "$LOCATION" <<'PYLOG'
+import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+assert root.find("appender[@name='MAIN_LOG_FILE']/file").text == sys.argv[2] + '/logs/hmdm.log'
+PYLOG
 
 # Check the generated updater with no environment overrides.
 manifest="$LOCATION/files/hmdm_web_update_manifest.txt"
@@ -188,12 +201,15 @@ cmp server/target/launcher.war "$live"
 [[ $(cat events) == $'custom stop\ncustom start' && ! -e "$manifest" && ! -e "$candidate" ]] || exit 1
 
 export TOMCAT_DIR_OLD="$tmp/old" CONTEXT_NAME=team#mdm
-mkdir -p old/conf/Catalina/localhost old/work
-touch old/conf/server.xml
+mkdir -p old/conf/Catalina/localhost old/work old/work-extra/{files,plugins} old/ssl
+touch old/conf/server.xml old/ssl/key.pem
 cat > old/conf/Catalina/localhost/team#mdm.xml <<XML
 <Context>
 <Parameter name="JDBC.password" value="tomcat9"/>
-<Parameter name="files.directory" value="$tmp/old/work/files"/>
+<Parameter name="base.directory" value="$tmp/old/work-extra"/>
+<Parameter name="files.directory" value="$tmp/old/work-extra/files"/>
+<Parameter name="plugins.files.directory" value="$tmp/old/work-extra/plugins"/>
+<Parameter name="email.signup.body" value="file://$tmp/old/work-extra/email"/>
 </Context>
 XML
 cat > migration <<'STUB'
@@ -208,14 +224,27 @@ sha512sum() { :; }
 tar() {
     mkdir -p "$TOMCAT_DIR_NEW"/{bin,lib,webapps,work,logs,temp,conf}
     touch "$TOMCAT_DIR_NEW/bin/startup.sh" "$TOMCAT_DIR_NEW/bin/shutdown.sh"
+    touch "$TOMCAT_DIR_NEW/conf/server.xml" "$TOMCAT_DIR_NEW/conf/catalina.properties"
+    chmod 700 "$TOMCAT_DIR_NEW/conf"
+    chmod 600 "$TOMCAT_DIR_NEW/conf/"*
 }
 chown() { :; }
 dpkg() { echo "$SCRIPT_DIR/tools/bin/javac"; }
 systemctl() {
     case "$*" in
         'is-active --quiet tomcat11') return 1 ;;
-        'start tomcat11') echo OK > "$TOMCAT_DIR_NEW/temp/hmdm_install_flag"; [[ "$FAIL" != startup ]] ;;
-        'start tomcat9'|'stop tomcat9'|'disable tomcat9'|'stop tomcat11') echo "$*" >> events ;;
+        'start tomcat11')
+            python3 - "$TOMCAT_DIR_NEW/conf" <<'PYMODES'
+import pathlib, stat, sys
+root = pathlib.Path(sys.argv[1])
+for path in [root, *root.rglob('*')]:
+    mode = stat.S_IMODE(path.stat().st_mode)
+    expected = 0o750 if path.is_dir() else 0o640
+    if mode != expected:
+        sys.exit('Tomcat configuration permissions are not group-readable: ' + str(path))
+PYMODES
+            echo "$*" >> events; echo OK > "$TOMCAT_DIR_NEW/temp/hmdm_install_flag"; [[ "$FAIL" != startup ]] ;;
+        'start tomcat9'|'stop tomcat9'|'disable tomcat9'|'stop tomcat11'|'enable tomcat11') echo "$*" >> events ;;
     esac
 }
 STUB
@@ -277,6 +306,7 @@ for directory in '' '${files.directory}'; do
     cat > "$context" <<XML
 <Context>
 <Parameter name="files.directory" value="$directory"/>
+<Parameter name="base.directory" value="$tmp/old/work"/>
 <Parameter name="email.signup.body" value="file://$tmp/old/work/email"/>
 <Parameter name="sql.init.script.path" value="$tmp/old/work/init.sql"/>
 <Parameter name="email.signup.subj" value="/unchanged$tmp/old/example"/>
@@ -289,6 +319,7 @@ XML
     [[ "$files" == "$tmp/probe/work/files" ]] || exit 1
     descriptor=probe/conf/Catalina/localhost/team#mdm.xml
     grep -Fq "$files" "$descriptor"
+    grep -Fq "value=\"$tmp/probe/work\"" "$descriptor"
     grep -Fq "file://$tmp/probe/work/email" "$descriptor"
     grep -Fq "$tmp/probe/work/init.sql" "$descriptor"
     grep -Fq "/unchanged$tmp/old/example" "$descriptor"
@@ -310,24 +341,29 @@ expect_failure migration 'work copy failed'
 [[ $(cat events) == $'stop tomcat9\nstart tomcat9' && ! -e generated.service && ! -e "$TOMCAT_DIR_NEW" ]] || exit 1
 export FAIL=startup
 expect_failure migration 'restore the pre-migration'
-[[ $(cat events) == $'stop tomcat9\nstop tomcat11' ]] || exit 1
+[[ $(cat events) == $'stop tomcat9\ndisable tomcat9\nstart tomcat11\nstop tomcat11' ]] || { cat events; exit 1; }
 rm generated.service scripts/cpu_monitor.sh
 export FAIL=none TOMCAT_DIR_NEW="$tmp/custom"
-mqtt_context 1 true ssl://host '<Parameter name="mqtt.admin.password" value="${MySecret!}"/>'
+mqtt_context 1 true ssl://host "<Parameter name=\"mqtt.admin.password\" value=\"\${MySecret!}\"/>
+<Parameter name=\"ssl.pem.key.path\" value=\"$tmp/old/ssl/key.pem\"/>
+<Parameter name=\"twofactor.encryption.key\" value=\"fixture&amp;unchanged\"/>"
 : > events
 "$BASH" migration
-[[ $(cat events) == $'stop tomcat9\ndisable tomcat9' ]] || exit 1
+[[ $(cat events) == $'stop tomcat9\ndisable tomcat9\nstart tomcat11\nenable tomcat11' ]] || { cat events; exit 1; }
 grep -Fq "ExecStart=$tmp/custom/bin/startup.sh" generated.service
 grep -Fq "JAVA_HOME=$tmp/tools" generated.service
-grep -Fq "$tmp/custom/work/files" custom/conf/Catalina/localhost/team#mdm.xml
+descriptor=custom/conf/Catalina/localhost/team#mdm.xml
+for path in "$tmp/old/work-extra"{,/files,/plugins} "file://$tmp/old/work-extra/email" "$tmp/custom/ssl/key.pem"; do
+    grep -Fq "value=\"$path\"" "$descriptor" || { echo "Missing migrated path: $path"; exit 1; }
+done
 grep -Fq 'value="tomcat9"' custom/conf/Catalina/localhost/team#mdm.xml
 grep -Fq 'value="${MySecret!}"' custom/conf/Catalina/localhost/team#mdm.xml
+grep -Fq 'name="twofactor.encryption.key" value="fixture&amp;unchanged"' "$descriptor"
 
 # The migrated app signals under temp, independently of its file storage.
-mkdir -p custom/work/files
 touch custom/lib/catalina.jar
-cp server/target/launcher.war custom/work/files/test.war
-echo "$tmp/custom/work/files/test.war" > custom/work/files/hmdm_web_update_manifest.txt
+cp server/target/launcher.war old/work-extra/files/test.war
+echo "$tmp/old/work-extra/files/test.war" > old/work-extra/files/hmdm_web_update_manifest.txt
 : > events
 "$BASH" scripts/update-web-app.sh < answers
 [[ $(cat events) == $'tomcat11 stop\ntomcat11 start' && ! -e custom/temp/hmdm_install_flag ]] || exit 1

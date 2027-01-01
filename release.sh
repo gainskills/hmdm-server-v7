@@ -7,7 +7,7 @@ command -v python3 >/dev/null
 source build/select-java.sh
 select_build_java
 
-mvn clean install -Pfrontend -Dsurefire.timeout=120
+mvn clean install '-Pfrontend,!more-plugins' -Dsurefire.timeout=120
 python3 -I install/check-war.py server/target/launcher.war
 bash install/check-shared-libs.sh target/shared-libs target/shared-libs
 "$JAVA_HOME/bin/java" -cp 'target/shared-libs/*' tests/SharedLibraries.java
@@ -18,6 +18,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree
 from zipfile import ZipFile, ZIP_DEFLATED
+
+with ZipFile('server/target/launcher.war') as war:
+    entries = set(war.namelist())
+    for name in ('rest/resource/TwoFactorResource', 'service/TwoFactorService'):
+        if f'WEB-INF/classes/com/hmdm/{name}.class' not in entries:
+            raise SystemExit('Built-in MFA is missing from the release WAR')
+    if any(name.startswith('WEB-INF/lib/xtra-') and name.endswith('.jar') for name in entries):
+        raise SystemExit('More plugins must not be bundled in the release WAR')
 
 version = ElementTree.parse('server/pom.xml').findtext('{*}version')
 if not version or not version[0].isdigit() or '/' in version:

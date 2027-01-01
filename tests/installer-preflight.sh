@@ -112,11 +112,11 @@ MQTT_CA_PATH="$tmp/ca.crt" "$BASH" preflight.sh
 # Exercise render_context_template with XML special characters, backslashes, and placeholder-like values
 # (specifically catching Bash 5.2+ patsub_replacement '&' bugs and multi-pass re-substitution).
 awk '
-    /^xml_escape_attr\(\)/ { start=1 }
+    /^xml_escape_attr\(\)|^render_context_template\(\)/ { start=1 }
     start { print }
-    start && /^\}$/ && seen_render { exit }
-    /^render_context_template\(\)/ { seen_render=1 }
+    start && /^\}$/ { start=0 }
 ' "$root/hmdm_install.sh" > render.sh
+cp "$root/install/context_template.xml" context.xml
 "$BASH" -c '
 set -eu
 source ./render.sh
@@ -137,7 +137,20 @@ expected=$(printf "%s\n%s\n%s" \
     "pass=\"a&amp;b&lt;c&gt;d&quot;e\\f_SQL_HOST_\"" \
     "smtp=\"p&amp;q&lt;r&gt;\" mqtt=\"x&amp;y&quot;z\"")
 [[ "$out" == "$expected" ]] || { echo "Template render mismatch:" >&2; printf "GOT:\n%s\nEXP:\n%s\n" "$out" "$expected" >&2; exit 1; }
+
+# Render the shipped MFA parameter, including an unset key and XML/token-like input.
+TWOFACTOR_ENCRYPTION_KEY="fixture&<\"_SQL_HOST_\\end"
+render_context_template < context.xml > configured.xml
+unset TWOFACTOR_ENCRYPTION_KEY
+render_context_template < context.xml > unset.xml
 '
+python3 - <<'PYTHON'
+import xml.etree.ElementTree as ET
+for path, expected in (("configured.xml", 'fixture&<"_SQL_HOST_\\end'), ("unset.xml", "")):
+    parameter = ET.parse(path).find("Parameter[@name='twofactor.encryption.key']")
+    assert parameter is not None, "MFA encryption parameter must be active"
+    assert parameter.get("value") == expected, "MFA encryption key changed during rendering"
+PYTHON
 
 # Verify append_crontab_line is defined before the Let's Encrypt if-block so non-HTTPS iptables installs work.
 le_line=$(grep -n 'Setup HTTPS via LetsEncrypt' "$root/hmdm_install.sh" | head -n1 | cut -d: -f1)

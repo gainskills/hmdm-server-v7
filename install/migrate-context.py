@@ -25,12 +25,13 @@ def optional_setting(name):
     return "" if len(value) > 3 and value.startswith("${") and value.endswith("}") else value
 
 
-moved = re.compile("^(file://)?" + re.escape(old) + "/")
+# Only work/ and ssl/ are copied. Keep custom storage and its templates in place.
+moved = re.compile("^(file://)?" + re.escape(old) + "/(?=(?:work|ssl)(?:/|$))")
 for name in ("base.directory", "files.directory", "plugins.files.directory", "log4j.config",
              "logback.config", "ssl.pem.key.path", "ssl.pem.cert.path", "ssl.pem.config.path", "mqtt.ca.path",
              "email.recovery.subj", "email.recovery.body", "email.signup.subj", "email.signup.body",
              "email.signup.complete.subj", "email.signup.complete.body", "sql.init.script.path"):
-    if name in params:
+    if name in params and ".." not in Path(setting(name)).parts:
         params[name].set("value", moved.sub(lambda m: (m.group(1) or "") + new + "/", setting(name)))
 if "log4j.config" in params:
     if "logback.config" in params:

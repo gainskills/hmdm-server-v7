@@ -378,8 +378,24 @@ for sub in files plugins logs; do
     fi
 done
 
+# XML values need XML escaping before sed replacement escaping.
+xml_escape_attr() {
+    local val=$1 out="" ch i
+    for (( i = 0; i < ${#val}; i++ )); do
+        ch=${val:i:1}
+        case "$ch" in
+            '&') out+='&amp;' ;;
+            '<') out+='&lt;' ;;
+            '>') out+='&gt;' ;;
+            '"') out+='&quot;' ;;
+            *) out+="$ch" ;;
+        esac
+    done
+    printf '%s' "$out"
+}
+
 # Logger configuration
-sed "s|_BASE_DIRECTORY_|$(sed_escape_repl "$LOCATION")|g" ./install/logback_template.xml > "$LOCATION/logback-hmdm.xml" || exit 1
+sed "s|_BASE_DIRECTORY_|$(sed_escape_repl "$(xml_escape_attr "$LOCATION")")|g" ./install/logback_template.xml > "$LOCATION/logback-hmdm.xml" || exit 1
 chown "$TOMCAT_USER:$TOMCAT_USER" "$LOCATION/logback-hmdm.xml" || exit 1
 
 cp -r ./install/emails "$LOCATION" || exit 1
@@ -407,31 +423,18 @@ fi
 # Render all context_template.xml placeholders in a single left-to-right pass
 # without exposing credentials in process arguments, without re-scanning
 # substituted values, and without Bash 5.2+ patsub_replacement pitfalls.
-xml_escape_attr() {
-    local val=$1 out="" ch i
-    for (( i = 0; i < ${#val}; i++ )); do
-        ch=${val:i:1}
-        case "$ch" in
-            '&') out+='&amp;' ;;
-            '<') out+='&lt;' ;;
-            '>') out+='&gt;' ;;
-            '"') out+='&quot;' ;;
-            *) out+="$ch" ;;
-        esac
-    done
-    printf '%s' "$out"
-}
-
 render_context_template() {
     local line prefix rest key value escaped matched earliest_pos earliest_key token before
     local BASE_DIRECTORY="$LOCATION"
     local INSTALL_FLAG="$INSTALL_FLAG_FILE"
+    local TWOFACTOR_ENCRYPTION_KEY="${TWOFACTOR_ENCRYPTION_KEY:-}"
     local keys=(
         SQL_HOST SQL_PORT SQL_BASE SQL_USER SQL_PASS
         BASE_DIRECTORY PROTOCOL BASE_HOST BASE_DOMAIN BASE_PATH INSTALL_FLAG
         SMTP_HOST SMTP_PORT SMTP_SSL SMTP_STARTTLS SMTP_USERNAME SMTP_PASSWORD SMTP_FROM
         MQTT_SERVER_URI MQTT_DEVICE_URI MQTT_ADMIN_PASSWORD MQTT_EXTERNAL MQTT_BIND_HOST MQTT_CA_PATH
         SSL_PEM_KEY_PATH SSL_PEM_CERT_PATH SSL_PEM_CONFIG_PATH
+        TWOFACTOR_ENCRYPTION_KEY
     )
     while IFS= read -r line || [[ -n "$line" ]]; do
         prefix=""
@@ -501,7 +504,7 @@ echo "Deploying $SERVER_WAR to Tomcat: $TOMCAT_HOME/webapps/$TOMCAT_DEPLOY_PATH.
 rm -f -- "$INSTALL_FLAG_FILE" || exit 1
 mv -fT "$tmp_war" "$TOMCAT_HOME/webapps/$TOMCAT_DEPLOY_PATH.war" || exit 1
 if [[ "$TABLE_EXISTS" == t ]]; then
-    if ! echo "DROP TABLE IF EXISTS alerts, applicationfilestocopytemp, applications, applicationversions, applicationversionstemp, configurationapplicationparameters, configurationapplications, configurationapplicationsettings, configurationfiles, configurations, customers, databasechangelog, databasechangeloglock, deviceapplicationsettings, devicegroups, devices, devicestatuses, groups, icons, licenses, pendingpushes, pendingsignup, permissions, plugin_apuppet_data, plugin_apuppet_settings, plugin_audit_log, plugin_deviceinfo_deviceparams, plugin_deviceinfo_deviceparams_device, plugin_deviceinfo_deviceparams_gps, plugin_deviceinfo_deviceparams_mobile, plugin_deviceinfo_deviceparams_mobile2, plugin_deviceinfo_deviceparams_wifi, plugin_deviceinfo_settings, plugin_devicelocations_history, plugin_devicelocations_latest, plugin_devicelocations_settings, plugin_devicelog_log, plugin_devicelog_setting_rule_devices, plugin_devicelog_settings, plugin_devicelog_settings_rules, plugin_devicereset_status, plugin_knox_rules, plugin_messaging_messages, plugin_openvpn_defaults, plugin_photo_photo, plugin_photo_photo_places, plugin_photo_places, plugin_photo_settings, plugin_push_messages, plugin_push_schedule, plugin_urlfilter_lists, plugins, pluginsdisabled, pushmessages, sessions, settings, trialkey, usagestats, uploadedfiles, userconfigurationaccess, userdevicegroupsaccess, userhints, userhinttypes, userrolepermissions, userroles, userrolesettings, users CASCADE" | run_psql >/dev/null 2>&1; then
+    if ! echo "DROP TABLE IF EXISTS alerts, applicationcategories, applicationfilestocopytemp, applications, applicationversions, applicationversionstemp, configurationapplicationparameters, configurationapplications, configurationapplicationsettings, configurationfiles, configurationfirststartapps, configurations, customers, databasechangelog, databasechangeloglock, deviceapplicationsettings, devicegroups, devices, devicestatuses, groups, icons, licenses, pendingpushes, pendingsignup, permissions, plugin_apuppet_data, plugin_apuppet_settings, plugin_audit_log, plugin_deviceinfo_deviceparams, plugin_deviceinfo_deviceparams_device, plugin_deviceinfo_deviceparams_gps, plugin_deviceinfo_deviceparams_mobile, plugin_deviceinfo_deviceparams_mobile2, plugin_deviceinfo_deviceparams_wifi, plugin_deviceinfo_settings, plugin_devicelocations_history, plugin_devicelocations_latest, plugin_devicelocations_settings, plugin_devicelog_log, plugin_devicelog_setting_rule_devices, plugin_devicelog_settings, plugin_devicelog_settings_rules, plugin_devicereset_status, plugin_knox_rules, plugin_messaging_messages, plugin_openvpn_defaults, plugin_photo_photo, plugin_photo_photo_places, plugin_photo_places, plugin_photo_settings, plugin_push_messages, plugin_push_schedule, plugin_urlfilter_lists, plugins, pluginsdisabled, pushmessages, sessions, settings, trialkey, usagestats, uploadedfiles, userconfigurationaccess, userdevicegroupsaccess, userhints, userhinttypes, userrolepermissions, userroles, userrolesettings, wizardconfigurations, users CASCADE" | run_psql >/dev/null 2>&1; then
         echo "ERROR: failed to clear the database!" >&2
         exit 1
     fi
