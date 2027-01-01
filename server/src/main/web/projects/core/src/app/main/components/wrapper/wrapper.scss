@@ -1,9 +1,26 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
 .container {
   flex: 1;
+  min-height: 0;
+
+  &-content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
 
   &-main {
     padding: 16px;
-    height: calc(100vh - 64px);
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
   }
 }
 
