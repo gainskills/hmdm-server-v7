@@ -1,4 +1,4 @@
-import { HttpErrorResponse, HttpEvent, HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpEvent, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { throwError } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
@@ -17,12 +17,10 @@ export const responseAlertInterceptor: HttpInterceptorFn = (req, next) => {
       if (skipAlert) return;
 
       if (
-        (event.type === 4 && event.statusText !== 'OK') ||
-        (event.type === 4 && event.body?.status === 'ERROR')
+        event instanceof HttpResponse &&
+        (event.status < 200 || event.status >= 300 || event.body?.status === 'ERROR')
       ) {
-        console.log('Error intercepted:');
-        console.log(event);
-        const message = event.body['message'] || UNKNOWN_ERROR_MESSAGE;
+        const message = event.body?.message || UNKNOWN_ERROR_MESSAGE;
         snackBarService.error(message);
       }
     }),
