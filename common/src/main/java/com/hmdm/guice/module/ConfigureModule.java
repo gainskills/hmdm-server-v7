@@ -103,6 +103,7 @@ public class ConfigureModule extends AbstractModule {
     private final String jwtSecretKey = "jwt.secretkey";
     private final String jwtValidity = "jwt.validity";
     private final String jwtValidityForRememberMe = "jwt.validityrememberme";
+    private final String twoFactorEncryptionKey = "twofactor.encryption.key";
     private final String internalUrl = "internal.url";
     private final String internalSourceIp = "internal.source.ip";
     private final ServletContext context;
@@ -231,6 +232,7 @@ public class ConfigureModule extends AbstractModule {
         this.bindConstant().annotatedWith(Names.named(jwtSecretKey)).to(resolveStr(jwtSecretKey, ""));
         this.bindConstant().annotatedWith(Names.named(jwtValidity)).to(resolveStr(jwtValidity, ""));
         this.bindConstant().annotatedWith(Names.named(jwtValidityForRememberMe)).to(resolveStr(jwtValidityForRememberMe, ""));
+        this.bindConstant().annotatedWith(Names.named(twoFactorEncryptionKey)).to(resolveStr(twoFactorEncryptionKey, ""));
         this.bindConstant().annotatedWith(Names.named(internalUrl)).to(resolveStr(internalUrl, "http://127.0.0.1:8080"));
         this.bindConstant().annotatedWith(Names.named(internalSourceIp)).to(resolveStr(internalSourceIp, "127.0.0.1"));
     }

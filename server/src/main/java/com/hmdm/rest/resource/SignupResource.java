@@ -109,18 +109,16 @@ public class SignupResource {
         this.customerSignupSizeLimit = parseInt(customerSignupSizeLimitStr, 100);
         this.customerSignupExpiryDays = parseInt(customerSignupExpiryDaysStr, 365);
         this.customerSignupDeviceConfig = parseInt(customerSignupDeviceConfigStr, 1);
-        String[] configIdStrs = customerSignupConfigStr.split(",");
-        List<Integer> list = new LinkedList<>();
-        for (String configId : configIdStrs) {
+        List<Integer> ids = new ArrayList<>();
+        for (String configId : customerSignupConfigStr.split(",")) {
+            if (configId.isBlank()) continue;
             try {
-                Integer n = Integer.parseInt(configId);
-                list.add(n);
+                ids.add(Integer.parseInt(configId));
             } catch (NumberFormatException e) {
-                e.printStackTrace();
+                logger.warn("Ignoring invalid ID in customer.signup.configurations");
             }
         }
-        this.customerSignupConfigurations = new Integer[list.size()];
-        list.toArray(this.customerSignupConfigurations);
+        this.customerSignupConfigurations = ids.toArray(Integer[]::new);
     }
 
     // =================================================================================================================
@@ -155,7 +153,7 @@ public class SignupResource {
         if (!isSignupEnabled()) {
             return Response.PERMISSION_DENIED();
         }
-        signupData.setEmail(signupData.getEmail().toLowerCase());
+        signupData.setEmail(signupData.getEmail().trim().toLowerCase(Locale.ROOT));
         // Check email existence
         Customer dbCustomer = unsecureDAO.getCustomerByEmailUnsecure(signupData.getEmail());
         if (dbCustomer != null) {
@@ -230,9 +228,13 @@ public class SignupResource {
                 return Response.DUPLICATE_ENTITY("error.duplicate.customer.name");
             }
 
-            PendingSignup signup = pendingSignupDAO.getByToken(data.getToken());
-            if (signup == null || isExpired(signup)) {
+            PendingSignup signup = pendingSignupDAO.consume(data.getToken(), System.currentTimeMillis() - SIGNUP_TOKEN_TTL_MS);
+            if (signup == null) {
                 return Response.OBJECT_NOT_FOUND_ERROR();
+            }
+            String email = signup.getEmail().trim().toLowerCase(Locale.ROOT);
+            if (unsecureDAO.getCustomerByEmailUnsecure(email) != null || unsecureDAO.findByEmail(email) != null) {
+                return Response.DUPLICATE_ENTITY("signup.email.used");
             }
 
             Customer customer = new Customer();
@@ -240,7 +242,7 @@ public class SignupResource {
             if (signup.getLanguage().equals("ru")) {
                 customer.setLanguage("ru");
             }
-            customer.setEmail(signup.getEmail().toLowerCase().trim());
+            customer.setEmail(email);
             customer.setFirstName(data.getFirstName().trim());
             customer.setLastName(data.getLastName().trim());
             String description = data.getCompany() != null ? data.getCompany() : "";
@@ -260,8 +262,6 @@ public class SignupResource {
             customer.setDeviceConfigurationId(customerSignupDeviceConfig);
 
             unsecureDAO.signupCustomerUnsecure(customer, data.getPasswd(), customerSignupCopySettings);
-
-            pendingSignupDAO.remove(customer.getEmail());
 
             // Notify the customer
             emailService.sendEmail(customer.getEmail(),
@@ -288,8 +288,7 @@ public class SignupResource {
 
             return Response.OK();
         } catch (Exception e) {
-            logger.error("Unexpected error when signing up a customer {}", data, e);
-            e.printStackTrace();
+            logger.error("Unexpected error during customer signup", e);
             return Response.INTERNAL_ERROR();
         }
     }
@@ -300,7 +299,7 @@ public class SignupResource {
 
     private static boolean isExpired(PendingSignup signup) {
         return signup.getSignupTime() == null ||
-                signup.getSignupTime() + SIGNUP_TOKEN_TTL_MS < System.currentTimeMillis();
+                signup.getSignupTime() <= System.currentTimeMillis() - SIGNUP_TOKEN_TTL_MS;
     }
 
     private int parseInt(String parameter, int defaultValue) {

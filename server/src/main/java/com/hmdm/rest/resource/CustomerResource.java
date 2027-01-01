@@ -276,19 +276,17 @@ public class CustomerResource {
                 Customer customer = this.customerDAO.findById(id);
                 User orgAdmin = this.userDAO.findOrgAdmin(customer.getId());
                 if (orgAdmin != null) {
+                    User full = unsecureDAO.findFullById(orgAdmin.getId());
+                    if (full == null || full.getCustomerId() != customer.getId()) {
+                        return Response.ERROR();
+                    }
+                    orgAdmin = unsecureDAO.ensureAuthToken(full);
+                    if (orgAdmin == null) {
+                        return Response.ERROR();
+                    }
                     IHmdmSession session = sessionProvider.getSession(req);
                     if (session != null) {
                         session.invalidate();
-                    }
-
-                    // If the org admin didn't log in, we need to generate a token for him
-                    if (orgAdmin.getAuthToken() == null || orgAdmin.getAuthToken().length() == 0) {
-                        // findOrgAdmin() doesn't return password, so we need to get the user's password
-                        User user = unsecureDAO.findByLoginOrEmail(orgAdmin.getLogin());
-                        user.setAuthToken(PasswordUtil.generateToken());
-                        user.setNewPassword(user.getPassword());        // copy value for setUserNewPasswordUnsecure
-                        unsecureDAO.setUserNewPasswordUnsecure(user);
-                        orgAdmin.setAuthToken(user.getAuthToken());
                     }
 
                     // Notice: impersonation doesn't work if the password reset token is set

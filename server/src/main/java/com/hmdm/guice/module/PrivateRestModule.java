@@ -49,6 +49,7 @@ public class PrivateRestModule extends ServletModule {
         this.bind(HintResource.class);
         this.bind(OnboardingResource.class);
         this.bind(UserRoleResource.class);
+        this.bind(TwoFactorResource.class);
         this.bind(AlertWebsocketEndpoint.class);
     }
 }

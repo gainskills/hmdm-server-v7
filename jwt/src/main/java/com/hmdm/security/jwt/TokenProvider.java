@@ -17,13 +17,11 @@ import com.hmdm.persistence.domain.User;
 import com.hmdm.util.CryptoUtil;
 import com.hmdm.util.StringUtil;
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.MalformedJwtException;
-import io.jsonwebtoken.UnsupportedJwtException;
 import io.jsonwebtoken.security.Keys;
-import io.jsonwebtoken.security.SignatureException;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
@@ -144,23 +142,11 @@ public class TokenProvider {
     User parseValidToken(String jwtToken) {
         try {
             return toUser(jwtParser.parseSignedClaims(jwtToken).getPayload());
-        } catch (SignatureException e) {
-            log.info("Invalid JWT signature.");
-            log.trace("Invalid JWT signature trace:", e);
-        } catch (MalformedJwtException e) {
-            log.info("Invalid JWT token.");
-            log.trace("Invalid JWT token trace:", e);
-        } catch (ExpiredJwtException e) {
-            log.info("Expired JWT token.");
-            log.trace("Expired JWT token trace:", e);
-        } catch (UnsupportedJwtException e) {
-            log.info("Unsupported JWT token.");
-            log.trace("Unsupported JWT token trace:", e);
-        } catch (IllegalArgumentException e) {
-            log.info("JWT token compact of handler are invalid.");
-            log.trace("JWT token compact of handler are invalid trace:", e);
+        } catch (JwtException | IllegalArgumentException e) {
+            // Parser messages can contain token data, including in nested causes.
+            log.debug("Rejected JWT: {}", e.getClass().getSimpleName());
+            return null;
         }
-        return null;
     }
 
     private User toUser(Claims claims) {

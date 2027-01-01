@@ -35,7 +35,8 @@ import com.hmdm.service.RsaKeyService;
 import com.hmdm.session.IHmdmSession;
 import com.hmdm.session.IHmdmSessionProvider;
 import com.hmdm.util.BackgroundTaskRunnerService;
-import com.hmdm.util.PasswordUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
@@ -56,6 +57,8 @@ import java.util.Base64;
 @Singleton
 @Path( "/public/auth" )
 public class AuthResource {
+
+    private static final Logger logger = LoggerFactory.getLogger(AuthResource.class);
 
     private UnsecureDAO userDAO;
     private CustomerDAO customerDAO;
@@ -132,8 +135,18 @@ public class AuthResource {
 
         String password = null;
         if (transmitPassword) {
-            byte[] passEnc = Base64.getDecoder().decode(credentials.getPassword());
+            byte[] passEnc;
+            try {
+                passEnc = Base64.getDecoder().decode(credentials.getPassword());
+            } catch (IllegalArgumentException e) {
+                Thread.sleep(1000);
+                return Response.ERROR();
+            }
             password = rsaKeyService.decrypt(passEnc);
+            if (password == null) {
+                Thread.sleep(1000);
+                return Response.ERROR();
+            }
         } else {
             password = credentials.getPassword();
         }
@@ -145,8 +158,13 @@ public class AuthResource {
         }
 
         try {
+            user = userDAO.ensureAuthToken(user);
+            if (user == null) {
+                return Response.ERROR();
+            }
+            int customerId = user.getCustomerId();
             this.taskRunner.submitWrite(() -> {
-                this.customerDAO.recordLastLoginTime(user.getCustomerId(), System.currentTimeMillis());
+                this.customerDAO.recordLastLoginTime(customerId, System.currentTimeMillis());
             });
 
             Settings settings = settingsDAO.getSettings(user.getCustomerId());
@@ -159,14 +177,9 @@ public class AuthResource {
                 user.setIdleLogout(settings.getIdleLogout());
             }
 
-            if (user.getAuthToken() == null || user.getAuthToken().length() == 0) {
-                user.setAuthToken(PasswordUtil.generateToken());
-                user.setNewPassword(user.getPassword());        // copy value for setUserNewPasswordUnsecure
-                userDAO.setUserNewPasswordUnsecure(user);
-            }
-
             user.setPassword(null);
             user.setNewPassword(null);
+            user.setSingleCustomer(userDAO.isSingleCustomer());
 
             // Prevent session fixation: drop the session sent by the client and issue a new session ID.
             // Persist user only after authToken and twoFactor flags are finalized.
@@ -180,11 +193,9 @@ public class AuthResource {
             }
             userSession.setUser(user);
 
-            user.setSingleCustomer(userDAO.isSingleCustomer());
-
             return Response.OK(new UserView(user));
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("Unexpected error when creating authenticated session", e);
             return Response.INTERNAL_ERROR();
         }
     }

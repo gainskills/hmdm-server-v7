@@ -72,6 +72,30 @@ public class UserDAO extends AbstractDAO<User> {
     }
 
     @Transactional
+    public boolean changeOwnPassword(User expected, String newPasswordHash, String newAuthToken) {
+        User actor = SecurityContext.get().getCurrentUser().orElseThrow(SecurityException::onAnonymousAccess);
+        if (!actor.getId().equals(expected.getId()) || actor.getCustomerId() != expected.getCustomerId()) {
+            throw SecurityException.onUserAccessViolation(expected);
+        }
+        if (mapper.changeOwnPassword(expected, newPasswordHash, newAuthToken) != 1) return false;
+        expected.setPassword(newPasswordHash);
+        expected.setAuthToken(newAuthToken);
+        expected.setPasswordReset(false);
+        expected.setPasswordResetToken(null);
+        expected.setPasswordResetTime(null);
+        return true;
+    }
+
+    @Transactional
+    public void updateContactDetails(User user) {
+        updateRecord(user, this.mapper::findById, u -> {
+            if (this.mapper.updateContactDetails(u) != 1) {
+                throw SecurityException.onUserAccessViolation(u);
+            }
+        }, SecurityException::onUserAccessViolation);
+    }
+
+    @Transactional
     public void updatePasswordBySuperAdmin(User user ) {
         if (SecurityContext.get().isSuperAdmin()) {
             this.mapper.setNewPassword(user);

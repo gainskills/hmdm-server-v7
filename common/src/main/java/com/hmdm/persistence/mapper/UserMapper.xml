@@ -150,6 +150,11 @@
         WHERE users.id=#{userId}
     </select>
 
+    <select id="findFullById" resultMap="userFull">
+        <include refid="userDataSelect"/>
+        WHERE users.id=#{userId}
+    </select>
+
     <select id="findMemberships" resultType="com.hmdm.persistence.mapper.UserMapper$Membership">
         SELECT u.id AS userId, g.id, g.name, FALSE AS configuration
         FROM users u

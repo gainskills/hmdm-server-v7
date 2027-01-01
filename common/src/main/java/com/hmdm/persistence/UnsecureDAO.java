@@ -137,8 +137,92 @@ public class UnsecureDAO {
         return userMapper.findById(id);
     }
 
+    /** Unsecure internal read: impersonation callers must authorize the target first. */
+    public User findFullById(int id) {
+        return userMapper.findFullById(id);
+    }
+
+    /**
+     * Prepare a server-loaded full account without persisting a stale password/reset snapshot.
+     * A concurrent initializer may win; a credential, reset or ownership change must not.
+     */
+    public User ensureAuthToken(User expected) {
+        if (expected.getAuthToken() == null || expected.getAuthToken().isEmpty()) {
+            userMapper.initializeAuthToken(expected, PasswordUtil.generateToken());
+        }
+        User current = userMapper.findFullById(expected.getId());
+        if (current == null || !Objects.equals(expected.getId(), current.getId())
+                || expected.getCustomerId() != current.getCustomerId()
+                || !Objects.equals(expected.getPassword(), current.getPassword())
+                || !Objects.equals(expected.getAuthData(), current.getAuthData())
+                || expected.isPasswordReset() != current.isPasswordReset()
+                || !Objects.equals(expected.getPasswordResetToken(), current.getPasswordResetToken())
+                || !Objects.equals(expected.getPasswordResetTime(), current.getPasswordResetTime())
+                || current.getAuthToken() == null || current.getAuthToken().isEmpty()) {
+            return null;
+        }
+        return current;
+    }
+
+    public User initializeTwoFactorSecret(User expected, String protectedSecret) {
+        if (expected.isPasswordReset() || expected.isTwoFactorAccepted()
+                || expected.getAuthToken() == null || expected.getAuthToken().isBlank()) return null;
+        if (expected.getTwoFactorSecret() == null || expected.getTwoFactorSecret().isBlank()) {
+            if (protectedSecret == null || protectedSecret.isBlank()) return null;
+            userMapper.initializeTwoFactorSecret(expected, protectedSecret);
+        }
+        User current = userMapper.findById(expected.getId());
+        return sameMfaGeneration(expected, current) && !current.isTwoFactorAccepted()
+                && current.getTwoFactorSecret() != null && !current.getTwoFactorSecret().isBlank()
+                && (expected.getTwoFactorSecret() == null || expected.getTwoFactorSecret().isBlank()
+                    || Objects.equals(expected.getTwoFactorSecret(), current.getTwoFactorSecret())) ? current : null;
+    }
+
+    public User acceptTwoFactor(User expected) {
+        if (expected.isPasswordReset() || expected.getAuthToken() == null || expected.getAuthToken().isBlank()
+                || expected.getTwoFactorSecret() == null || expected.getTwoFactorSecret().isBlank()) return null;
+        userMapper.acceptTwoFactor(expected);
+        User current = userMapper.findById(expected.getId());
+        return sameMfaGeneration(expected, current) && current.isTwoFactorAccepted()
+                && Objects.equals(expected.getTwoFactorSecret(), current.getTwoFactorSecret()) ? current : null;
+    }
+
+    private static boolean sameMfaGeneration(User expected, User current) {
+        return current != null && Objects.equals(expected.getId(), current.getId())
+                && expected.getCustomerId() == current.getCustomerId() && !current.isPasswordReset()
+                && expected.getAuthToken() != null && !expected.getAuthToken().isBlank()
+                && Objects.equals(expected.getAuthToken(), current.getAuthToken())
+                && Objects.equals(expected.getPasswordResetToken(), current.getPasswordResetToken())
+                && Objects.equals(expected.getPasswordResetTime(), current.getPasswordResetTime());
+    }
+
     public User findByPasswordResetToken( String token ) {
         return userMapper.findByPasswordResetToken(token);
+    }
+
+    public User findValidPasswordResetUser(String token, long now) {
+        if (token == null || token.isBlank()) return null;
+        User user = userMapper.findByPasswordResetToken(token);
+        if (user == null) return null;
+        return (user.getPasswordResetTime() == null ? user.isPasswordReset()
+                : user.getPasswordResetTime() > now - 86_400_000L) ? user : null;
+    }
+
+    public boolean issuePasswordRecoveryToken(User expected, String token, long now) {
+        if (userMapper.issuePasswordRecoveryToken(expected, token, now) != 1) return false;
+        expected.setPasswordResetToken(token);
+        expected.setPasswordResetTime(now);
+        return true;
+    }
+
+    public boolean consumePasswordResetToken(User expected, String newPasswordHash, String newAuthToken, long now) {
+        if (expected.getPasswordResetToken() == null || expected.getPasswordResetToken().isBlank()
+                || userMapper.consumePasswordResetToken(expected, newPasswordHash, newAuthToken, now) != 1) return false;
+        expected.setAuthToken(newAuthToken);
+        expected.setPasswordReset(false);
+        expected.setPasswordResetToken(null);
+        expected.setPasswordResetTime(null);
+        return true;
     }
 
     public List<User> findAllWithOldPassword() {

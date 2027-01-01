@@ -43,6 +43,11 @@ public interface PendingSignupMapper {
     @Select({"SELECT * FROM pendingSignup WHERE token=#{token}"})
     PendingSignup getByToken(@Param("token") String token);
 
+    @Select(value = "DELETE FROM pendingSignup WHERE token=#{token} AND signupTime > #{validAfter} " +
+            "RETURNING email, signupTime, language, token", affectData = true)
+    @Options(flushCache = Options.FlushCachePolicy.TRUE)
+    PendingSignup consume(@Param("token") String token, @Param("validAfter") long validAfter);
+
     @Delete({"DELETE FROM pendingSignup WHERE email=#{email}"})
     void remove(@Param("email") String email);
 }

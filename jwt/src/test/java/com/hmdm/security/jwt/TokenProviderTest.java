@@ -11,6 +11,27 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TokenProviderTest {
+    @Test void rejectedTokensKeepParserDetailsOutOfDiagnostics() {
+        var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger("JWTAuth");
+        var previous = logger.getLevel();
+        var events = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        events.start();
+        logger.addAppender(events);
+        try {
+            logger.setLevel(ch.qos.logback.classic.Level.TRACE);
+            assertNull(new TokenProvider("unit-test-secret", "60", "120").parseValidToken("private-test-value"));
+            assertFalse(events.list.isEmpty());
+            for (var event : events.list) {
+                assertNull(event.getThrowableProxy());
+                assertFalse(event.getFormattedMessage().contains("private-test-value"));
+            }
+        } finally {
+            logger.detachAppender(events);
+            logger.setLevel(previous);
+            events.stop();
+        }
+    }
+
     @Test void bearerFilterScopesTheUserToTheRequestAndRejectsRevokedSessions() throws Exception {
         var tokens = new TokenProvider("unit-test-secret", "60", "120");
         var users = mock(UnsecureDAO.class);

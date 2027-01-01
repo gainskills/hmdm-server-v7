@@ -204,6 +204,7 @@ public class CustomerDAO {
             if (masterSettings.isPasswordReset()) {
                 user.setPasswordReset(true);
                 user.setPasswordResetToken(PasswordUtil.generateToken());
+                user.setPasswordResetTime(null);
             }
             user.setLogin(transliterate(customer.getName()));
             user.setName(customer.getMainUserName());

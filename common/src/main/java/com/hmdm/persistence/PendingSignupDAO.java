@@ -59,6 +59,10 @@ public class PendingSignupDAO {
         return mapper.getByToken(token);
     }
 
+    public PendingSignup consume(String token, long validAfter) {
+        return token == null || token.isBlank() ? null : mapper.consume(token, validAfter);
+    }
+
     public void remove(String email) {
         mapper.remove(email);
     }

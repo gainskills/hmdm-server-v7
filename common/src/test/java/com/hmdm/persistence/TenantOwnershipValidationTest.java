@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -140,6 +141,43 @@ class TenantOwnershipValidationTest {
         dao.insert(newUser);
         verify(mapper).insertUserDeviceGroupsAccess(55, List.of(1));
         verify(mapper).insertUserConfigurationAccess(55, List.of(2));
+    }
+
+    @Test
+    void contactUpdateRejectsForeignTenantEvenWithForgedCustomerId() {
+        UserMapper mapper = mock(UserMapper.class);
+        User stored = new User();
+        stored.setId(42);
+        stored.setCustomerId(20);
+        when(mapper.findById(42)).thenReturn(stored);
+        User patch = new User();
+        patch.setId(42);
+        patch.setCustomerId(10);
+        assertThrows(SecurityException.class, () -> new UserDAO(mapper, 2).updateContactDetails(patch));
+        verify(mapper, never()).updateContactDetails(any());
+    }
+
+    @Test
+    void contactUpdateAllowsSuperAdminAcrossCustomersButRejectsZeroRows() {
+        tenantUser.getUserRole().setSuperAdmin(true);
+        UserMapper mapper = mock(UserMapper.class);
+        User stored = new User();
+        stored.setId(42);
+        stored.setCustomerId(20);
+        when(mapper.findById(42)).thenReturn(stored);
+        User patch = new User();
+        patch.setId(42);
+        patch.setCustomerId(20);
+        patch.setName("Contact");
+        when(mapper.updateContactDetails(patch)).thenAnswer(inv -> {
+            stored.setName(inv.getArgument(0, User.class).getName());
+            return 1;
+        });
+        UserDAO dao = new UserDAO(mapper, 2);
+        dao.updateContactDetails(patch);
+        assertEquals("Contact", stored.getName());
+        when(mapper.updateContactDetails(patch)).thenReturn(0);
+        assertThrows(SecurityException.class, () -> dao.updateContactDetails(patch));
     }
 
     @Test

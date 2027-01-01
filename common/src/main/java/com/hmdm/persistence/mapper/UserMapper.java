@@ -49,6 +49,53 @@ public interface UserMapper {
 
     User findById(@Param("userId") Integer userId);
 
+    User findFullById(@Param("userId") Integer userId);
+
+    @Update("UPDATE users SET name = #{name}, email = #{email} WHERE id = #{id} AND customerId = #{customerId}")
+    int updateContactDetails(User user);
+
+    @Update("UPDATE users SET authToken=#{token} WHERE id=#{expected.id} AND customerId=#{expected.customerId} " +
+            "AND (authToken IS NULL OR authToken = '') " +
+            "AND password IS NOT DISTINCT FROM #{expected.password} " +
+            "AND authData IS NOT DISTINCT FROM #{expected.authData} " +
+            "AND passwordReset IS NOT DISTINCT FROM #{expected.passwordReset} " +
+            "AND passwordResetToken IS NOT DISTINCT FROM #{expected.passwordResetToken} " +
+            "AND passwordResetTime IS NOT DISTINCT FROM #{expected.passwordResetTime}")
+    int initializeAuthToken(@Param("expected") User expected, @Param("token") String token);
+
+    @Update("UPDATE users SET twoFactorSecret=#{secret} WHERE id=#{expected.id} AND customerId=#{expected.customerId} " +
+            "AND authToken=#{expected.authToken} AND passwordReset=false AND twoFactorAccepted=false " +
+            "AND passwordResetToken IS NOT DISTINCT FROM #{expected.passwordResetToken} " +
+            "AND passwordResetTime IS NOT DISTINCT FROM #{expected.passwordResetTime} " +
+            "AND (twoFactorSecret IS NULL OR btrim(twoFactorSecret)='')")
+    int initializeTwoFactorSecret(@Param("expected") User expected, @Param("secret") String secret);
+
+    @Update("UPDATE users SET twoFactorAccepted=true WHERE id=#{expected.id} AND customerId=#{expected.customerId} " +
+            "AND authToken=#{expected.authToken} AND twoFactorSecret=#{expected.twoFactorSecret} AND passwordReset=false " +
+            "AND passwordResetToken IS NOT DISTINCT FROM #{expected.passwordResetToken} " +
+            "AND passwordResetTime IS NOT DISTINCT FROM #{expected.passwordResetTime}")
+    int acceptTwoFactor(@Param("expected") User expected);
+
+    @Update("UPDATE users SET passwordResetToken=#{token}, passwordResetTime=#{now} " +
+            "WHERE id=#{expected.id} AND customerId=#{expected.customerId} " +
+            "AND (passwordResetTime IS NULL OR passwordResetTime <= #{now} - 60000) " +
+            "AND email IS NOT DISTINCT FROM #{expected.email} " +
+            "AND password IS NOT DISTINCT FROM #{expected.password} " +
+            "AND authToken IS NOT DISTINCT FROM #{expected.authToken} " +
+            "AND authData IS NOT DISTINCT FROM #{expected.authData} " +
+            "AND passwordReset IS NOT DISTINCT FROM #{expected.passwordReset} " +
+            "AND passwordResetToken IS NOT DISTINCT FROM #{expected.passwordResetToken} " +
+            "AND passwordResetTime IS NOT DISTINCT FROM #{expected.passwordResetTime}")
+    int issuePasswordRecoveryToken(@Param("expected") User expected, @Param("token") String token, @Param("now") long now);
+
+    @Update("UPDATE users SET password=#{newPasswordHash}, authToken=#{newAuthToken}, " +
+            "passwordReset=false, passwordResetToken=NULL, passwordResetTime=NULL " +
+            "WHERE id=#{expected.id} AND customerId=#{expected.customerId} AND passwordResetToken=#{expected.passwordResetToken} " +
+            "AND ((passwordResetTime IS NOT NULL AND passwordResetTime > #{now} - 86400000) " +
+            "OR (passwordResetTime IS NULL AND passwordReset=true))")
+    int consumePasswordResetToken(@Param("expected") User expected, @Param("newPasswordHash") String newPasswordHash,
+                                  @Param("newAuthToken") String newAuthToken, @Param("now") long now);
+
     default List<User> findAll(Integer customerId) {
         return withMemberships(listUsers(customerId, null));
     }
@@ -105,13 +152,25 @@ public interface UserMapper {
     void updateUserMainDetails(User user);
 
     @Update({"UPDATE users SET password=#{password}, passwordReset=#{passwordReset}, " +
-            "authToken=#{authToken}, passwordResetToken=#{passwordResetToken}, " +
+            "authToken=#{authToken}, passwordResetToken=#{passwordResetToken}, passwordResetTime=NULL, " +
             "twoFactorSecret=#{twoFactorSecret}, twoFactorAccepted=#{twoFactorAccepted} " +
             "WHERE id=#{id}"})
     void updatePassword(User user);
 
+    @Update("UPDATE users SET password=#{newPasswordHash}, authToken=#{newAuthToken}, " +
+            "passwordReset=false, passwordResetToken=NULL, passwordResetTime=NULL " +
+            "WHERE id=#{expected.id} AND customerId=#{expected.customerId} " +
+            "AND password IS NOT DISTINCT FROM #{expected.password} " +
+            "AND authToken IS NOT DISTINCT FROM #{expected.authToken} " +
+            "AND authData IS NOT DISTINCT FROM #{expected.authData} " +
+            "AND passwordReset IS NOT DISTINCT FROM #{expected.passwordReset} " +
+            "AND passwordResetToken IS NOT DISTINCT FROM #{expected.passwordResetToken} " +
+            "AND passwordResetTime IS NOT DISTINCT FROM #{expected.passwordResetTime}")
+    int changeOwnPassword(@Param("expected") User expected, @Param("newPasswordHash") String newPasswordHash,
+                          @Param("newAuthToken") String newAuthToken);
+
     @Update({"UPDATE users SET password=#{newPassword}, passwordReset=#{passwordReset}, " +
-            "authToken=#{authToken}, passwordResetToken=#{passwordResetToken} WHERE id=#{id}"})
+            "authToken=#{authToken}, passwordResetToken=#{passwordResetToken}, passwordResetTime=NULL WHERE id=#{id}"})
     void setNewPassword(User user);
 
     @Update({"UPDATE users SET lastLoginFail=#{lastLoginFail} WHERE id=#{id}"})

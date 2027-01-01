@@ -311,6 +311,7 @@ public class UserResource {
     }
 
     private User updatePasswordWithReset(User user, String password, boolean reset) {
+        user.setPasswordResetTime(null);
         user.setTwoFactorSecret(null);
         user.setTwoFactorAccepted(false);
         user.setPassword(PasswordUtil.getHashFromMd5(password));
@@ -404,15 +405,17 @@ public class UserResource {
             }
             dbUser.setName(user.getName());
             try {
-                userDAO.updateUserMainDetails(dbUser);
+                userDAO.updateContactDetails(dbUser);
                 // Secrets of the account must not be returned to the client
                 dbUser.setPassword(null);
                 dbUser.setAuthToken(null);
                 dbUser.setPasswordResetToken(null);
                 dbUser.setTwoFactorSecret(null);
                 return Response.OK("success.operation.completed", dbUser);
+            } catch (SecurityException e) {
+                return Response.PERMISSION_DENIED();
             } catch (Exception e) {
-                e.printStackTrace();
+                logger.error("Unexpected error when updating contact details", e);
                 return Response.INTERNAL_ERROR();
             }
         }).orElse(Response.PERMISSION_DENIED());
@@ -511,6 +514,18 @@ public class UserResource {
                 return Response.PERMISSION_DENIED();
             }
 
+            User full = this.unsecureDAO.findFullById(id);
+            if (full == null || full.getCustomerId() != user.getCustomerId()) {
+                return Response.ERROR();
+            }
+            user = this.unsecureDAO.ensureAuthToken(full);
+            if (user == null) {
+                return Response.ERROR();
+            }
+            if (user.getUserRole().isSuperAdmin() && !u.getUserRole().isSuperAdmin()) {
+                return Response.PERMISSION_DENIED();
+            }
+
             IHmdmSession session = sessionProvider.getSession(req);
             if (session != null) {
                 session.invalidate();
@@ -550,11 +565,10 @@ public class UserResource {
             return Response.ERROR("error.password.empty");
         }
 
-        dbUser.setPassword(PasswordUtil.getHashFromMd5(user.getNewPassword()));
-        dbUser.setAuthToken(PasswordUtil.generateToken());
-        dbUser.setPasswordReset(false);
-        dbUser.setPasswordResetToken(null);
-        userDAO.updatePassword(dbUser);
+        if (!userDAO.changeOwnPassword(dbUser, PasswordUtil.getHashFromMd5(user.getNewPassword()),
+                PasswordUtil.generateToken())) {
+            return Response.ERROR("error.password.wrong");
+        }
 
         logger.info("Password for {} is updated", dbUser.getLogin());
         return Response.OK("success.operation.completed", dbUser);

@@ -248,4 +248,32 @@ public class SettingsResource {
             return Response.INTERNAL_ERROR();
         }
     }
+
+    // =================================================================================================================
+    @Operation(
+            summary = "Save two-factor authentication setting",
+            description = "Enables or disables two-factor authentication for the current customer"
+    )
+    @ApiResponse(
+            responseCode = "200",
+            content = @Content(schema = @Schema(implementation = Settings.class))
+    )
+    @POST
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    @Path("/twoFactor")
+    public Response updateTwoFactorSettings(Settings settings) {
+        if (!SecurityContext.get().hasPermission("settings")) {
+            log.error("Unauthorized attempt to update settings by user " +
+                    SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
+        try {
+            this.commonDAO.setTwoFactor(settings);
+            return Response.OK();
+        } catch (Exception e) {
+            log.error("Unexpected error when saving two-factor settings", e);
+            return Response.INTERNAL_ERROR();
+        }
+    }
 }

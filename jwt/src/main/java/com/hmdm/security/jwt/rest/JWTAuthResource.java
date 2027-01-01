@@ -145,15 +145,15 @@ public class JWTAuthResource {
                 return Response.status(Response.Status.UNAUTHORIZED).build();
             } else {
                 // 2FA is intentionally not checked here: API automation can't supply TOTP codes (#30113)
+                user = userDAO.ensureAuthToken(user);
+                if (user == null) {
+                    return Response.status(Response.Status.UNAUTHORIZED).build();
+                }
+                int customerId = user.getCustomerId();
                 this.taskRunner.submitWrite(() -> {
-                    this.customerDAO.recordLastLoginTime(user.getCustomerId(), System.currentTimeMillis());
+                    this.customerDAO.recordLastLoginTime(customerId, System.currentTimeMillis());
                 });
 
-                if (user.getAuthToken() == null || user.getAuthToken().length() == 0) {
-                    user.setAuthToken(PasswordUtil.generateToken());
-                    user.setNewPassword(user.getPassword());        // copy value for setUserNewPasswordUnsecure
-                    userDAO.setUserNewPasswordUnsecure(user);
-                }
                 user.setPassword(null);
 
                 String token = tokenProvider.createToken(user, false);
