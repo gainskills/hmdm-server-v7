@@ -50,10 +50,9 @@ public class AlertService {
     public boolean sendAlert(Alert alert) {
         Client client = ClientBuilder.newClient();
 
-        try {
-            Response response = client.target(internalUrl + "/rest/internal/alert")
+        try (Response response = client.target(internalUrl + "/rest/internal/alert")
                     .request(MediaType.APPLICATION_JSON)
-                    .post(Entity.entity(alert, MediaType.APPLICATION_JSON));
+                    .post(Entity.entity(alert, MediaType.APPLICATION_JSON))) {
             if (response.getStatus() != Response.Status.OK.getStatusCode()) {
                 errorReason = "Wrong HTTP response: " + response.getStatus();
                 return false;
@@ -79,6 +78,8 @@ public class AlertService {
                 errorReason = "Connection error: " + e.getMessage();
             }
             return false;
+        } finally {
+            client.close();
         }
     }
 }
