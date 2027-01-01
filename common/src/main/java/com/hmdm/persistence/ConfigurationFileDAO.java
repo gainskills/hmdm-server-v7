@@ -31,6 +31,8 @@ import com.hmdm.security.SecurityContext;
 import com.hmdm.security.SecurityException;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * <p>A DAO for managing the configuration files in DB.</p>
@@ -61,6 +63,14 @@ public class ConfigurationFileDAO {
 
     public List<ConfigurationFile> getConfigurationFiles(Integer configurationId) {
         return this.configurationFileMapper.getConfigurationFiles(configurationId);
+    }
+
+    public Map<Integer, List<ConfigurationFile>> getDevicePageFiles(Integer[] ids) {
+        if (ids == null || ids.length == 0) return Map.of();
+        return SecurityContext.get().getCurrentUser()
+                .map(user -> configurationFileMapper.devicePageFiles(user.getCustomerId(), ids).stream()
+                        .collect(Collectors.groupingBy(ConfigurationFile::getConfigurationId)))
+                .orElseGet(Map::of);
     }
 
     @Deprecated

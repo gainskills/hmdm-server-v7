@@ -22,6 +22,7 @@
 package com.hmdm.persistence.mapper;
 
 import java.util.List;
+import org.apache.ibatis.cursor.Cursor;
 
 import com.hmdm.persistence.domain.*;
 import com.hmdm.service.DeviceApplicationsStatus;
@@ -35,6 +36,12 @@ public interface DeviceMapper {
 
     void insertDeviceGroups(@Param("id") Integer deviceId,
                             @Param("groups") List<Integer> groups);
+
+    @Delete("""
+            DELETE FROM deviceGroups WHERE deviceId = #{deviceId}
+              AND groupId = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
+            """)
+    void removeSelectedGroups(@Param("deviceId") int deviceId, @Param("ids") Integer[] ids);
 
     @Delete({"DELETE FROM deviceGroups " +
             "WHERE deviceId=#{deviceId} " +
@@ -78,6 +85,10 @@ public interface DeviceMapper {
 
     Device getDeviceByImeiOrSerial(@Param("number") String number);
 
+    @Select("SELECT id FROM devices WHERE id = #{id} AND customerId = #{customerId} FOR NO KEY UPDATE")
+    @Options(flushCache = Options.FlushCachePolicy.TRUE, useCache = false)
+    Integer lockDeviceForGroupChange(@Param("id") int id, @Param("customerId") int customerId);
+
     Device getDeviceById(@Param("id") Integer id);
 
     // A status scan needs the configured launcher, but not device group rows.
@@ -116,11 +127,19 @@ public interface DeviceMapper {
                 configurationId, afterId, limit);
     }
 
-    List<Device> getPushTargetsForGroups(@Param("customerId") int customerId, @Param("userId") Integer userId,
-                                         @Param("groupIds") Integer[] groupIds, @Param("configurationId") Integer configurationId,
+    default List<Device> getPushTargetsForGroups(int customerId, Integer userId, Integer[] groupIds,
+                                                 Integer configurationId, int afterId, int limit) {
+        return getPushTargetsForScopes(customerId, userId, groupIds,
+                configurationId == null ? null : new Integer[]{configurationId}, afterId, limit);
+    }
+
+    List<Device> getPushTargetsForScopes(@Param("customerId") int customerId, @Param("userId") Integer userId,
+                                         @Param("groupIds") Integer[] groupIds, @Param("configurationIds") Integer[] configurationIds,
                                          @Param("afterId") int afterId, @Param("limit") int limit);
 
     List<Device> getAllDevices(DeviceSearchRequest deviceSearchRequest);
+
+    Cursor<Device> exportDevices(DeviceSearchRequest request);
 
     @Select({"SELECT COUNT(*) " +
             "FROM devices " +
@@ -131,10 +150,17 @@ public interface DeviceMapper {
             "FROM devices"})
     Long countTotalDevices();
 
-    @Select({"SELECT COUNT(*) " +
-            "FROM devices " +
-            "WHERE devices.lastUpdate >= extract(epoch from now()) * 1000 - 3600000"})
     Long countOnlineDevices();
+
+    record DashboardCounts(String name, int online, int idle, int offline, int success, int mismatch,
+                           int failure, long total, long enrolled, long recent) {}
+
+    DashboardCounts dashboardCounts(@Param("userId") int userId, @Param("customerId") int customerId);
+
+    List<DashboardCounts> dashboardByConfig(@Param("userId") int userId, @Param("customerId") int customerId);
+
+    List<Integer> monthlyEnrollments(@Param("userId") int userId, @Param("customerId") int customerId,
+                                     @Param("months") Long[] months);
 
     Long countAllDevices(DeviceSearchRequest filter);
 
@@ -180,6 +206,22 @@ public interface DeviceMapper {
     @Update({"UPDATE devices SET configurationId = #{configurationId} WHERE id = #{deviceId}"})
     void updateDeviceConfiguration(@Param("deviceId") Integer deviceId,
                                    @Param("configurationId") Integer configurationId);
+
+    @Select(value = """
+            UPDATE devices d SET configurationId = #{configurationId}
+            WHERE d.id = #{deviceId} AND d.customerId = #{customerId}
+              AND (NOT #{onlyUnreported} OR COALESCE(d.lastUpdate, 0) = 0)
+              AND (#{userId,jdbcType=INTEGER} IS NULL OR EXISTS (
+                  SELECT 1 FROM deviceGroups dg
+                  JOIN groups g ON g.id = dg.groupId AND g.customerId = d.customerId
+                  JOIN userDeviceGroupsAccess a ON a.groupId = g.id AND a.userId = #{userId}
+                  WHERE dg.deviceId = d.id))
+            RETURNING d.id, d.number, d.oldNumber
+            """, affectData = true)
+    @Options(flushCache = Options.FlushCachePolicy.TRUE, useCache = false)
+    Device assignConfiguration(@Param("deviceId") Integer deviceId, @Param("configurationId") Integer configurationId,
+                               @Param("customerId") int customerId, @Param("userId") Integer restrictedUserId,
+                               @Param("onlyUnreported") boolean onlyUnreported);
 
     @Update({"UPDATE devices SET description = #{description} WHERE id = #{deviceId}"})
     void updateDeviceDescription(@Param("deviceId") Integer deviceId,

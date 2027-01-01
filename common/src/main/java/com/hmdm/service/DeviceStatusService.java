@@ -123,7 +123,7 @@ public class DeviceStatusService {
         }
     }
 
-    static DeviceApplicationsStatus evaluateDeviceApplicationsStatus(List<Application> required, DeviceInfo info, Device device) {
+    public static DeviceApplicationsStatus evaluateDeviceApplicationsStatus(List<Application> required, DeviceInfo info, Device device) {
         Map<String, Application> installed = new HashMap<>();
         if (info.getApplications() != null) {
             for (Application app : info.getApplications()) {
@@ -132,7 +132,7 @@ public class DeviceStatusService {
         }
         Application launcher = installed.get(device.getLauncherPkg());
         String requiredLauncher = device.getLauncherVersion();
-        boolean mismatch = launcher != null && launcher.getVersion() != null && !launcher.getVersion().isBlank()
+        boolean mismatch = !device.isSkipLauncherVersionCheck() && launcher != null && launcher.getVersion() != null && !launcher.getVersion().isBlank()
                 && requiredLauncher != null && !requiredLauncher.isBlank() && !"0".equals(requiredLauncher)
                 && compareVersions(launcher.getVersion(), requiredLauncher) < 0;
         for (Application app : required) {
@@ -151,7 +151,7 @@ public class DeviceStatusService {
         return mismatch ? DeviceApplicationsStatus.VERSION_MISMATCH : DeviceApplicationsStatus.SUCCESS;
     }
 
-    static DeviceConfigFilesStatus evaluateDeviceConfigurationFilesStatus(List<ConfigurationFile> required, DeviceInfo info) {
+    public static DeviceConfigFilesStatus evaluateDeviceConfigurationFilesStatus(List<ConfigurationFile> required, DeviceInfo info) {
         Map<String, DeviceConfigurationFile> installed = new HashMap<>();
         if (info.getFiles() != null) {
             for (DeviceConfigurationFile file : info.getFiles()) {

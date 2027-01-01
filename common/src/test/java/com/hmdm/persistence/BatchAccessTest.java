@@ -1,6 +1,7 @@
 package com.hmdm.persistence;
 
 import com.hmdm.persistence.mapper.ConfigurationMapper;
+import com.hmdm.persistence.mapper.ConfigurationFileMapper;
 import com.hmdm.persistence.mapper.UserMapper;
 import java.sql.DriverManager;
 import java.util.List;
@@ -18,6 +19,7 @@ class BatchAccessTest {
         config.getTypeAliasRegistry().registerAliases("com.hmdm.persistence.domain");
         config.addMapper(UserMapper.class);
         config.addMapper(ConfigurationMapper.class);
+        config.addMapper(ConfigurationFileMapper.class);
         return config;
     }
 
@@ -31,6 +33,57 @@ class BatchAccessTest {
         var query = config.getMappedStatement(UserMapper.class.getName() + ".findMemberships")
                 .getBoundSql(Map.of("ids", new Integer[]{1, 2}));
         assertEquals(2, query.getParameterMappings().size());
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "HMDM_TEST_PG_URL", matches = "jdbc:postgresql:.*")
+    void devicePageKeepsSelectedAndLatestVersionsSeparateAndScopesFiles() throws Exception {
+        try (var conn = DriverManager.getConnection(System.getenv("HMDM_TEST_PG_URL"));
+             var session = new SqlSessionFactoryBuilder().build(mappings()).openSession(conn);
+             var sql = conn.createStatement()) {
+            sql.execute("""
+                    CREATE TEMP TABLE configurations(id int, customerId int, name text, permissive boolean,
+                        mainAppId int, eventReceivingComponent text, qrCodeKey text);
+                    CREATE TEMP TABLE customers(id int, master boolean);
+                    CREATE TEMP TABLE applications(id int, customerId int, name text, pkg text, type text, latestVersion int);
+                    CREATE TEMP TABLE applicationVersions(id int, applicationId int, version text, url text, urlArm64 text, urlArmeabi text);
+                    CREATE TEMP TABLE configurationApplications(id int, configurationId int, applicationVersionId int, action int);
+                    CREATE TEMP TABLE configurationApplicationParameters(configurationId int, applicationId int, skipVersionCheck boolean);
+                    CREATE TEMP TABLE configurationFiles(id int, configurationId int, fileId int, devicePath text, remove boolean);
+                    CREATE TEMP TABLE uploadedFiles(id int, customerId int, uploadTime bigint, devicePath text);
+                    INSERT INTO customers VALUES (1,false),(2,false),(3,true);
+                    INSERT INTO configurations VALUES (1,1,'A',true,11,'receiver','key'),(2,1,'B',false,null,null,'hidden'),(3,2,'C',false,null,null,null);
+                    INSERT INTO applications VALUES (5,1,'LOCAL','second','app',51),(1,1,'local','pkg','app',12),(2,2,'foreign','private','app',21),
+                        (3,3,'common','shared','app',31),(4,3,'shadowed','pkg','app',41);
+                    INSERT INTO applicationVersions VALUES (51,5,'5',null,null,null),(12,1,'2','latest',null,null),(11,1,'1',null,'split',null),
+                        (21,2,'3',null,null,null),(31,3,'4',null,null,null),(41,4,'2',null,null,null);
+                    INSERT INTO configurationApplications VALUES (1,1,11,1);
+                    INSERT INTO configurationApplicationParameters VALUES (1,1,true);
+                    INSERT INTO uploadedFiles VALUES (10,1,123,'path'),(20,2,456,'other');
+                    INSERT INTO configurationFiles VALUES (1,1,10,'override',false),(2,2,10,null,true),(3,3,20,null,false);
+                    """);
+            var ids = new Integer[]{1, 2, 3};
+            var configs = session.getMapper(ConfigurationMapper.class).devicePageConfigurations(1, ids);
+            assertEquals(java.util.Set.of(1, 2), configs.keySet());
+            var first = configs.get(1);
+            assertEquals("key", first.getQrCodeKey());
+            assertNull(configs.get(2).getQrCodeKey());
+            assertEquals(List.of("3:4", "1:1", "1:2", "5:5"), first.getApplications().stream()
+                    .map(a -> a.getId() + ":" + a.getVersion()).toList());
+            var selected = first.getApplications().stream().filter(a -> a.isSelected()).findFirst().orElseThrow();
+            assertEquals("1", selected.getVersion());
+            assertEquals("split", selected.getUrlArm64());
+            assertTrue(selected.isSkipVersion());
+            assertEquals(1, selected.getAction());
+            assertEquals(List.of("common", "local", "LOCAL"), configs.get(2).getApplications().stream()
+                    .map(a -> a.getName()).toList());
+            var files = session.getMapper(ConfigurationFileMapper.class).devicePageFiles(1, ids);
+            assertEquals(2, files.size());
+            assertEquals("override", files.getFirst().getDevicePath());
+            assertEquals(123L, files.getFirst().getLastUpdate());
+            assertEquals("path", files.getLast().getDevicePath());
+            assertTrue(files.getLast().isRemove());
+        }
     }
 
     @Test

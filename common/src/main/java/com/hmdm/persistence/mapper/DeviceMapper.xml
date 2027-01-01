@@ -82,6 +82,127 @@
                            oldNumber=#{oldNumber}, fastSearch=#{fastSearch} WHERE id = #{id}
     </update>
 
+    <!-- Age of the last device info report, independent of MQTT connectivity. -->
+    <sql id="reportStatus">
+        CASE
+            WHEN devices.lastUpdate IS NULL OR devices.lastUpdate &lt;= 0 THEN 'gray'
+            WHEN devices.lastUpdate > (SELECT floor(extract(epoch FROM now()) * 1000)::bigint - 45 * 60000) THEN 'green'
+            WHEN devices.lastUpdate > (SELECT floor(extract(epoch FROM now()) * 1000)::bigint - 120 * 60000) THEN 'yellow'
+            ELSE 'red'
+        END
+    </sql>
+
+    <select id="countOnlineDevices" resultType="long">
+        SELECT count(*) FROM devices WHERE (<include refid="reportStatus"/>) = 'green'
+    </select>
+
+    <sql id="searchScope">
+        FROM devices
+        INNER JOIN users ON users.id = #{userId}
+        LEFT JOIN deviceStatuses ON devices.id = deviceStatuses.deviceId
+        LEFT JOIN configurations ON devices.configurationId = configurations.id
+        LEFT JOIN applicationVersions ON configurations.mainAppId = applicationVersions.id
+        LEFT JOIN applications ON applications.id = applicationVersions.applicationid
+        LEFT JOIN deviceGroups ON devices.id = deviceGroups.deviceId
+        LEFT JOIN groups ON deviceGroups.groupId = groups.id AND groups.customerId = devices.customerId
+        LEFT JOIN userDeviceGroupsAccess access ON groups.id = access.groupId AND access.userId = users.id
+        WHERE devices.customerId = #{customerId}
+        AND (users.allDevicesAvailable = TRUE OR NOT access.id IS NULL)
+        <if test="value != null &amp;&amp; !fastSearch">
+            AND (
+            devices.number ILIKE #{value}
+            OR devices.description ILIKE #{value}
+            OR devices.imei ILIKE #{value}
+            OR devices.phone ILIKE #{value}
+            OR devices.publicIp ILIKE #{value}
+            OR devices.infojson -&gt;&gt; 'imei' ILIKE #{value}
+            OR devices.infojson -&gt;&gt; 'phone' ILIKE #{value}
+            OR devices.infojson -&gt;&gt; 'model' ILIKE #{value}
+            OR devices.infojson -&gt;&gt; 'serial' ILIKE #{value}
+            OR devices.custom1 ILIKE #{value}
+            OR devices.custom2 ILIKE #{value}
+            OR devices.custom3 ILIKE #{value}
+            OR devices.oldNumber ILIKE #{value}
+            OR configurations.name ILIKE #{value}
+            OR groups.name ILIKE #{value}
+            )
+        </if>
+        <if test="value != null &amp;&amp; fastSearch">
+            AND (
+            devices.number = #{value}
+            OR devices.fastSearch = #{value}
+            )
+        </if>
+        <if test="imeiChanged">
+            AND devices.imeiUpdateTs / 1000 > extract(epoch from (now() - interval '1 hour'))
+        </if>
+        <if test="groupId != null &amp;&amp; groupId > 0">
+            AND (
+            groups.id = #{groupId}
+            )
+        </if>
+        <if test="configurationId != null &amp;&amp; configurationId > 0">
+            AND (
+            configurations.id = #{configurationId}
+            )
+        </if>
+        <if test="dateFrom != null">
+            AND (
+            devices.lastUpdate &gt;= #{dateFromMillis}
+            )
+        </if>
+        <if test="dateTo != null">
+            AND (
+            devices.lastUpdate &lt;= #{dateToMillis}
+            )
+        </if>
+        <if test="onlineEarlierMillis != null">
+            AND (
+            devices.lastUpdate &lt;= extract(epoch from now()) * 1000 - #{onlineEarlierMillis}
+            )
+        </if>
+        <if test="onlineLaterMillis != null">
+            AND (
+            devices.lastUpdate >= extract(epoch from now()) * 1000 - #{onlineLaterMillis}
+            )
+        </if>
+        <if test="enrollmentDateFrom != null">
+            AND (
+            devices.enrollTime &gt;= #{enrollmentDateFromMillis}
+            )
+        </if>
+        <if test="enrollmentDateTo != null">
+            AND (
+            devices.enrollTime &lt;= #{enrollmentDateToMillis}
+            )
+        </if>
+        <if test="mdmMode != null">
+            AND (
+            (devices.infojson -&gt;&gt; 'mdmMode')::BOOLEAN = #{mdmMode}
+            )
+        </if>
+        <if test="kioskMode != null">
+            AND (
+            (devices.infojson -&gt;&gt; 'kioskMode')::BOOLEAN = #{kioskMode}
+            )
+        </if>
+        <if test="androidVersion != null">
+            AND (
+            devices.infojson -&gt;&gt; 'androidVersion' = #{androidVersion}
+            )
+        </if>
+        <if test="launcherVersion != null">
+            AND (
+            mdm_device_launcher_version(applications.pkg, devices.info) = #{launcherVersion}
+            )
+        </if>
+        <if test="installationStatus != null">
+            AND (
+            deviceStatuses.applicationsStatus = #{installationStatus}
+            )
+        </if>
+    </sql>
+
     <sql id="allowedDevicesSelect">
         SELECT DISTINCT deviceId AS deviceId, LOWER(deviceNumber) AS deviceNumber, searchPriority, sortingValue
         FROM
@@ -102,11 +223,9 @@
         (
             CASE
                 WHEN 'STATUS' = #{sortBy} THEN
-                    (CASE
-                        WHEN (EXTRACT(EPOCH FROM NOW()) * 1000 - devices.lastupdate) &lt; (2 * 3600 * 1000) THEN '1_green'
-                        WHEN (EXTRACT(EPOCH FROM NOW()) * 1000 - devices.lastupdate) &lt; (4 * 3600 * 1000) THEN '2_yellow'
-                        ELSE '3_red'
-                    END)::VARCHAR(100)
+                    CASE (<include refid="reportStatus"/>)
+                        WHEN 'green' THEN '1' WHEN 'yellow' THEN '2' WHEN 'red' THEN '3' ELSE '4'
+                    END
                 WHEN 'LAST_UPDATE' = #{sortBy} THEN devices.lastUpdate::VARCHAR(100)
                 WHEN 'NUMBER' = #{sortBy} THEN LOWER(devices.number)::VARCHAR(100)
                 WHEN 'IMEI' = #{sortBy} THEN mdm_resolve_device_property(devices.imei, devices.infojson -&gt;&gt; 'imei')::VARCHAR(100)
@@ -117,7 +236,9 @@
                 WHEN 'FILES' = #{sortBy} THEN COALESCE(deviceStatuses.configFilesStatus, 'OTHER')::VARCHAR(100)
                 WHEN 'CONFIGURATION' = #{sortBy} THEN LOWER(configurations.name)::VARCHAR(100)
                 WHEN 'DESCRIPTION' = #{sortBy} THEN LOWER(COALESCE(devices.description, ''))::VARCHAR(100)
-                WHEN 'GROUP' = #{sortBy} THEN COALESCE(LOWER(groups.name), '')::VARCHAR(100)
+                <if test="sortBy != null and sortBy.name() == 'GROUP'">
+                    WHEN 'GROUP' = #{sortBy} THEN COALESCE(MIN(LOWER(groups.name)) OVER (PARTITION BY devices.id), '')
+                </if>
                 WHEN 'LAUNCHER_VERSION' = #{sortBy} THEN mdm_device_launcher_version(applications.pkg, devices.info)::VARCHAR(100)
                 WHEN 'BATTERY_LEVEL' = #{sortBy} THEN LPAD(COALESCE(devices.infojson -&gt;&gt; 'batteryLevel', '0'), 3, '0')::VARCHAR(100)
                 WHEN 'DEFAULT_LAUNCHER' = #{sortBy} THEN COALESCE(devices.infojson -&gt;&gt; 'defaultLauncher', 'unknown')::VARCHAR(100)
@@ -133,132 +254,31 @@
                 ELSE ''
             END
         ) AS sortingValue
-        FROM devices
-        INNER JOIN users ON users.id = #{userId}
-        LEFT JOIN deviceStatuses ON devices.id = deviceStatuses.deviceId
-        LEFT JOIN configurations ON devices.configurationId = configurations.id
-        LEFT JOIN applicationVersions ON configurations.mainAppId = applicationVersions.id
-        LEFT JOIN applications ON applications.id = applicationVersions.applicationid
-        LEFT JOIN deviceGroups ON devices.id = deviceGroups.deviceId
-        LEFT JOIN groups ON deviceGroups.groupId = groups.id AND groups.customerId = devices.customerId
-        LEFT JOIN userDeviceGroupsAccess access ON groups.id = access.groupId AND access.userId = users.id
-        WHERE devices.customerId = #{customerId}
-        AND (users.allDevicesAvailable = TRUE OR NOT access.id IS NULL)
-        <if test="value != null &amp;&amp; !fastSearch">
-            AND (
-            devices.number ILIKE #{value}
-            OR devices.description ILIKE #{value}
-            OR devices.imei ILIKE #{value}
-            OR devices.phone ILIKE #{value}
-            OR devices.publicIp ILIKE #{value}
-            OR devices.infojson -&gt;&gt; 'imei' ILIKE #{value}
-            OR devices.infojson -&gt;&gt; 'phone' ILIKE #{value}
-            OR devices.infojson -&gt;&gt; 'model' ILIKE #{value}
-            OR devices.infojson -&gt;&gt; 'serial' ILIKE #{value}
-            OR devices.custom1 ILIKE #{value}
-            OR devices.custom2 ILIKE #{value}
-            OR devices.custom3 ILIKE #{value}
-            OR devices.oldNumber ILIKE #{value}
-            OR configurations.name ILIKE #{value}
-            OR groups.name ILIKE #{value}
-            )
-        </if>
-        <if test="value != null &amp;&amp; fastSearch">
-            AND (
-            devices.number = #{value}
-            OR devices.fastSearch = #{value}
-            )
-        </if>
-        <if test="imeiChanged">
-            AND devices.imeiUpdateTs / 1000 > extract(epoch from (now() - interval '1 hour'))
-        </if>
-        <if test="groupId != null &amp;&amp; groupId > 0">
-            AND (
-            groups.id = #{groupId}
-            )
-        </if>
-        <if test="configurationId != null &amp;&amp; configurationId > 0">
-            AND (
-            configurations.id = #{configurationId}
-            )
-        </if>
-        <if test="dateFrom != null">
-            AND (
-            devices.lastUpdate &gt;= #{dateFromMillis}
-            )
-        </if>
-        <if test="dateTo != null">
-            AND (
-            devices.lastUpdate &lt;= #{dateToMillis}
-            )
-        </if>
-        <if test="onlineEarlierMillis != null">
-            AND (
-            devices.lastUpdate &lt;= extract(epoch from now()) * 1000 - #{onlineEarlierMillis}
-            )
-        </if>
-        <if test="onlineLaterMillis != null">
-            AND (
-            devices.lastUpdate >= extract(epoch from now()) * 1000 - #{onlineLaterMillis}
-            )
-        </if>
-        <if test="enrollmentDateFrom != null">
-            AND (
-            devices.enrollTime &gt;= #{enrollmentDateFromMillis}
-            )
-        </if>
-        <if test="enrollmentDateTo != null">
-            AND (
-            devices.enrollTime &lt;= #{enrollmentDateToMillis}
-            )
-        </if>
-        <if test="mdmMode != null">
-            AND (
-            (devices.infojson -&gt;&gt; 'mdmMode')::BOOLEAN = #{mdmMode}
-            )
-        </if>
-        <if test="kioskMode != null">
-            AND (
-            (devices.infojson -&gt;&gt; 'kioskMode')::BOOLEAN = #{kioskMode}
-            )
-        </if>
-        <if test="androidVersion != null">
-            AND (
-            devices.infojson -&gt;&gt; 'androidVersion' = #{androidVersion}
-            )
-        </if>
-        <if test="launcherVersion != null">
-            AND (
-            mdm_device_launcher_version(applications.pkg, devices.info) = #{launcherVersion}
-            )
-        </if>
-        <if test="installationStatus != null">
-            AND (
-            deviceStatuses.applicationsStatus = #{installationStatus}
-            )
-        </if>
+        <include refid="searchScope"/>
         ) allowedDevicesInner
         ORDER BY sortingValue <if test="'desc'.equalsIgnoreCase(sortDir)">DESC</if>,
-                 searchPriority DESC, LOWER(deviceNumber)
-        OFFSET (#{pageNum} - 1) * #{pageSize}
-        LIMIT #{pageSize}
+                 searchPriority DESC, LOWER(deviceNumber), deviceId
+        <if test="${paged}">
+            OFFSET (#{pageNum} - 1) * #{pageSize}
+            LIMIT #{pageSize}
+        </if>
     </sql>
 
-    <select id="getPushTargetsForGroups" resultType="Device">
+    <select id="getPushTargetsForScopes" resultType="Device">
         SELECT d.id, d.number, d.oldNumber
         FROM devices d
         <if test="userId != null">
             INNER JOIN users u ON u.id = #{userId} AND u.customerId = d.customerId
         </if>
-        <if test="configurationId != null">
+        <if test="configurationIds != null">
             LEFT JOIN configurations c ON c.id = d.configurationId AND c.customerId = d.customerId
         </if>
         WHERE d.customerId = #{customerId} AND d.id &gt; #{afterId}
-        <if test="groupIds != null or configurationId != null">
+        <if test="groupIds != null or configurationIds != null">
             AND (
-                <if test="configurationId != null">c.id = #{configurationId}</if>
+                <if test="configurationIds != null">c.id = ANY(#{configurationIds,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})</if>
                 <if test="groupIds != null">
-                    <if test="configurationId != null">OR</if>
+                    <if test="configurationIds != null">OR</if>
                     EXISTS (
                         SELECT 1 FROM deviceGroups dg
                         JOIN groups g ON g.id = dg.groupId AND g.customerId = d.customerId
@@ -272,7 +292,7 @@
                 </if>
             )
         </if>
-        <if test="userId != null and (groupIds == null or configurationId != null)">
+        <if test="userId != null and (groupIds == null or configurationIds != null)">
             AND (u.allDevicesAvailable OR EXISTS (
                 SELECT 1 FROM deviceGroups dg
                 JOIN groups g ON g.id = dg.groupId AND g.customerId = d.customerId
@@ -284,6 +304,15 @@
     </select>
 
     <select id="getAllDevices" parameterType="DeviceSearchRequest" resultMap="deviceResult">
+        <include refid="deviceRows"><property name="paged" value="true"/></include>
+    </select>
+
+    <select id="exportDevices" parameterType="DeviceSearchRequest" resultMap="deviceResult"
+            resultOrdered="true" fetchSize="500" resultSetType="FORWARD_ONLY">
+        <include refid="deviceRows"><property name="paged" value="false"/></include>
+    </select>
+
+    <sql id="deviceRows">
         SELECT devices.id AS deviceId, devices.number, devices.description, devices.lastUpdate,
                devices.configurationId, devices.info, devices.imei, devices.phone, devices.customerId,
                devices.enrollTime, devices.publicIp,
@@ -299,11 +328,7 @@
                EXISTS (SELECT 1 FROM configurationApplicationParameters p
                        WHERE p.configurationId = configurations.id AND p.applicationId = applications.id
                          AND p.skipVersionCheck) AS skipLauncherVersionCheck,
-               CASE
-                   WHEN (EXTRACT(EPOCH FROM NOW()) * 1000 - devices.lastupdate) &lt; (2 * 3600 * 1000) THEN 'green'
-                   WHEN (EXTRACT(EPOCH FROM NOW()) * 1000 - devices.lastupdate) &lt; (4 * 3600 * 1000) THEN 'yellow'
-                   ELSE 'red'
-               END AS statusCode
+               <include refid="reportStatus"/> AS statusCode
         FROM devices
         INNER JOIN (<include refid="allowedDevicesSelect"/>) allowedDevices ON allowedDevices.deviceId = devices.id
         LEFT JOIN configurations ON devices.configurationId = configurations.id
@@ -312,115 +337,68 @@
         LEFT JOIN applicationVersions ON configurations.mainAppId = applicationVersions.id
         LEFT JOIN applications ON applications.id = applicationVersions.applicationid
         ORDER BY allowedDevices.sortingValue <if test="'desc'.equalsIgnoreCase(sortDir)">DESC</if>,
-                 allowedDevices.searchPriority DESC, LOWER(devices.number), LOWER(groups.name);
-    </select>
+                 allowedDevices.searchPriority DESC, LOWER(devices.number), devices.id, LOWER(groups.name);
+    </sql>
 
     <select id="countAllDevices" parameterType="DeviceSearchRequest" resultType="long">
         SELECT COUNT(DISTINCT devices.id) AS counter
-        FROM devices
-        INNER JOIN users ON users.id = #{userId}
-        LEFT JOIN deviceStatuses ON devices.id = deviceStatuses.deviceId
-        LEFT JOIN configurations ON devices.configurationId = configurations.id
-        LEFT JOIN applicationVersions ON configurations.mainAppId = applicationVersions.id
-        LEFT JOIN applications ON applications.id = applicationVersions.applicationid
-        LEFT JOIN deviceGroups ON devices.id = deviceGroups.deviceId
-        LEFT JOIN groups ON deviceGroups.groupId = groups.id AND groups.customerId = devices.customerId
-        LEFT JOIN userDeviceGroupsAccess access ON groups.id = access.groupId AND access.userId = users.id
-        WHERE devices.customerId = #{customerId}
-        AND (users.allDevicesAvailable = TRUE OR NOT access.id IS NULL)
-        <if test="value != null &amp;&amp; !fastSearch">
-            AND (
-            devices.number ILIKE #{value}
-            OR devices.description ILIKE #{value}
-            OR devices.imei ILIKE #{value}
-            OR devices.phone ILIKE #{value}
-            OR devices.publicIp ILIKE #{value}
-            OR devices.infojson -&gt;&gt; 'imei' ILIKE #{value}
-            OR devices.infojson -&gt;&gt; 'phone' ILIKE #{value}
-            OR devices.infojson -&gt;&gt; 'model' ILIKE #{value}
-            OR devices.infojson -&gt;&gt; 'serial' ILIKE #{value}
-            OR devices.custom1 ILIKE #{value}
-            OR devices.custom2 ILIKE #{value}
-            OR devices.custom3 ILIKE #{value}
-            OR devices.oldNumber ILIKE #{value}
-            OR configurations.name ILIKE #{value}
-            OR groups.name ILIKE #{value}
-            )
-        </if>
-        <if test="value != null &amp;&amp; fastSearch">
-            AND (
-            devices.number = #{value}
-            OR devices.fastSearch = #{value}
-            )
-        </if>
-        <if test="imeiChanged">
-            AND devices.imeiUpdateTs / 1000 > extract(epoch from (now() - interval '1 hour'))
-        </if>
-        <if test="groupId != null &amp;&amp; groupId > 0">
-            AND (
-            groups.id = #{groupId}
-            )
-        </if>
-        <if test="configurationId != null &amp;&amp; configurationId > 0">
-            AND (
-            configurations.id = #{configurationId}
-            )
-        </if>
-        <if test="dateFrom != null">
-            AND (
-            devices.lastUpdate &gt;= #{dateFromMillis}
-            )
-        </if>
-        <if test="dateTo != null">
-            AND (
-            devices.lastUpdate &lt;= #{dateToMillis}
-            )
-        </if>
-        <if test="onlineEarlierMillis != null">
-            AND (
-            devices.lastUpdate &lt;= extract(epoch from now()) * 1000 - #{onlineEarlierMillis}
-            )
-        </if>
-        <if test="onlineLaterMillis != null">
-            AND (
-            devices.lastUpdate >= extract(epoch from now()) * 1000 - #{onlineLaterMillis}
-            )
-        </if>
-        <if test="enrollmentDateFrom != null">
-            AND (
-            devices.enrollTime &gt;= #{enrollmentDateFromMillis}
-            )
-        </if>
-        <if test="enrollmentDateTo != null">
-            AND (
-            devices.enrollTime &lt;= #{enrollmentDateToMillis}
-            )
-        </if>
-        <if test="mdmMode != null">
-            AND (
-            (devices.infojson -&gt;&gt; 'mdmMode')::BOOLEAN = #{mdmMode}
-            )
-        </if>
-        <if test="kioskMode != null">
-            AND (
-            (devices.infojson -&gt;&gt; 'kioskMode')::BOOLEAN = #{kioskMode}
-            )
-        </if>
-        <if test="androidVersion != null">
-            AND (
-            devices.infojson -&gt;&gt; 'androidVersion' = #{androidVersion}
-            )
-        </if>
-        <if test="launcherVersion != null">
-            AND (
-            mdm_device_launcher_version(applications.pkg, devices.info) = #{launcherVersion}
-            )
-        </if>
-        <if test="installationStatus != null">
-            AND (
-            deviceStatuses.applicationsStatus = #{installationStatus}
-            )
-        </if>
+        <include refid="searchScope"/>
+    </select>
+
+    <sql id="dashboardScope">
+        JOIN users u ON u.id = #{userId} AND u.customerId = devices.customerId
+        WHERE devices.customerId = #{customerId} AND (u.allDevicesAvailable OR EXISTS (
+            SELECT 1 FROM deviceGroups dg
+            JOIN groups g ON g.id = dg.groupId AND g.customerId = #{customerId}
+            JOIN userDeviceGroupsAccess a ON a.groupId = g.id AND a.userId = #{userId}
+            WHERE dg.deviceId = devices.id
+        ))
+    </sql>
+
+    <sql id="dashboardBuckets">
+        count(*) FILTER (WHERE status = 'green')::int AS online,
+        count(*) FILTER (WHERE status = 'yellow')::int AS idle,
+        count(*) FILTER (WHERE status = 'red')::int AS offline,
+        count(*) FILTER (WHERE app = 'SUCCESS')::int AS success,
+        count(*) FILTER (WHERE app = 'VERSION_MISMATCH')::int AS mismatch,
+        count(*) FILTER (WHERE app = 'FAILURE')::int AS failure
+    </sql>
+
+    <select id="dashboardCounts" resultType="com.hmdm.persistence.mapper.DeviceMapper$DashboardCounts">
+        SELECT NULL::text AS name, <include refid="dashboardBuckets"/>, count(*) AS total,
+               count(*) FILTER (WHERE enrollTime >= 0) AS enrolled,
+               count(*) FILTER (WHERE enrollTime >= (SELECT floor(extract(epoch FROM now()) * 1000)::bigint - 2592000000)) AS recent
+        FROM (
+            SELECT <include refid="reportStatus"/> AS status, devices.enrollTime,
+                   CASE WHEN devices.enrollTime > 0 THEN ds.applicationsStatus END AS app
+            FROM devices LEFT JOIN deviceStatuses ds ON ds.deviceId = devices.id
+            <include refid="dashboardScope"/>
+        ) visible
+    </select>
+
+    <select id="dashboardByConfig" resultType="com.hmdm.persistence.mapper.DeviceMapper$DashboardCounts">
+        SELECT name, <include refid="dashboardBuckets"/>, count(*) AS total, 0::bigint AS enrolled, 0::bigint AS recent
+        FROM (
+            SELECT c.id, c.name, <include refid="reportStatus"/> AS status, ds.applicationsStatus AS app
+            FROM devices JOIN configurations c ON c.id = devices.configurationId AND c.customerId = devices.customerId
+            LEFT JOIN deviceStatuses ds ON ds.deviceId = devices.id
+            <include refid="dashboardScope"/>
+            AND devices.lastUpdate > 0
+        ) visible
+        GROUP BY id, name ORDER BY total DESC, id LIMIT 5
+    </select>
+
+    <select id="monthlyEnrollments" resultType="int">
+        WITH bounds AS (SELECT #{months,typeHandler=org.apache.ibatis.type.ArrayTypeHandler}::bigint[] AS starts),
+        counts AS (
+            SELECT width_bucket(devices.enrollTime, starts) AS month, count(*) AS n
+            FROM devices CROSS JOIN bounds
+            <include refid="dashboardScope"/>
+            AND devices.enrollTime >= starts[1] AND devices.enrollTime &lt; starts[13]
+            GROUP BY 1
+        )
+        SELECT coalesce(n, 0) FROM generate_series(1, 12) AS m(month)
+        LEFT JOIN counts USING (month) ORDER BY month
     </select>
 
     <select id="countAllDevicesForSummary" parameterType="DeviceSummaryRequest" resultType="long">

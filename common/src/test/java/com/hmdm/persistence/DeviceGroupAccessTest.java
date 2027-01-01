@@ -112,6 +112,60 @@ class DeviceGroupAccessTest {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "HMDM_TEST_PG_URL", matches = "jdbc:postgresql:.*")
+    void bulkChangesRespectScopeAndPublishOnlyCompletedTargets() throws Exception {
+        edit(true);
+        var config = new Configuration();
+        config.getTypeAliasRegistry().registerAliases("com.hmdm.persistence.domain");
+        config.addMapper(DeviceMapper.class);
+        try (var db = DriverManager.getConnection(System.getenv("HMDM_TEST_PG_URL"));
+             var session = new SqlSessionFactoryBuilder().build(config).openSession(db);
+             var sql = db.createStatement()) {
+            sql.execute("""
+                    CREATE TEMP TABLE devices(id int, customerId int, number text, oldNumber text, imei text,
+                        description text, lastUpdate bigint, configurationId int, info text, phone text,
+                        custom1 text, custom2 text, custom3 text);
+                    CREATE TEMP TABLE configurations(id int, name text);
+                    CREATE TEMP TABLE groups(id int, customerId int, name text);
+                    CREATE TEMP TABLE deviceGroups(deviceId int, groupId int);
+                    CREATE TEMP TABLE userDeviceGroupsAccess(userId int, groupId int);
+                    INSERT INTO devices(id,customerId,number) VALUES (1,10,'one'),(2,10,'two'),(3,20,'foreign');
+                    INSERT INTO groups VALUES (1,10,'one'),(2,10,'two'),(3,10,'three');
+                    INSERT INTO deviceGroups VALUES (1,1),(1,2),(2,2);
+                    INSERT INTO userDeviceGroupsAccess VALUES (42,1),(42,3);
+                    """);
+            var configs = mock(com.hmdm.persistence.mapper.ConfigurationMapper.class);
+            var owned = new com.hmdm.persistence.domain.Configuration();
+            owned.setCustomerId(10);
+            when(configs.getConfigurationById(5)).thenReturn(owned);
+            var events = mock(EventService.class);
+            var devices = new DeviceDAO(session.getMapper(DeviceMapper.class), configs, null, mock(Injector.class), events, 4);
+            var notified = new java.util.ArrayList<String>();
+            assertThrows(SecurityException.class, () -> devices.updateDeviceConfigurations(List.of(1,99,2), 5, false,
+                    d -> notified.add(d.getNumber())));
+            assertEquals(List.of("one"), notified);
+            verify(events).fireEvent(any());
+            verify(configs).getConfigurationById(5);
+            assertThrows(SecurityException.class, () -> devices.updateDeviceConfigurations(List.of(3), 5, false, d -> fail()));
+            assertThrows(SecurityException.class, () -> devices.updateDeviceConfigurations(List.of(1), 6, false, d -> fail()));
+            sql.execute("UPDATE devices SET lastUpdate = 42 WHERE id = 1");
+            assertNull(devices.updateDeviceConfigurations(List.of(1), 5, true, d -> fail()));
+            verifyNoMoreInteractions(events);
+            var group = List.of(new LookupItem(3, "three"));
+            assertNotNull(devices.changeDeviceGroups(1, group, true));
+            assertNull(devices.changeDeviceGroups(1, group, true));
+            assertNotNull(devices.changeDeviceGroups(1, List.of(new LookupItem(1, "one")), false));
+            assertThrows(SecurityException.class, () -> devices.changeDeviceGroups(1, List.of(new LookupItem(2, "two")), false));
+            assertEquals(Set.of(2,3), devices.getDeviceById(1).getGroups().stream().map(LookupItem::getId).collect(java.util.stream.Collectors.toSet()));
+            try (var result = sql.executeQuery("SELECT id FROM devices WHERE configurationId = 5")) {
+                assertTrue(result.next());
+                assertEquals(1, result.getInt(1));
+                assertFalse(result.next());
+            }
+        }
+    }
+
+    @Test
     void checksOnlyTheRequestedGroupForPluginTargets() {
         edit(true);
         var groups = new GroupDAO(mapper);
@@ -245,6 +299,10 @@ class DeviceGroupAccessTest {
             assertEquals(List.of(1), mapper.getPushTargetsForGroups(10, 42, new Integer[]{1, 2}, null, 0, 500)
                     .stream().map(Device::getId).toList());
             assertTrue(mapper.getPushTargetsForGroups(10, 43, new Integer[0], null, 0, 500).isEmpty());
+            assertEquals(List.of(1, 2), mapper.getPushTargetsForScopes(10, 43, new Integer[]{1, 2},
+                    new Integer[]{1, 2}, 0, 500).stream().map(Device::getId).toList());
+            assertEquals(List.of(1), mapper.getPushTargetsForScopes(10, 42, new Integer[]{2},
+                    new Integer[]{1, 2}, 0, 500).stream().map(Device::getId).toList());
             var visible = mapper.getPushTargets(10, 42, null, null, 0, 500);
             assertEquals(List.of(1), visible.stream().map(Device::getId).toList());
             assertEquals("old", visible.getFirst().getOldNumber());

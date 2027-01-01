@@ -13,6 +13,7 @@ import com.hmdm.rest.json.Response.ResponseStatus;
 import com.hmdm.rest.json.view.FileView;
 import com.hmdm.security.SecurityContext;
 import com.hmdm.util.FileUtil;
+import org.apache.ibatis.exceptions.PersistenceException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -97,6 +98,46 @@ class FilesRemovalTest {
             assertFalse(Files.exists(original));
             assertFalse(Files.exists(upload));
         } finally {
+            Files.deleteIfExists(upload);
+        }
+    }
+
+    @Test
+    void failedReferenceLookupKeepsOldContentWithoutFailingCommittedReplacement() throws Exception {
+        var original = Files.writeString(root.resolve("original"), "old");
+        when(files.getById(1)).thenReturn(stored("original"));
+        when(files.getAll()).thenThrow(new PersistenceException());
+        var upload = Files.writeString(FileUtil.createTempFile("upload").toPath(), "new");
+        var replacement = stored("renamed");
+        replacement.setTmpPath(upload.toString());
+        try {
+            assertEquals(ResponseStatus.OK, resource.updateFile(replacement).getStatus());
+            assertEquals("old", Files.readString(original));
+            assertEquals("new", Files.readString(root.resolve("renamed")));
+            assertFalse(Files.exists(upload));
+        } finally {
+            Files.deleteIfExists(upload);
+        }
+    }
+
+    @Test
+    void failedTempCleanupDoesNotReportCommittedReplacementAsFailed() throws Exception {
+        var original = Files.writeString(root.resolve("original"), "old");
+        when(files.getById(1)).thenReturn(stored("original"));
+        var upload = Files.writeString(FileUtil.createTempFile("upload").toPath(), "new");
+        var replacement = stored("original");
+        replacement.setTmpPath(upload.toString());
+        doAnswer(call -> {
+            Files.delete(upload);
+            Files.createDirectory(upload);
+            Files.createFile(upload.resolve("busy"));
+            return null;
+        }).when(files).update(replacement);
+        try {
+            assertEquals(ResponseStatus.OK, resource.updateFile(replacement).getStatus());
+            assertEquals("new", Files.readString(original));
+        } finally {
+            if (Files.isDirectory(upload)) Files.deleteIfExists(upload.resolve("busy"));
             Files.deleteIfExists(upload);
         }
     }

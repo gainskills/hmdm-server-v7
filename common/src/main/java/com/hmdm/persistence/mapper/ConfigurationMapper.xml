@@ -89,6 +89,42 @@
             UPDATE SET skipVersionCheck = EXCLUDED.skipVersionCheck
     </insert>
 
+    <resultMap id="devicePageConfiguration" type="Configuration" autoMapping="true">
+        <id property="id" column="id"/>
+        <collection property="applications" ofType="Application" columnPrefix="app_" notNullColumn="id" autoMapping="true">
+            <!-- The selected version can differ from the latest version of the same app. -->
+            <id column="versionId" javaType="int"/>
+        </collection>
+    </resultMap>
+
+    <!-- Release the previous export batch from the MyBatis transaction cache. -->
+    <select id="devicePageConfigurations" resultMap="devicePageConfiguration" flushCache="true">
+        SELECT c.id, c.name, c.permissive,
+               CASE WHEN c.mainAppId > 0 AND c.eventReceivingComponent != '' THEN c.qrCodeKey END AS qrCodeKey,
+               c.mainAppId, c.eventReceivingComponent, apps.*
+        FROM configurations c
+        LEFT JOIN LATERAL (
+            SELECT a.id AS app_id, a.name AS app_name, a.pkg AS app_pkg, a.type AS app_type,
+                   v.id AS app_versionId, v.version AS app_version, v.url AS app_url,
+                   v.urlArm64 AS app_urlArm64, v.urlArmeabi AS app_urlArmeabi,
+                   ca.id IS NOT NULL AS app_selected, ca.action AS app_action, cap.skipVersionCheck AS app_skipVersion
+            FROM applications a
+            JOIN customers owner ON owner.id = a.customerId
+            JOIN applicationVersions latest ON latest.id = a.latestVersion AND latest.applicationId = a.id
+            JOIN applicationVersions v ON v.applicationId = a.id
+            LEFT JOIN configurationApplications ca ON ca.configurationId = c.id AND ca.applicationVersionId = v.id
+            LEFT JOIN configurationApplicationParameters cap ON cap.configurationId = c.id AND cap.applicationId = a.id
+            WHERE a.type = 'app' AND (v.id = a.latestVersion OR ca.id IS NOT NULL)
+              AND (a.customerId = #{customerId} OR owner.master AND NOT EXISTS (
+                  SELECT 1 FROM applications localApp
+                  JOIN applicationVersions localVersion ON localVersion.applicationId = localApp.id
+                  WHERE localApp.customerId = #{customerId} AND localApp.pkg = a.pkg AND localVersion.version = v.version
+              ))
+        ) apps ON TRUE
+        WHERE c.customerId = #{customerId} AND c.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
+        ORDER BY c.id, LOWER(apps.app_name), apps.app_id, apps.app_versionId
+    </select>
+
     <select id="getConfigurationApplications" resultType="Application">
         WITH configurationApplications AS (
             SELECT * FROM configurationApplications WHERE configurationId = #{id}

@@ -9,6 +9,8 @@ import com.hmdm.persistence.domain.DeviceSearchRequest;
 import com.hmdm.persistence.domain.User;
 import com.hmdm.persistence.domain.UserRole;
 import com.hmdm.persistence.domain.UserRolePermission;
+import com.hmdm.rest.json.DeviceGroupBulkRequest;
+import com.hmdm.rest.json.LookupItem;
 import com.hmdm.rest.json.PushRequest;
 import com.hmdm.rest.json.Response.ResponseStatus;
 import com.hmdm.security.SecurityContext;
@@ -44,10 +46,39 @@ class DeviceTargetTest {
         verifyNoInteractions(devices);
     }
 
-    private void initPushUser() {
+    @Test void bulkGroupsRequireAnExplicitActionBeforeChangingAnyDevice() {
+        initUser("edit_devices");
+        try {
+            var push = mock(PushService.class);
+            var resource = new DeviceResource(devices, null, push, null, null, null);
+            var request = new DeviceGroupBulkRequest();
+            assertEquals(ResponseStatus.ERROR, resource.updateDeviceGroupBulk(null).getStatus());
+            assertEquals(ResponseStatus.ERROR, resource.updateDeviceGroupBulk(request).getStatus());
+            request.setIds(List.of(42));
+            request.setGroups(List.of(new LookupItem(7, "fleet")));
+            for (String action : new String[]{null, "", "typo"}) {
+                request.setAction(action);
+                assertEquals(ResponseStatus.ERROR, resource.updateDeviceGroupBulk(request).getStatus());
+            }
+            verifyNoInteractions(devices, push);
+            for (String action : List.of("set", "remove")) {
+                request.setAction(action);
+                assertEquals(ResponseStatus.OK, resource.updateDeviceGroupBulk(request).getStatus());
+                verify(devices).changeDeviceGroups(42, request.getGroups(), action.equals("set"));
+            }
+            when(devices.changeDeviceGroups(42, request.getGroups(), false))
+                    .thenThrow(com.hmdm.security.SecurityException.onCustomerDataAccessViolation(42, "device"));
+            assertEquals("error.permission.denied", resource.updateDeviceGroupBulk(request).getMessage());
+            verifyNoInteractions(push);
+        } finally {
+            SecurityContext.release();
+        }
+    }
+
+    private void initUser(String permissionName) {
         var user = new User();
         var permission = new UserRolePermission();
-        permission.setName("push_api");
+        permission.setName(permissionName);
         var role = new UserRole();
         role.setPermissions(List.of(permission));
         user.setUserRole(role);
@@ -55,7 +86,7 @@ class DeviceTargetTest {
     }
 
     @Test void overlappingGroupsAndExplicitNumbersSendOncePerDevice() {
-        initPushUser();
+        initUser("push_api");
         try {
             var target = new Device();
             target.setId(42);
@@ -82,7 +113,7 @@ class DeviceTargetTest {
     }
 
     @Test void broadcastUsesScopedPagesAndPreloadedDevices() {
-        initPushUser();
+        initUser("push_api");
         try {
             var target = new Device();
             target.setId(42);

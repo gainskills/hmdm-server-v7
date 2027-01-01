@@ -189,7 +189,8 @@ public class DeviceView {
         return device.getLauncherPkg();
     }
 
-    @Schema(description = "A color coding the current status of the device", allowableValues = "green,red,yellow,brown,grey")
+    @Schema(description = "Last report: green under 45 minutes, yellow from 45 to under 120 minutes, red thereafter, gray if never reported",
+            allowableValues = {"green", "yellow", "red", "gray"})
     public String getStatusCode() {
         return device.getStatusCode();
     }

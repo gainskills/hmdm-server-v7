@@ -30,6 +30,7 @@ import com.hmdm.rest.json.ApplicationVersionConfigurationLink;
 import com.hmdm.rest.json.LookupItem;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.SelectKey;
@@ -495,9 +496,13 @@ public interface ApplicationMapper {
             "                                 INNER JOIN applications apps2 ON apps2.id = av.applicationId " +
             "                                 WHERE av.id = configurations.mainAppId)" +
             ") " +
-            "WHERE configurations.id = #{configurationId} " +
+            "WHERE configurations.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler}) " +
             "AND NOT configurations.mainAppId IS NULL")
-    int recheckConfigurationMainApplication(@Param("configurationId") Integer configurationId);
+    int recheckMainApplicationsByConfigurationIds(@Param("ids") Integer[] ids);
+
+    default int recheckConfigurationMainApplication(Integer configurationId) {
+        return recheckMainApplicationsByConfigurationIds(new Integer[]{configurationId});
+    }
 
     @Update("UPDATE configurations " +
             "SET contentAppId = (" +
@@ -527,9 +532,13 @@ public interface ApplicationMapper {
                     WHERE ca.configurationId = c.id AND ca.action = 1
                 ) AS id) replacement
             )
-            WHERE c.id = #{configurationId} AND c.contentAppId IS NOT NULL
+            WHERE c.id = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler}) AND c.contentAppId IS NOT NULL
             """)
-    int recheckConfigurationContentApplication(@Param("configurationId") Integer configurationId);
+    int recheckContentApplicationsByConfigurationIds(@Param("ids") Integer[] ids);
+
+    default int recheckConfigurationContentApplication(Integer configurationId) {
+        return recheckContentApplicationsByConfigurationIds(new Integer[]{configurationId});
+    }
 
     @Update("UPDATE configurations " +
             "SET kioskMode = false " +
@@ -714,6 +723,27 @@ public interface ApplicationMapper {
     int countAccessibleConfigurations(@Param("customerId") int customerId,
                                       @Param("userId") int userId,
                                       @Param("ids") Integer[] ids);
+
+    // Lock parents before reading links, including first assignments and omitted version removals.
+    @Select(ConfigurationMapper.ACCESSIBLE_CONFIGURATIONS + " AND (" + ConfigurationMapper.REQUESTED_IDS + " " + """
+            OR EXISTS (SELECT 1 FROM configurationApplications ca
+                       WHERE ca.configurationId = c.id AND ca.applicationVersionId = #{versionId}))
+            ORDER BY c.id FOR NO KEY UPDATE OF c
+            """)
+    List<Integer> lockAssignmentConfigurations(@Param("customerId") int customerId, @Param("userId") int userId,
+                                               @Param("ids") Integer[] ids, @Param("versionId") Integer versionId);
+
+    @Select("SELECT id FROM applicationVersions WHERE id = #{versionId} AND applicationId = #{appId} FOR NO KEY UPDATE")
+    Integer lockAssignmentVersion(@Param("appId") int appId, @Param("versionId") int versionId);
+
+    @Select(value = """
+            DELETE FROM configurationApplications WHERE applicationVersionId = #{versionId}
+              AND configurationId = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
+            RETURNING configurationId, action
+            """, affectData = true)
+    @Options(flushCache = Options.FlushCachePolicy.TRUE, useCache = false)
+    List<ApplicationVersionConfigurationLink> deleteLockedVersionLinks(@Param("versionId") int versionId,
+                                                                       @Param("ids") Integer[] ids);
 
     @Select("SELECT COUNT(*) FROM applications a " +
             "INNER JOIN customers c ON c.id = a.customerId " +

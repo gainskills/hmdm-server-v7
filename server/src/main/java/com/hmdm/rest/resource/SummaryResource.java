@@ -22,13 +22,9 @@
 package com.hmdm.rest.resource;
 
 import com.hmdm.persistence.DeviceDAO;
-import com.hmdm.persistence.domain.DeviceSummaryRequest;
-import com.hmdm.persistence.domain.SummaryConfigItem;
-import com.hmdm.persistence.domain.User;
+import com.hmdm.persistence.mapper.DeviceMapper.DashboardCounts;
 import com.hmdm.rest.json.Response;
 import com.hmdm.rest.json.SummaryResponse;
-import com.hmdm.security.SecurityContext;
-import com.hmdm.service.DeviceApplicationsStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -42,9 +38,6 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
-import java.util.Calendar;
-import java.util.LinkedList;
-import java.util.List;
 
 @Tag(name = "Summary")
 @SecurityRequirement(name = "Bearer Token")
@@ -84,88 +77,27 @@ public class SummaryResource {
 
         // Check before reading counts so a job finishing mid-query still triggers a fresh snapshot.
         summaryResponse.setStatusRefreshPending(deviceDAO.isStatusRefreshPending());
-        summaryResponse.setInstallSummary(deviceDAO.getInstallSummary());
-        if (summaryResponse.getInstallSummary() == null) {
-            log.error("Failed to get installation statistics!");
-            return Response.INTERNAL_ERROR();
-        }
-
-        summaryResponse.setStatusSummary(deviceDAO.getStatusSummary());
-        if (summaryResponse.getStatusSummary() == null) {
+        var dashboard = deviceDAO.getDashboard();
+        if (dashboard == null) {
             log.error("Failed to get device status statistics!");
             return Response.INTERNAL_ERROR();
         }
 
-        User currentUser = SecurityContext.get().getCurrentUser().orElse(null);
-        summaryResponse.setDevicesTotal(deviceDAO.getTotalDevicesCount(currentUser, null, null, null, null, null, null));
-        summaryResponse.setDevicesEnrolled(deviceDAO.countEnrolled(0l));
-        summaryResponse.setDevicesEnrolledLastMonth(deviceDAO.countEnrolled(
-                System.currentTimeMillis() - 30 * 86400 * 1000l));
+        summaryResponse.setInstallSummary(dashboard.installSummary());
+        summaryResponse.setStatusSummary(dashboard.statusSummary());
+        summaryResponse.setDevicesTotal(dashboard.counts().total());
+        summaryResponse.setDevicesEnrolled(dashboard.counts().enrolled());
+        summaryResponse.setDevicesEnrolledLastMonth(dashboard.counts().recent());
+        summaryResponse.setDevicesEnrolledMonthly(dashboard.monthly());
 
-        // Top 5 configs by devices
-        DeviceSummaryRequest condition = new DeviceSummaryRequest();
-        condition.setMinOnlineTime(0l);
-        List<SummaryConfigItem> topConfigs = deviceDAO.getSummaryByConfig(condition, null);
-
-        summaryResponse.setTopConfigs(new LinkedList<>());
-        for (SummaryConfigItem summaryConfigItem : topConfigs) {
-            summaryResponse.getTopConfigs().add(summaryConfigItem.getName());
-        };
-
-        // Offline devices (> 4 hours since last update; 1-4 hours are Idle)
-        long now = System.currentTimeMillis();
-        condition.setMaxOnlineTime(now - 3600*4000l);
-        List<SummaryConfigItem> offline = deviceDAO.getSummaryByConfig(condition, topConfigs);
-        summaryResponse.setStatusOfflineByConfig(new LinkedList<>());
-        for (SummaryConfigItem item : offline) {
-            summaryResponse.getStatusOfflineByConfig().add(item.getCounter());
-        }
-
-        // Idle devices
-        condition.setMinOnlineTime(now - 3600*4000l);
-        condition.setMaxOnlineTime(now - 3600*1000l);
-        List<SummaryConfigItem> idle = deviceDAO.getSummaryByConfig(condition, topConfigs);
-        summaryResponse.setStatusIdleByConfig(new LinkedList<>());
-        for (SummaryConfigItem item : idle) {
-            summaryResponse.getStatusIdleByConfig().add(item.getCounter());
-        }
-
-        // Online devices
-        condition.setMinOnlineTime(now - 3600*1000l);
-        condition.setMaxOnlineTime(null);
-        List<SummaryConfigItem> online = deviceDAO.getSummaryByConfig(condition, topConfigs);
-        summaryResponse.setStatusOnlineByConfig(new LinkedList<>());
-        for (SummaryConfigItem item : online) {
-            summaryResponse.getStatusOnlineByConfig().add(item.getCounter());
-        }
-
-        // Application status: failed
-        condition.setMinOnlineTime(0l);
-        condition.setMaxOnlineTime(null);
-        condition.setAppStatus(DeviceApplicationsStatus.FAILURE);
-        List<SummaryConfigItem> failed = deviceDAO.getSummaryByConfig(condition, topConfigs);
-        summaryResponse.setAppFailureByConfig(new LinkedList<>());
-        for (SummaryConfigItem item : failed) {
-            summaryResponse.getAppFailureByConfig().add(item.getCounter());
-        }
-
-        // Application status: mismatch
-        condition.setAppStatus(DeviceApplicationsStatus.VERSION_MISMATCH);
-        List<SummaryConfigItem> mismatch = deviceDAO.getSummaryByConfig(condition, topConfigs);
-        summaryResponse.setAppMismatchByConfig(new LinkedList<>());
-        for (SummaryConfigItem item : mismatch) {
-            summaryResponse.getAppMismatchByConfig().add(item.getCounter());
-        }
-
-        // Application status: success
-        condition.setAppStatus(DeviceApplicationsStatus.SUCCESS);
-        List<SummaryConfigItem> success = deviceDAO.getSummaryByConfig(condition, topConfigs);
-        summaryResponse.setAppSuccessByConfig(new LinkedList<>());
-        for (SummaryConfigItem item : success) {
-            summaryResponse.getAppSuccessByConfig().add(item.getCounter());
-        }
-
-        summaryResponse.setDevicesEnrolledMonthly(deviceDAO.getDevicesEnrolledMonthly());
+        var configs = dashboard.configurations();
+        summaryResponse.setTopConfigs(configs.stream().map(DashboardCounts::name).toList());
+        summaryResponse.setStatusOfflineByConfig(configs.stream().map(DashboardCounts::offline).toList());
+        summaryResponse.setStatusIdleByConfig(configs.stream().map(DashboardCounts::idle).toList());
+        summaryResponse.setStatusOnlineByConfig(configs.stream().map(DashboardCounts::online).toList());
+        summaryResponse.setAppFailureByConfig(configs.stream().map(DashboardCounts::failure).toList());
+        summaryResponse.setAppMismatchByConfig(configs.stream().map(DashboardCounts::mismatch).toList());
+        summaryResponse.setAppSuccessByConfig(configs.stream().map(DashboardCounts::success).toList());
 
         return Response.OK(summaryResponse);
     }

@@ -28,6 +28,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.io.TempDir;
 import com.hmdm.event.EventService;
 import com.hmdm.persistence.domain.Application;
@@ -35,8 +38,10 @@ import com.hmdm.persistence.domain.ApplicationVersion;
 import com.hmdm.persistence.domain.Customer;
 import com.hmdm.persistence.domain.User;
 import com.hmdm.persistence.mapper.ApplicationMapper;
+import com.hmdm.rest.json.APKFileDetails;
 import com.hmdm.security.SecurityContext;
 import com.hmdm.util.APKFileAnalyzer;
+import com.hmdm.util.FileUtil;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -105,6 +110,88 @@ public class ApplicationDAOTests {
         u.setUserRole(new com.hmdm.persistence.domain.UserRole());
         u.setCustomerId(CUSTOMER_ID);
         return u;
+    }
+
+    private Path prepareApkReplacement(Path root) throws Exception {
+        dao = new ApplicationDAO(mapper, customerDAO, root.toString(), "http://test", "http://trusted", apkFileAnalyzer, eventService);
+        var app = stubApp();
+        app.setPkg("launcher");
+        when(mapper.findById(APP_ID)).thenReturn(app);
+        var customer = new Customer();
+        customer.setFilesDir("tenant");
+        when(customerDAO.findById(CUSTOMER_ID)).thenReturn(customer);
+        var details = new APKFileDetails();
+        details.setPkg("launcher");
+        details.setVersion("1.0");
+        when(apkFileAnalyzer.analyzeFile(any())).thenReturn(details);
+        when(mapper.getDuplicateVersionForApp(APP_ID, -1, "1.0")).thenReturn(VERSION_ID);
+        when(mapper.findVersionById(VERSION_ID)).thenReturn(stubVersion());
+        Path dir = Files.createDirectory(root.resolve("tenant"));
+        return Files.writeString(dir.resolve("launcher.apk"), "original");
+    }
+
+    @Test
+    void failedUploadCannotRollBackConcurrentReplacement(@TempDir Path root) throws Exception {
+        Path apk = prepareApkReplacement(root);
+        Path first = FileUtil.createTempFile("launcher.apk").toPath();
+        Path second = FileUtil.createTempFile("launcher.apk").toPath();
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var failing = new ApplicationVersion();
+            failing.setApplicationId(APP_ID);
+            failing.setFilePath(Files.writeString(first, "failed").toString());
+            var succeeding = new ApplicationVersion();
+            succeeding.setApplicationId(APP_ID);
+            succeeding.setFilePath(Files.writeString(second, "committed").toString());
+            var firstUpdating = new CountDownLatch(1);
+            var secondCommitted = new CountDownLatch(1);
+            Mockito.doAnswer(call -> {
+                if (call.getArgument(0) == failing) {
+                    firstUpdating.countDown();
+                    // Without serialization the second upload finishes before this rollback.
+                    secondCommitted.await(1, TimeUnit.SECONDS);
+                    throw new DAOException("update failed");
+                }
+                return null;
+            }).when(mapper).updateApplicationVersion(any());
+            var rollback = executor.submit(() -> SecurityContext.callAs(stubUser(), () ->
+                    assertThrows(DAOException.class, () -> dao.insertApplicationVersion(failing))));
+            assertTrue(firstUpdating.await(5, TimeUnit.SECONDS));
+            assertEquals(VERSION_ID, dao.insertApplicationVersion(succeeding));
+            secondCommitted.countDown();
+            rollback.get(5, TimeUnit.SECONDS);
+            assertEquals("committed", Files.readString(apk));
+        } finally {
+            Files.deleteIfExists(first);
+            Files.deleteIfExists(second);
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void apkReplacementKeepsOnlyTheCommittedContent(boolean failUpdate, @TempDir Path root) throws Exception {
+        Path apk = prepareApkReplacement(root);
+        Path upload = FileUtil.createTempFile("launcher.apk").toPath();
+        try {
+            Files.writeString(upload, "replacement");
+            var version = new ApplicationVersion();
+            version.setApplicationId(APP_ID);
+            version.setFilePath(upload.toString());
+            if (failUpdate) {
+                var failure = new DAOException("update failed");
+                Mockito.doThrow(failure).when(mapper).updateApplicationVersion(version);
+                assertEquals(failure, assertThrows(DAOException.class, () -> dao.insertApplicationVersion(version)));
+                assertEquals("original", Files.readString(apk));
+            } else {
+                assertEquals(VERSION_ID, dao.insertApplicationVersion(version));
+                assertEquals("http://test/files/tenant/launcher.apk", version.getUrl());
+                assertEquals("replacement", Files.readString(apk));
+            }
+            try (var files = Files.list(apk.getParent())) {
+                assertEquals(List.of(apk), files.toList());
+            }
+        } finally {
+            Files.deleteIfExists(upload);
+        }
     }
 
     @Test

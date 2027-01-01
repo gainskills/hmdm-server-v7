@@ -2,6 +2,8 @@ package com.hmdm.persistence;
 
 import com.google.inject.Injector;
 import com.hmdm.event.EventService;
+import com.hmdm.persistence.domain.DeviceListSortBy;
+import com.hmdm.persistence.domain.DeviceSearchRequest;
 import com.hmdm.persistence.domain.DeviceSummaryRequest;
 import com.hmdm.persistence.domain.SummaryConfigItem;
 import com.hmdm.persistence.domain.User;
@@ -51,25 +53,113 @@ class DeviceSummaryAndStatusTest {
     }
 
     @Test
-    void onlineSummaryUsesFourHourThresholdForRedOfflineBucket() {
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "HMDM_TEST_PG_URL", matches = "jdbc:postgresql:.*")
+    void groupSortPagesEachDeviceOnceByFirstVisibleGroup() throws Exception {
+        var config = new org.apache.ibatis.session.Configuration();
+        config.getTypeAliasRegistry().registerAliases("com.hmdm.persistence.domain");
+        config.addMapper(DeviceMapper.class);
+        try (var db = java.sql.DriverManager.getConnection(System.getenv("HMDM_TEST_PG_URL"));
+             var session = new org.apache.ibatis.session.SqlSessionFactoryBuilder().build(config).openSession(db);
+             var sql = db.createStatement()) {
+            db.setAutoCommit(false);
+            sql.execute("""
+                    CREATE SCHEMA group_sort_test;
+                    SET LOCAL search_path = group_sort_test;
+                    CREATE FUNCTION mdm_resolve_device_property(text,text) RETURNS text LANGUAGE sql AS 'SELECT $1';
+                    CREATE FUNCTION mdm_device_permissions_index(text) RETURNS int LANGUAGE sql AS 'SELECT 0';
+                    CREATE FUNCTION mdm_device_launcher_version(text,text) RETURNS text LANGUAGE sql AS 'SELECT $1';
+                    CREATE TEMP TABLE devices(id int, customerId int, number text, configurationId int, lastUpdate bigint,
+                        enrollTime bigint, description text, info text, infojson jsonb, imei text, phone text, publicIp text,
+                        custom1 text, custom2 text, custom3 text, oldNumber text, fastSearch text);
+                    CREATE TEMP TABLE configurations(id int, name text, mainAppId int);
+                    CREATE TEMP TABLE applicationVersions(id int, applicationId int, version text);
+                    CREATE TEMP TABLE applications(id int, pkg text);
+                    CREATE TEMP TABLE configurationApplicationParameters(configurationId int, applicationId int, skipVersionCheck boolean);
+                    CREATE TEMP TABLE users(id int, allDevicesAvailable boolean);
+                    CREATE TEMP TABLE deviceStatuses(deviceId int, applicationsStatus text, configFilesStatus text);
+                    CREATE TEMP TABLE groups(id int, customerId int, name text);
+                    CREATE TEMP TABLE deviceGroups(deviceId int, groupId int);
+                    CREATE TEMP TABLE userDeviceGroupsAccess(id int, userId int, groupId int);
+                    INSERT INTO users VALUES (7,true),(8,false);
+                    INSERT INTO groups VALUES (1,1,'Alpha'),(2,1,'Beta'),(3,1,'Zulu');
+                    INSERT INTO userDeviceGroupsAccess VALUES (1,8,2),(2,8,3);
+                    INSERT INTO devices(id,customerId,number) VALUES (1,1,'one'),(2,1,'two');
+                    INSERT INTO deviceGroups VALUES (1,1),(1,3),(2,2);
+                    """);
+            var mapper = session.getMapper(DeviceMapper.class);
+            var request = new DeviceSearchRequest();
+            request.setCustomerId(1);
+            request.setPageSize(1);
+            request.setSortBy(DeviceListSortBy.GROUP);
+            for (int user : List.of(7, 8)) {
+                request.setUserId(user);
+                for (String direction : List.of("asc", "desc")) {
+                    request.setSortDir(direction);
+                    assertEquals(2L, mapper.countAllDevices(request));
+                    var expected = (user == 7) == direction.equals("asc") ? List.of(1, 2) : List.of(2, 1);
+                    for (int page = 1; page <= 2; page++) {
+                        request.setPageNum(page);
+                        assertEquals(expected.get(page - 1), mapper.getAllDevices(request).getFirst().getId());
+                    }
+                    request.setPageNum(3);
+                    assertTrue(mapper.getAllDevices(request).isEmpty(), "Duplicate device on page 3");
+                    try (var cursor = mapper.exportDevices(request)) {
+                        var ids = new java.util.ArrayList<Integer>();
+                        for (var device : cursor) {
+                            ids.add(device.getId());
+                            if (device.getId() == 1) assertEquals(2, device.getGroups().size());
+                        }
+                        assertEquals(expected, ids);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "HMDM_TEST_PG_URL", matches = "jdbc:postgresql:.*")
+    void dashboardCountsEachVisibleReportOnceAtBothThresholds() throws Exception {
         initUser();
-        DeviceMapper mapper = mock(DeviceMapper.class);
-        long[] capturedMaxOnline = new long[3];
-        int[] idx = {0};
-        when(mapper.countAllDevicesForSummary(any(DeviceSummaryRequest.class))).thenAnswer(inv -> {
-            DeviceSummaryRequest req = inv.getArgument(0);
-            capturedMaxOnline[idx[0]++] = req.getMaxOnlineTime() != null ? req.getMaxOnlineTime() : -1L;
-            return 1L;
-        });
-
-        DeviceDAO dao = newDeviceDAO(mapper);
-        List<ChartItem> summary = dao.getStatusSummary();
-
-        assertEquals(3, summary.size());
-        assertEquals("red", summary.get(2).getStringAttr());
-        // Yellow maxOnlineTime is ~1h ago; Red maxOnlineTime must be ~4h ago (3 hours earlier than yellow's max)
-        long diffMs = capturedMaxOnline[1] - capturedMaxOnline[2];
-        assertEquals(3L * 3600L * 1000L, diffMs);
+        var config = new org.apache.ibatis.session.Configuration();
+        config.getTypeAliasRegistry().registerAliases("com.hmdm.persistence.domain");
+        config.addMapper(DeviceMapper.class);
+        try (var db = java.sql.DriverManager.getConnection(System.getenv("HMDM_TEST_PG_URL"));
+             var session = new org.apache.ibatis.session.SqlSessionFactoryBuilder().build(config).openSession(db);
+             var sql = db.createStatement()) {
+            db.setAutoCommit(false);
+            sql.execute("""
+                    CREATE TEMP TABLE devices(id int, customerId int, configurationId int, lastUpdate bigint, enrollTime bigint);
+                    CREATE TEMP TABLE configurations(id int PRIMARY KEY, customerId int, name text);
+                    CREATE TEMP TABLE users(id int, customerId int, allDevicesAvailable boolean);
+                    CREATE TEMP TABLE deviceStatuses(deviceId int PRIMARY KEY, applicationsStatus text);
+                    CREATE TEMP TABLE groups(id int, customerId int);
+                    CREATE TEMP TABLE deviceGroups(deviceId int, groupId int);
+                    CREATE TEMP TABLE userDeviceGroupsAccess(id int, userId int, groupId int);
+                    INSERT INTO users VALUES (7,1,false);
+                    INSERT INTO groups VALUES (1,1),(2,1);
+                    INSERT INTO userDeviceGroupsAccess VALUES (1,7,1),(2,7,2);
+                    INSERT INTO configurations VALUES (10,1,'Fleet'),(20,2,'Other');
+                    INSERT INTO deviceGroups VALUES (1,1),(1,2),(2,1),(3,1),(4,1),(5,1),(6,1);
+                    INSERT INTO devices SELECT id,1,10,floor(extract(epoch from now())*1000)::bigint - age,
+                        floor(extract(epoch from now())*1000)::bigint FROM (VALUES
+                        (1,2699999),(2,2700000),(3,7199999),(4,7200000)) t(id,age);
+                    INSERT INTO devices VALUES (5,1,10,0,NULL),(6,2,20,1,1),(7,1,10,1,1);
+                    INSERT INTO deviceStatuses VALUES (1,'SUCCESS'),(2,'FAILURE'),(3,'VERSION_MISMATCH');
+                    """);
+            var dao = newDeviceDAO(session.getMapper(DeviceMapper.class));
+            var dashboard = dao.getDashboard();
+            var status = dashboard.statusSummary();
+            assertEquals(List.of("green", "yellow", "red"), status.stream().map(ChartItem::getStringAttr).toList());
+            assertEquals(List.of(1, 2, 1), status.stream().map(ChartItem::getNumber).toList());
+            assertEquals(5, dashboard.counts().total());
+            assertEquals(4, dashboard.counts().enrolled());
+            assertEquals(List.of(1, 1, 1), dashboard.installSummary().stream().map(ChartItem::getNumber).toList());
+            assertEquals(List.of(new DeviceMapper.DashboardCounts("Fleet", 1, 2, 1, 1, 1, 1, 4, 0, 0)),
+                    dashboard.configurations());
+            assertEquals(4, dashboard.monthly().getLast().getNumber());
+            assertEquals(4, dashboard.monthly().stream().mapToInt(ChartItem::getNumber).sum());
+            assertEquals(1L, session.getMapper(DeviceMapper.class).countOnlineDevices());
+        }
     }
 
     @Test
@@ -109,16 +199,17 @@ class DeviceSummaryAndStatusTest {
     void devicesEnrolledMonthlyAlignsToFirstDayOfMonthAtMidnight() {
         initUser();
         DeviceMapper mapper = mock(DeviceMapper.class);
-        ArgumentCaptor<DeviceSummaryRequest> captor = ArgumentCaptor.forClass(DeviceSummaryRequest.class);
-        when(mapper.countAllDevicesForSummary(captor.capture())).thenReturn(0L);
+        ArgumentCaptor<Long[]> captor = ArgumentCaptor.forClass(Long[].class);
+        when(mapper.monthlyEnrollments(eq(7), eq(1), captor.capture())).thenReturn(Collections.nCopies(12, 0));
 
         DeviceDAO dao = newDeviceDAO(mapper);
         List<ChartItem> monthly = dao.getDevicesEnrolledMonthly();
 
         assertEquals(12, monthly.size());
-        DeviceSummaryRequest first = captor.getAllValues().get(0);
+        verify(mapper).monthlyEnrollments(eq(7), eq(1), any());
+        assertEquals(13, captor.getValue().length);
         Calendar cal = Calendar.getInstance();
-        cal.setTimeInMillis(first.getMinEnrollTime());
+        cal.setTimeInMillis(captor.getValue()[0]);
         assertEquals(1, cal.get(Calendar.DAY_OF_MONTH));
         assertEquals(0, cal.get(Calendar.HOUR_OF_DAY));
         assertEquals(0, cal.get(Calendar.MINUTE));

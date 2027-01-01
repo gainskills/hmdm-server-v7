@@ -23,9 +23,11 @@ import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 public class FileCheckTask implements Runnable {
+    private static final Pattern REPLACEMENT_FILE = Pattern.compile("\\.(upload|previous)-[0-9]+\\.tmp");
     private final UnsecureDAO unsecureDAO;
     private final String filesDirectory;
 
@@ -78,8 +80,9 @@ public class FileCheckTask implements Runnable {
     }
 
     private void checkFile(Path file) {
-        if (file.getFileName().toString().endsWith(".apk") || file.getFileName().toString().endsWith(".xapk")) {
-            // For simplicity, do not process APK files as we presume they're always added as applications
+        String name = file.getFileName().toString();
+        // APKs and transient replacement files are managed by their upload handlers.
+        if (name.endsWith(".apk") || name.endsWith(".xapk") || REPLACEMENT_FILE.matcher(name).matches()) {
             return;
         }
 

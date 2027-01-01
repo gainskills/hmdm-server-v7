@@ -42,6 +42,7 @@ import com.hmdm.rest.json.view.FileView;
 import com.hmdm.util.APKFileAnalyzer;
 import com.hmdm.util.StringUtil;
 import org.apache.commons.io.FileUtils;
+import org.apache.ibatis.exceptions.PersistenceException;
 import org.glassfish.jersey.media.multipart.ContentDisposition;
 import org.glassfish.jersey.media.multipart.FormDataContentDisposition;
 import org.glassfish.jersey.media.multipart.FormDataParam;
@@ -366,7 +367,7 @@ public class FilesResource {
                         Files.move(backup, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
                         throw e;
                     }
-                    Files.delete(backup);
+                    cleanupReplacementFile(backup, stored.getId());
                 } else {
                     Files.move(staged, target);
                     try {
@@ -375,18 +376,33 @@ public class FilesResource {
                         Files.deleteIfExists(target);
                         throw e;
                     }
-                    if (!samePath) deleteUnreferencedFile(customer, original);
+                    if (!samePath) {
+                        try {
+                            deleteUnreferencedFile(customer, original);
+                        } catch (IOException | PersistenceException e) {
+                            logger.warn("File {} updated; could not remove previous content ({})",
+                                    stored.getId(), e.getClass().getSimpleName());
+                        }
+                    }
                 }
             } finally {
-                Files.deleteIfExists(staged);
+                cleanupReplacementFile(staged, stored.getId());
             }
-            Files.deleteIfExists(new File(upload).toPath());
+            cleanupReplacementFile(new File(upload).toPath(), stored.getId());
             return Response.OK();
         } catch (java.nio.file.FileAlreadyExistsException e) {
             return Response.FILE_EXISTS();
         } catch (IOException e) {
             logger.error("Could not replace uploaded file {}", stored.getId(), e);
             return Response.ERROR("error.file.save");
+        }
+    }
+
+    private static void cleanupReplacementFile(java.nio.file.Path path, int fileId) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException e) {
+            logger.warn("Could not remove temporary replacement file for file {}", fileId, e);
         }
     }
 

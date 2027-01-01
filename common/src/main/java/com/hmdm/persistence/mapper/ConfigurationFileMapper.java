@@ -56,6 +56,17 @@ public interface ConfigurationFileMapper {
             "WHERE configurationId = #{configurationId} ORDER BY id")
     List<ConfigurationFile> getConfigurationFiles(@Param("configurationId") int configurationId);
 
+    @Select("""
+            SELECT cf.configurationId, cf.remove, f.uploadTime AS lastUpdate,
+                   COALESCE(cf.devicePath, f.devicePath) AS devicePath
+            FROM configurationFiles cf
+            JOIN configurations c ON c.id = cf.configurationId AND c.customerId = #{customerId}
+            LEFT JOIN uploadedFiles f ON f.id = cf.fileId AND f.customerId = c.customerId
+            WHERE cf.configurationId = ANY(#{ids,typeHandler=org.apache.ibatis.type.ArrayTypeHandler})
+            ORDER BY cf.id
+            """)
+    List<ConfigurationFile> devicePageFiles(@Param("customerId") int customerId, @Param("ids") Integer[] ids);
+
     @Select("SELECT * FROM configurationFiles cf " +
             " LEFT JOIN uploadedFiles uf ON cf.fileId=uf.id " +
             " WHERE cf.configurationId = #{configurationId} AND (cf.devicepath=#{path} OR uf.devicePath=#{path}) LIMIT 1")

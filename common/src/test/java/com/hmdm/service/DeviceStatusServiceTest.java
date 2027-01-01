@@ -48,6 +48,22 @@ class DeviceStatusServiceTest {
     }
 
     @Test
+    void launcherSkipFlagAppliesToExportInputsWithoutSqlSuppression() {
+        var device = new Device();
+        device.setLauncherPkg("launcher");
+        device.setLauncherVersion("7.0");
+        device.setSkipLauncherVersionCheck(true);
+        var info = new DeviceInfo();
+        info.setApplications(List.of(app("launcher", "6.0")));
+        var required = app("launcher", "7.0");
+        required.setSkipVersion(true);
+        assertEquals(DeviceApplicationsStatus.SUCCESS, evaluateDeviceApplicationsStatus(List.of(required), info, device));
+        device.setSkipLauncherVersionCheck(false);
+        assertEquals(DeviceApplicationsStatus.VERSION_MISMATCH, evaluateDeviceApplicationsStatus(List.of(required), info, device));
+        assertEquals(DeviceApplicationsStatus.FAILURE, evaluateDeviceApplicationsStatus(List.of(required, app("missing", "1")), info, device));
+    }
+
+    @Test
     void firstReportedVersionWinsAndMissingAppsTakePriority() {
         var device = new Device();
         var info = new DeviceInfo();
@@ -75,6 +91,11 @@ class DeviceStatusServiceTest {
             statement.execute("""
                     CREATE TEMP TABLE devices(id int, customerId int, configurationId int, info text, enrollTime bigint);
                     CREATE TEMP TABLE configurations(id int, customerId int, mainAppId int, name text, contentAppId int, kioskMode boolean);
+                    CREATE TEMP TABLE rechecks(dummy int);
+                    CREATE FUNCTION pg_temp.count_rechecks() RETURNS trigger LANGUAGE plpgsql AS $$
+                    BEGIN INSERT INTO rechecks VALUES (1); RETURN NULL; END $$;
+                    CREATE TRIGGER count_rechecks AFTER UPDATE ON configurations
+                        FOR EACH STATEMENT EXECUTE FUNCTION pg_temp.count_rechecks();
                     CREATE TEMP TABLE configurationApplications(id serial, configurationId int, applicationId int,
                         applicationVersionId int, action int, remove boolean, showIcon boolean, screenOrder int,
                         keyCode int, bottom boolean, longTap boolean);
@@ -146,6 +167,10 @@ class DeviceStatusServiceTest {
             SecurityContext.init(user);
             try {
                 dao.updateApplicationVersionConfigurations(request, user);
+                try (var rows = statement.executeQuery("SELECT count(*) FROM rechecks")) {
+                    rows.next();
+                    assertEquals(2, rows.getInt(1), "one main and one content recheck for both configurations");
+                }
                 service.recalcDeviceStatuses(7, scan);
                 // One lookup per configuration per batch, including the invalidated scan.
                 verify(apps, org.mockito.Mockito.times(3)).getPlainConfigurationAppsOptimized(30);
@@ -192,11 +217,53 @@ class DeviceStatusServiceTest {
 
                 removal.setId(null);
                 removal.setAction(1);
+                var idle = new ApplicationConfigurationLink();
+                idle.setConfigurationId(30);
+                unlink.setConfigurations(List.of(idle, removal));
+                db.setAutoCommit(false);
                 dao.updateApplicationConfigurations(unlink);
+                // No link existed to lock and both app pointers are null, so no UPDATE touches this row.
+                try (var row = statement.executeQuery("SELECT xmax = pg_current_xact_id()::xid FROM configurations WHERE id = 31")) {
+                    row.next();
+                    assertEquals(true, row.getBoolean(1), "first assignment must lock the parent configuration");
+                }
+                db.commit();
                 dao.updateApplicationConfigurations(unlink);
                 try (var rows = statement.executeQuery("SELECT count(*) FROM configurationApplications WHERE configurationId = 31")) {
                     rows.next();
                     assertEquals(1, rows.getInt(1));
+                }
+                try (var row = statement.executeQuery("SELECT xmax = pg_current_xact_id()::xid FROM configurations WHERE id = 30")) {
+                    row.next();
+                    assertEquals(false, row.getBoolean(1), "an unassigned candidate must not be locked");
+                }
+                db.commit();
+
+                // Replace 31 with 30. Neither has app pointers left, so rechecks cannot mask missing locks.
+                statement.execute("""
+                        INSERT INTO configurations(id,customerId) VALUES (32,2),(33,2);
+                        INSERT INTO configurationApplications(configurationId,applicationId,applicationVersionId,action)
+                            VALUES (33,10,20,1);
+                        UPDATE users SET allConfigAvailable = false WHERE id = 4;
+                        INSERT INTO userConfigurationAccess VALUES (1,4,30),(2,4,31),(3,4,32);
+                        """);
+                user.setAllConfigAvailable(false);
+                db.commit();
+                request.setConfigurations(List.of(link));
+                dao.updateApplicationVersionConfigurations(request, user);
+                try (var rows = statement.executeQuery("""
+                        SELECT array_agg(id ORDER BY id) FROM configurations WHERE xmax = pg_current_xact_id()::xid
+                        """)) {
+                    rows.next();
+                    assertEquals("{30,31}", rows.getString(1), "serialize additions and omitted removals");
+                }
+                try (var row = statement.executeQuery("SELECT xmax = pg_current_xact_id()::xid FROM applicationVersions WHERE id = 20")) {
+                    row.next();
+                    assertEquals(true, row.getBoolean(1), "disjoint replacements of one version must serialize");
+                }
+                try (var rows = statement.executeQuery("SELECT array_agg(configurationId ORDER BY configurationId) FROM configurationApplications")) {
+                    rows.next();
+                    assertEquals("{30,33}", rows.getString(1), "preserve inaccessible assignments");
                 }
             } finally {
                 SecurityContext.release();

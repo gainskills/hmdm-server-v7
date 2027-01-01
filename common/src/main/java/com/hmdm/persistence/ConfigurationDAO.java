@@ -297,6 +297,13 @@ public class ConfigurationDAO extends AbstractLinkedDAO<Configuration, Applicati
         );
     }
 
+    public Map<Integer, Configuration> getDevicePageConfigurations(Integer[] ids) {
+        if (ids == null || ids.length == 0) return Map.of();
+        return SecurityContext.get().getCurrentUser()
+                .map(user -> mapper.devicePageConfigurations(user.getCustomerId(), ids))
+                .orElseGet(Map::of);
+    }
+
     public List<Application> getConfigurationApplications(Integer id) {
         return getLinkedList(
                 id,

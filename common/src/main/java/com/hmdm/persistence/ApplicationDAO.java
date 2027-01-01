@@ -21,6 +21,7 @@
 
 package com.hmdm.persistence;
 
+import com.google.common.util.concurrent.Striped;
 import com.google.inject.Inject;
 import com.hmdm.event.EventService;
 
@@ -30,6 +31,7 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -41,6 +43,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.Lock;
 import java.util.stream.Collectors;
 
 import com.google.inject.Singleton;
@@ -78,6 +81,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
     private final String filesDirectory;
     private final String baseUrl;
     private final String apkTrustedUrl;
+    private final Striped<Lock> apkLocks = Striped.lock(64);
     private APKFileAnalyzer apkFileAnalyzer;
 
     @Inject
@@ -529,14 +533,21 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
             throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "configuration");
         }
 
-        var existing = mapper.lockApplicationLinks(appId, ids).stream()
+        var actionable = requestedLinks.stream().filter(link -> link != null && link.getAction() >= 0
+                && (link.getId() != null || link.getAction() != 0)).toList();
+        if (actionable.isEmpty()) return Set.of();
+        Integer[] targets = actionable.stream().map(ApplicationConfigurationLink::getConfigurationId)
+                .distinct().toArray(Integer[]::new);
+        if (mapper.lockAssignmentConfigurations(customerId, currentUser.getId(), targets, null).size() != targets.length) {
+            throw SecurityException.onCustomerDataAccessViolation(customerId, 0, "configuration");
+        }
+        var existing = mapper.lockApplicationLinks(appId, targets).stream()
                 .collect(Collectors.toMap(ApplicationConfigurationLink::getId, link -> link));
         Map<Integer, ApplicationConfigurationLink> assigned = new HashMap<>();
         existing.values().forEach(link -> assigned.put(link.getConfigurationId(), link));
         Set<Integer> affected = new LinkedHashSet<>();
         List<ApplicationConfigurationLink> newLinks = new ArrayList<>();
-        for (var link : requestedLinks) {
-            if (link == null || link.getAction() < 0 || (link.getId() == null && link.getAction() == 0)) continue;
+        for (var link : actionable) {
             // A retry after a lost response still carries a null link ID.
             var previous = link.getId() == null ? assigned.get(link.getConfigurationId()) : existing.get(link.getId());
             if (link.getId() != null && (previous == null || previous.getConfigurationId() != link.getConfigurationId())) {
@@ -580,15 +591,27 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
 
     @Transactional
     protected Set<Integer> updateVersionLinks(LinkConfigurationsToAppVersionRequest request, User user) {
-        Set<Integer> affected = checkVersionConfigurationsAccess(request, user);
         final int applicationVersionId = request.getApplicationVersionId();
-        this.removeApplicationConfigurationsByVersionId(applicationVersionId, user);
+        Integer[] locked = lockVersionConfigurations(request, user);
+        Map<Integer, Integer> previous = new HashMap<>();
+        for (var link : mapper.deleteLockedVersionLinks(applicationVersionId, locked)) {
+            previous.put(link.getConfigurationId(), link.getAction());
+        }
+        Set<Integer> affected = new LinkedHashSet<>(previous.keySet());
 
         // If this version is set for installation, then other versions of same app must be set for de-installation
         final List<ApplicationVersionConfigurationLink> configurations = request.getConfigurations();
         configurations.forEach(link -> {
+            if (Objects.equals(previous.get(link.getConfigurationId()), link.getAction())) {
+                affected.remove(link.getConfigurationId());
+            } else {
+                affected.add(link.getConfigurationId());
+            }
             if (link.getAction() == 1) {
                 final int uninstalledCount = this.mapper.uninstallOtherVersions(applicationVersionId, link.getConfigurationId());
+                if (uninstalledCount > 0) {
+                    affected.add(link.getConfigurationId());
+                }
                 log.debug("Uninstalled {} application versions of application #{} ({}) for configuration #{} ({})",
                         uninstalledCount, link.getApplicationId(), link.getApplicationName(),
                         link.getConfigurationId(), link.getConfigurationName());
@@ -601,12 +624,10 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
     }
 
     private void recheckConfigurationApplications(Set<Integer> configurationIds) {
-        for (Integer configId : configurationIds) {
-            if (configId != null) {
-                mapper.recheckConfigurationMainApplication(configId);
-                mapper.recheckConfigurationContentApplication(configId);
-            }
-        }
+        if (configurationIds.isEmpty()) return;
+        Integer[] ids = configurationIds.toArray(Integer[]::new);
+        mapper.recheckMainApplicationsByConfigurationIds(ids);
+        mapper.recheckContentApplicationsByConfigurationIds(ids);
     }
 
     /**
@@ -616,8 +637,12 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
      *
      * @throws SecurityException if the version or any of the configurations is not accessible.
      */
-    Set<Integer> checkVersionConfigurationsAccess(LinkConfigurationsToAppVersionRequest request, User user) {
+    private Integer[] lockVersionConfigurations(LinkConfigurationsToAppVersionRequest request, User user) {
         final int applicationVersionId = request.getApplicationVersionId();
+        User currentUser = SecurityContext.get().getCurrentUser().orElseThrow(SecurityException::onAnonymousAccess);
+        if (!Objects.equals(currentUser.getId(), user.getId()) || !Objects.equals(currentUser.getCustomerId(), user.getCustomerId())) {
+            throw SecurityException.onApplicationVersionAccessViolation(applicationVersionId);
+        }
         final ApplicationVersion applicationVersion = findApplicationVersionById(applicationVersionId);
         final Application application = applicationVersion != null ?
                 this.mapper.findById(applicationVersion.getApplicationId()) : null;
@@ -627,26 +652,18 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
         if (!application.isCommon() && application.getCustomerId() != user.getCustomerId()) {
             throw SecurityException.onApplicationAccessViolation(application);
         }
-        // The version dialog omits removed links. Capture them before replacing the assignments.
-        Map<Integer, ApplicationVersionConfigurationLink> allowed = new HashMap<>();
-        Set<Integer> affected = new LinkedHashSet<>();
-        for (var candidate : mapper.getApplicationVersionConfigurationsWithCandidates(
-                user.getCustomerId(), user.getId(), application.getId(), applicationVersionId)) {
-            allowed.put(candidate.getConfigurationId(), candidate);
-            if (candidate.getId() != null) affected.add(candidate.getConfigurationId());
+        // Even disjoint replacements must see the preceding save's omitted links in a fresh snapshot.
+        if (mapper.lockAssignmentVersion(application.getId(), applicationVersionId) == null) {
+            throw SecurityException.onApplicationVersionAccessViolation(applicationVersionId);
         }
-        for (ApplicationVersionConfigurationLink link : request.getConfigurations()) {
-            var previous = allowed.get(link.getConfigurationId());
-            if (previous == null) {
-                throw SecurityException.onConfigurationAccessViolation(link.getConfigurationId());
-            }
-            if (previous.getId() != null && previous.getAction() == link.getAction()) {
-                affected.remove(link.getConfigurationId());
-            } else {
-                affected.add(link.getConfigurationId());
-            }
+        Integer[] submitted = request.getConfigurations().stream().map(ApplicationVersionConfigurationLink::getConfigurationId)
+                .distinct().toArray(Integer[]::new);
+        var locked = new HashSet<>(mapper.lockAssignmentConfigurations(user.getCustomerId(), user.getId(),
+                submitted, applicationVersionId));
+        for (Integer id : submitted) {
+            if (!locked.contains(id)) throw SecurityException.onConfigurationAccessViolation(id);
         }
-        return affected;
+        return locked.toArray(Integer[]::new);
     }
 
     public void removeApplicationConfigurationsByVersionId(Integer applicationVersionId, User user) {
@@ -1209,13 +1226,6 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
      * @throws CommonAppAccessException if target application is common and current user is not a super-admin.
      */
     public int insertApplicationVersion(ApplicationVersion applicationVersion) {
-        VersionInsertResult result = insertApplicationVersionRecord(applicationVersion);
-        eventService.fireConfigurationUpdates(result.affectedConfigIds());
-        return result.versionId();
-    }
-
-    @Transactional
-    protected VersionInsertResult insertApplicationVersionRecord(ApplicationVersion applicationVersion) {
         log.debug("Entering #insertApplicationVersion: application = {}", applicationVersion);
 
         final Application existingApplication = findById(applicationVersion.getApplicationId());
@@ -1238,6 +1248,7 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
 
         // If an APK-file was set for new app then validate it before moving into the owning customer's Files area
         final String filePath = applicationVersion.getFilePath();
+        final VersionInsertResult result;
         if (filePath != null && !filePath.trim().isEmpty()) {
             if (!FileUtil.isUploadedTmpFile(filePath, System.getProperty("java.io.tmpdir"))) {
                 log.error("Rejecting application version APK outside temp directory: {}", filePath);
@@ -1249,39 +1260,97 @@ public class ApplicationDAO extends AbstractLinkedDAO<Application, ApplicationCo
             }
 
             Customer customer = customerDAO.findById(existingApplication.getCustomerId());
-            File movedFile;
-            try {
-                movedFile = FileUtil.moveFile(customer, filesDirectory, null, filePath);
-            } catch (FileExistsException e) {
-                FileUtil.deleteFile(customer, filesDirectory, FileUtil.getNameFromTmpPath(filePath));
-                movedFile = FileUtil.moveFile(customer, filesDirectory, null, filePath);
-            }
-            if (movedFile != null) {
-                // If URL is not specified explicitly for new app then set the application URL to reference to that
-                // file
-                if ((applicationVersion.getUrl() == null || applicationVersion.getUrl().trim().isEmpty())) {
-                    String url = FileUtil.createFileUrl(this.baseUrl, customer.getFilesDir(), movedFile.getName());
-                    // Here we check applicationVersion.getArch() because the admin may wish to override
-                    // the automatic selection
-                    if (StringUtil.isEmpty(applicationVersion.getArch())) {
-                        applicationVersion.setSplit(false);
-                        applicationVersion.setUrl(url);
-                    } else if (applicationVersion.getArch().equals(Application.ARCH_ARMEABI)) {
-                        applicationVersion.setSplit(true);
-                        applicationVersion.setUrlArmeabi(url);
-                    } else if (applicationVersion.getArch().equals(Application.ARCH_ARM64)) {
-                        applicationVersion.setSplit(true);
-                        applicationVersion.setUrlArm64(url);
-                    }
-                }
-
-                applicationVersion.setVersion(apkFileDetails.getVersion());
-            } else {
-                log.error("Could not move the uploaded .apk-file {}", filePath);
+            File destination = FileUtil.resolveCustomerFile(customer, filesDirectory, FileUtil.getNameFromTmpPath(filePath));
+            if (destination == null) {
                 throw new DAOException("Could not move the uploaded .apk-file");
             }
+            if (FileUtil.isReservedFileName(destination.getPath())) {
+                throw new java.lang.SecurityException("Reserved file name: " + destination.getName());
+            }
+            if (applicationVersion.getUrl() == null || applicationVersion.getUrl().trim().isEmpty()) {
+                String url = FileUtil.createFileUrl(this.baseUrl, customer.getFilesDir(), destination.getName());
+                // The admin may override automatic architecture selection.
+                if (StringUtil.isEmpty(applicationVersion.getArch())) {
+                    applicationVersion.setSplit(false);
+                    applicationVersion.setUrl(url);
+                } else if (applicationVersion.getArch().equals(Application.ARCH_ARMEABI)) {
+                    applicationVersion.setSplit(true);
+                    applicationVersion.setUrlArmeabi(url);
+                } else if (applicationVersion.getArch().equals(Application.ARCH_ARM64)) {
+                    applicationVersion.setSplit(true);
+                    applicationVersion.setUrlArm64(url);
+                }
+            }
+            applicationVersion.setVersion(apkFileDetails.getVersion());
+            // Hold the destination through commit or file restoration so rollback cannot undo a later upload.
+            Path target = destination.toPath();
+            Lock lock = apkLocks.get(target);
+            lock.lock();
+            try {
+                result = installVersionApk(existingApplication, applicationVersion, target);
+            } finally {
+                lock.unlock();
+            }
+        } else {
+            result = insertApplicationVersionRecord(existingApplication, applicationVersion);
         }
+        eventService.fireConfigurationUpdates(result.affectedConfigIds());
+        return result.versionId();
+    }
 
+    private VersionInsertResult installVersionApk(Application app, ApplicationVersion version, Path target) {
+        Path backup = null;
+        Path staged = null;
+        try {
+            Files.createDirectories(target.getParent());
+            staged = Files.createTempFile(target.getParent(), ".upload-", ".tmp");
+            Files.move(Path.of(version.getFilePath()), staged, StandardCopyOption.REPLACE_EXISTING);
+            if (Files.isRegularFile(target)) {
+                backup = Files.createTempFile(target.getParent(), ".previous-", ".tmp");
+                Files.copy(target, backup, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+                Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } else {
+                Files.move(staged, target);
+            }
+            try {
+                return insertApplicationVersionRecord(app, version);
+            } catch (RuntimeException | Error failure) {
+                try {
+                    if (backup == null) {
+                        Files.deleteIfExists(target);
+                    } else {
+                        Files.move(backup, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                } catch (IOException restoreFailure) {
+                    log.error("Could not roll back APK for application {}; retained backup: {}", app.getId(), backup);
+                    backup = null;
+                    failure.addSuppressed(restoreFailure);
+                }
+                throw failure;
+            }
+        } catch (IOException e) {
+            log.error("Could not install APK for application {}", app.getId(), e);
+            throw new DAOException("Could not move the uploaded .apk-file");
+        } finally {
+            if (staged != null) {
+                try {
+                    Files.deleteIfExists(staged);
+                } catch (IOException e) {
+                    log.warn("Could not clean up staged APK for application {}", app.getId(), e);
+                }
+            }
+            if (backup != null) {
+                try {
+                    Files.deleteIfExists(backup);
+                } catch (IOException e) {
+                    log.warn("Could not clean up backup APK for application {}", app.getId(), e);
+                }
+            }
+        }
+    }
+
+    @Transactional
+    protected VersionInsertResult insertApplicationVersionRecord(Application existingApplication, ApplicationVersion applicationVersion) {
 //        guardDowngradeAppVersion(existingApplication, applicationVersion);
 
         // The user may wish to add the same application and version when he moves

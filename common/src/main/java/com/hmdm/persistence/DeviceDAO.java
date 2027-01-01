@@ -23,6 +23,10 @@ package com.hmdm.persistence;
 
 import com.google.inject.Inject;
 
+import java.io.IOException;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -41,6 +45,7 @@ import com.hmdm.service.DeviceConfigFilesStatus;
 import org.mybatis.guice.transactional.Transactional;
 import com.hmdm.persistence.mapper.ConfigurationMapper;
 import com.hmdm.persistence.mapper.DeviceMapper;
+import com.hmdm.persistence.mapper.DeviceMapper.DashboardCounts;
 import com.hmdm.security.SecurityContext;
 import com.hmdm.security.SecurityException;
 
@@ -114,30 +119,35 @@ public class DeviceDAO extends AbstractDAO<Device> {
         return count.intValue();
     }
 
-    private static User requirePushUser() {
+    private static User requireUser() {
         return Optional.ofNullable(SecurityContext.get())
                 .flatMap(SecurityContext::getCurrentUser)
                 .orElseThrow(SecurityException::onAnonymousAccess);
     }
 
     public void forEachPushTarget(Integer groupId, Integer configurationId, Consumer<Device> send) {
-        var user = requirePushUser();
+        var user = requireUser();
         forEachPushTarget(mapper, user.getCustomerId(), Objects.requireNonNull(user.getId()),
                 groupId, configurationId, send);
     }
 
     // A configuration change affects every device using it, including devices outside the editor's groups.
     public void forEachConfigurationPushTarget(int configurationId, Consumer<Device> send) {
-        var user = requirePushUser();
+        var user = requireUser();
         forEachPushTarget(mapper, user.getCustomerId(), null, null, configurationId, send);
     }
 
     public void forEachGroupPushTarget(Set<Integer> groupIds, Consumer<Device> send) {
-        if (groupIds.isEmpty()) return;
-        var user = requirePushUser();
-        var ids = groupIds.toArray(Integer[]::new);
+        forEachScopedPushTarget(groupIds, Set.of(), send);
+    }
+
+    public void forEachScopedPushTarget(Set<Integer> groupIds, Set<Integer> configurationIds, Consumer<Device> send) {
+        if (groupIds.isEmpty() && configurationIds.isEmpty()) return;
+        var user = requireUser();
         int userId = Objects.requireNonNull(user.getId());
-        sendPages((after, limit) -> mapper.getPushTargetsForGroups(user.getCustomerId(), userId, ids, null, after, limit), send);
+        Integer[] groups = groupIds.isEmpty() ? null : groupIds.toArray(Integer[]::new);
+        Integer[] configs = configurationIds.isEmpty() ? null : configurationIds.toArray(Integer[]::new);
+        sendPages((after, limit) -> mapper.getPushTargetsForScopes(user.getCustomerId(), userId, groups, configs, after, limit), send);
     }
 
     // Release each page's database session before sending.
@@ -177,14 +187,37 @@ public class DeviceDAO extends AbstractDAO<Device> {
             return this.mapper.getAllDevices(request);
         });
 
-        if (!this.deviceListHooks.isEmpty()) {
-            for (DeviceListHook hook : this.deviceListHooks) {
-                devices = hook.handle(devices);
-            }
-        }
+        return new PaginatedData<>(applyListHooks(devices), this.mapper.countAllDevices(request));
+    }
 
-        Long totalItemsCount = this.mapper.countAllDevices(request);
-        return new PaginatedData<>(devices, totalItemsCount);
+    private List<Device> applyListHooks(List<Device> devices) {
+        for (DeviceListHook hook : deviceListHooks) {
+            devices = hook.handle(devices);
+        }
+        return devices;
+    }
+
+    @FunctionalInterface
+    public interface ExportWriter {
+        void write(List<Device> devices) throws IOException;
+    }
+
+    @Transactional
+    public void exportDevices(DeviceSearchRequest request, ExportWriter writer) throws IOException {
+        var user = requireUser();
+        request.setCustomerId(user.getCustomerId());
+        request.setUserId(user.getId());
+        try (var cursor = mapper.exportDevices(request)) {
+            var batch = new ArrayList<Device>(500);
+            for (var device : cursor) {
+                batch.add(device);
+                if (batch.size() == 500) {
+                    writer.write(applyListHooks(batch));
+                    batch = new ArrayList<>(500);
+                }
+            }
+            if (!batch.isEmpty()) writer.write(applyListHooks(batch));
+        }
     }
 
     public List<Device> getDeviceIdsByConfigurationId(int configurationId) {
@@ -227,6 +260,49 @@ public class DeviceDAO extends AbstractDAO<Device> {
         if (updated[0]) {
             eventService.fireEvent(new DeviceInfoUpdatedEvent(deviceId));
         }
+    }
+
+    // Commit each assignment before sending, preserving partial completion in request order.
+    public Integer updateDeviceConfigurations(List<Integer> ids, Integer configurationId, boolean onlyUnreported,
+                                              Consumer<Device> notify) {
+        if (ids.isEmpty()) return null;
+        var user = requireUser();
+        checkConfigurationOwner(configurationId, user.getCustomerId());
+        Integer restricted = user.isSuperAdmin() || user.isAllDevicesAvailable() ? null : Objects.requireNonNull(user.getId());
+        Integer firstAssigned = null;
+        for (Integer id : ids) {
+            Device target = mapper.assignConfiguration(id, configurationId, user.getCustomerId(), restricted, onlyUnreported);
+            if (target == null) {
+                // Preserve the distinction between a missing device and an access violation.
+                getDeviceById(id);
+                continue;
+            }
+            if (firstAssigned == null) firstAssigned = id;
+            eventService.fireEvent(new DeviceInfoUpdatedEvent(id));
+            notify.accept(target);
+        }
+        return firstAssigned;
+    }
+
+    public Device changeDeviceGroups(int id, List<LookupItem> groups, boolean add) {
+        Device changed = applyGroupChanges(id, groups, add);
+        if (changed != null) eventService.fireEvent(new DeviceInfoUpdatedEvent(id));
+        return changed;
+    }
+
+    @Transactional
+    protected Device applyGroupChanges(int id, List<LookupItem> groups, boolean add) {
+        // Read memberships in a fresh statement after a competing edit commits.
+        mapper.lockDeviceForGroupChange(id, requireUser().getCustomerId());
+        Device stored = getDeviceById(id);
+        if (stored == null) return null;
+        var allowed = validateAndFilterDeviceGroups(groups, stored.getCustomerId(), null);
+        var existing = stored.getGroups().stream().map(LookupItem::getId).collect(Collectors.toSet());
+        var changed = allowed.stream().filter(group -> existing.contains(group) != add).toList();
+        if (changed.isEmpty()) return null;
+        if (add) mapper.insertDeviceGroups(id, changed);
+        else mapper.removeSelectedGroups(id, changed.toArray(Integer[]::new));
+        return stored;
     }
 
     public Device getDeviceByNumber(String number) {
@@ -494,73 +570,49 @@ public class DeviceDAO extends AbstractDAO<Device> {
                 .orElse(false);
     }
 
-    @Transactional
-    public List<ChartItem> getStatusSummary() {
-        return SecurityContext.get().getCurrentUser()
-                .map(u -> {
-                    DeviceSummaryRequest filter = new DeviceSummaryRequest(
-                        u.getId(), u.getCustomerId(),
-                        null, null, null, null, null, null, null
-                    );
-                    long now = System.currentTimeMillis();
-                    List<ChartItem> result = new LinkedList<>();
-
-                    ChartItem item1 = new ChartItem();
-                    item1.setStringAttr("green");
-                    filter.setMinOnlineTime(now - 3600*1000l);
-                    item1.setNumber(this.mapper.countAllDevicesForSummary(filter));
-                    result.add(item1);
-
-                    ChartItem item2 = new ChartItem();
-                    item2.setStringAttr("yellow");
-                    filter.setMinOnlineTime(now - 3600*4000l);
-                    filter.setMaxOnlineTime(now - 3600*1000l);
-                    item2.setNumber(this.mapper.countAllDevicesForSummary(filter));
-                    result.add(item2);
-
-                    ChartItem item3 = new ChartItem();
-                    item3.setStringAttr("red");
-                    filter.setMinOnlineTime(0l);
-                    filter.setMaxOnlineTime(now - 3600*4000l);
-                    item3.setNumber(this.mapper.countAllDevicesForSummary(filter));
-                    result.add(item3);
-
-                    return result;
-                })
-                .orElse(null);
+    private static ChartItem chartItem(String label, int count) {
+        ChartItem item = new ChartItem();
+        item.setStringAttr(label);
+        item.setNumber(count);
+        return item;
     }
 
+    public record Dashboard(DashboardCounts counts, List<DashboardCounts> configurations, List<ChartItem> monthly) {
+        public List<ChartItem> statusSummary() {
+            return DeviceDAO.statusSummary(counts);
+        }
+
+        public List<ChartItem> installSummary() {
+            return DeviceDAO.installSummary(counts);
+        }
+    }
+
+    private static List<ChartItem> statusSummary(DashboardCounts counts) {
+        return List.of(chartItem("green", counts.online()), chartItem("yellow", counts.idle()),
+                chartItem("red", counts.offline()));
+    }
+
+    private static List<ChartItem> installSummary(DashboardCounts counts) {
+        return List.of(chartItem("SUCCESS", counts.success()), chartItem("VERSION_MISMATCH", counts.mismatch()),
+                chartItem("FAILURE", counts.failure()));
+    }
+
+    // PostgreSQL now() is stable throughout the transaction, including the per-configuration counts.
     @Transactional
+    public Dashboard getDashboard() {
+        return SecurityContext.get().getCurrentUser().map(u -> new Dashboard(
+                mapper.dashboardCounts(u.getId(), u.getCustomerId()),
+                mapper.dashboardByConfig(u.getId(), u.getCustomerId()), getDevicesEnrolledMonthly())).orElse(null);
+    }
+
+    public List<ChartItem> getStatusSummary() {
+        return SecurityContext.get().getCurrentUser()
+                .map(u -> statusSummary(mapper.dashboardCounts(u.getId(), u.getCustomerId()))).orElse(null);
+    }
+
     public List<ChartItem> getInstallSummary() {
         return SecurityContext.get().getCurrentUser()
-                .map(u -> {
-                    DeviceSummaryRequest filter = new DeviceSummaryRequest(
-                            u.getId(), u.getCustomerId(),
-                            null, null, 1l, null, null, null, null
-                    );
-                    List<ChartItem> result = new LinkedList<>();
-
-                    ChartItem item1 = new ChartItem();
-                    item1.setStringAttr("SUCCESS");
-                    filter.setAppStatus(DeviceApplicationsStatus.SUCCESS);
-                    item1.setNumber(this.mapper.countAllDevicesForSummary(filter));
-                    result.add(item1);
-
-                    ChartItem item2 = new ChartItem();
-                    item2.setStringAttr("VERSION_MISMATCH");
-                    filter.setAppStatus(DeviceApplicationsStatus.VERSION_MISMATCH);
-                    item2.setNumber(this.mapper.countAllDevicesForSummary(filter));
-                    result.add(item2);
-
-                    ChartItem item3 = new ChartItem();
-                    item3.setStringAttr("FAILURE");
-                    filter.setAppStatus(DeviceApplicationsStatus.FAILURE);
-                    item3.setNumber(this.mapper.countAllDevicesForSummary(filter));
-                    result.add(item3);
-
-                    return result;
-                })
-                .orElse(null);
+                .map(u -> installSummary(mapper.dashboardCounts(u.getId(), u.getCustomerId()))).orElse(null);
     }
 
     @Transactional
@@ -632,41 +684,17 @@ public class DeviceDAO extends AbstractDAO<Device> {
     public List<ChartItem> getDevicesEnrolledMonthly() {
         return SecurityContext.get().getCurrentUser()
                 .map(u -> {
-                    List<ChartItem> result = new LinkedList<>();
-                    Calendar c = Calendar.getInstance();
-                    int year = c.get(Calendar.YEAR) - 1;
-                    int month = c.get(Calendar.MONTH) + 1;
-                    if (month >= 12) {
-                        month = 0;
-                        year++;
+                    ZoneId zone = ZoneId.systemDefault();
+                    YearMonth first = YearMonth.now(zone).minusMonths(11);
+                    Long[] months = new Long[13];
+                    for (int i = 0; i < months.length; i++) {
+                        months[i] = first.plusMonths(i).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli();
                     }
-                    c.set(year, month, 1, 0, 0, 0);
-                    c.set(Calendar.MILLISECOND, 0);
-                    long startTime = c.getTimeInMillis();
-                    long endTime = 0;
+                    var counts = mapper.monthlyEnrollments(u.getId(), u.getCustomerId(), months);
+                    var label = DateTimeFormatter.ofPattern("MM/yy");
+                    List<ChartItem> result = new ArrayList<>(12);
                     for (int i = 0; i < 12; i++) {
-                        String label = String.format("%02d/%02d", month + 1, year % 100);
-                        month++;
-                        if (month >= 12) {
-                            month = 0;
-                            year++;
-                        }
-                        c.set(year, month, 1, 0, 0, 0);
-                        c.set(Calendar.MILLISECOND, 0);
-                        endTime = c.getTimeInMillis();
-
-                        DeviceSummaryRequest filter = new DeviceSummaryRequest(
-                                u.getId(), u.getCustomerId(),
-                                null, null,
-                                startTime, endTime,
-                                null, null, null
-                        );
-
-                        ChartItem item = new ChartItem();
-                        item.setStringAttr(label);
-                        item.setNumber(this.mapper.countAllDevicesForSummary(filter));
-                        result.add(item);
-                        startTime = endTime;
+                        result.add(chartItem(first.plusMonths(i).format(label), counts.get(i)));
                     }
                     return result;
                 })
