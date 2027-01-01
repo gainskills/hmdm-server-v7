@@ -1,27 +1,38 @@
 :host {
   display: block;
-  width: 100%;
+  flex: 1 1 260px;
+  min-width: 0;
 }
 
 .table-search {
   flex-grow: 1;
+  min-width: 0;
   position: relative;
-  border: 1px solid var(--mat-sys-on-surface-variant);
-  border-radius: 8px;
-  padding: 0 8px;
+  background: var(--hmdm-surface, #ffffff);
+  border: 1px solid var(--hmdm-border-strong, #bccad1);
+  border-radius: var(--hmdm-radius-sm, 6px);
+  padding: 0 8px 0 12px;
+
+  &:focus-within {
+    outline: 2px solid var(--hmdm-primary, #235c6b);
+    outline-offset: 2px;
+  }
 }
 
 .table-input {
   display: flex;
-  gap: 16px;
+  gap: 8px;
   align-items: center;
 }
 
 .table-control {
   flex-grow: 1;
+  min-width: 0;
   border: none;
   background-color: transparent;
-  height: 40px;
+  height: 38px;
+  color: var(--hmdm-ink, #172730);
+  font-size: 0.875rem;
 
   &:focus {
     outline: none;
@@ -33,7 +44,7 @@
   top: 105%;
   left: 0;
   right: 0;
-  background: white;
+  background: var(--hmdm-surface, #ffffff);
   border-radius: 0 0 8px 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   z-index: 1000;
@@ -63,6 +74,7 @@
 
 .search-actions-menu {
   display: flex;
+  flex-wrap: wrap;
   gap: 16px;
   justify-content: flex-end;
   margin-top: 16px;

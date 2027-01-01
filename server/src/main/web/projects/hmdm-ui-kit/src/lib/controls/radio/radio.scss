@@ -1,13 +1,13 @@
 :host {
-  display: flex;
-  justify-content: center;
+  display: block;
+  width: 100%;
 }
 
 .radio {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: 4px;
+  margin-bottom: 4px;
 
   &-label-row {
     display: flex;
@@ -17,6 +17,7 @@
 
   &-label {
     margin-left: 8px;
-    font-size: 16px;
+    font-size: 0.875rem;
+    font-weight: 500;
   }
 }

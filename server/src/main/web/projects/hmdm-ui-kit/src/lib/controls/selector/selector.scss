@@ -1,10 +1,10 @@
 @use '@angular/material' as mat;
 
 .mat-mdc-select-panel.mdc-menu-surface {
-  margin-top: 5px;
-  padding: 0;
+  margin-top: 4px;
+  padding: 4px 0;
 
-  --mat-option-focus-state-layer-color: var(--mat-sys-surface);
+  --mat-option-focus-state-layer-color: var(--hmdm-surface-subtle, #f5f8f9);
 
   @include mat.select-overrides(
     (
@@ -13,15 +13,15 @@
   );
 }
 
-mat-form-field {
+hmdm-selector mat-form-field {
   width: 100%;
 }
 
 .mat-mdc-option:hover:not(.mdc-list-item--disabled),
 .mat-mdc-option.mat-mdc-option-active.mdc-list-item {
   &:hover {
-    background-color: var(--mat-sys-primary);
-    color: var(--mat-sys-on-primary);
+    background-color: var(--hmdm-surface-subtle, #f5f8f9);
+    color: var(--hmdm-primary, #235c6b);
   }
 }
 
