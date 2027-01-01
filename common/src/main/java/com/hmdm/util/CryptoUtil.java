@@ -84,9 +84,8 @@ public class CryptoUtil {
         MessageDigest md = MessageDigest.getInstance("MD5");
         try (InputStream is = new BufferedInputStream(fileContent);
              DigestInputStream dis = new DigestInputStream(is, md)) {
-            /* Read decorated stream (dis) to EOF as normal... */
-            int b;
-            while ((b = dis.read()) != -1) {
+            byte[] buffer = new byte[65536];
+            while (dis.read(buffer) != -1) {
                 // digest will consume the content when read() called
             }
         }
