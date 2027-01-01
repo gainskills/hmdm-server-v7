@@ -43,7 +43,6 @@
         <module>devicelog</module>
         <module>messaging</module>
         <module>push</module>
-        <module>xtra</module>
         <!-- @@PLUGIN-GENERATOR: modules@@ -->
     </modules>
 
@@ -111,6 +110,7 @@
                             <phase>process-classes</phase>
                             <goals><goal>run</goal></goals>
                             <configuration>
+                                <skip>${skip.web.build}</skip>
                                 <target>
                                     <touch file="${project.build.directory}/frontend.built"/>
                                 </target>
@@ -118,7 +118,83 @@
                         </execution>
                     </executions>
                 </plugin>
+                <plugin>
+                    <artifactId>maven-resources-plugin</artifactId>
+                    <executions>
+                        <execution>
+                            <id>copy-plugin-frontend</id>
+                            <phase>prepare-package</phase>
+                            <goals>
+                                <goal>copy-resources</goal>
+                            </goals>
+                            <configuration>
+                                <outputDirectory>${project.build.outputDirectory}/META-INF/resources/plugins/${project.artifactId}</outputDirectory>
+                                <resources>
+                                    <resource>
+                                        <directory>${project.basedir}/src/main/web/dist/${project.artifactId}/browser</directory>
+                                        <filtering>false</filtering>
+                                    </resource>
+                                </resources>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+                <plugin>
+                    <groupId>com.github.eirslett</groupId>
+                    <artifactId>frontend-maven-plugin</artifactId>
+                    <configuration>
+                        <skip>${skip.web.build}</skip>
+                        <workingDirectory>${project.basedir}/src/main/web</workingDirectory>
+                        <installDirectory>${project.basedir}/target</installDirectory>
+                    </configuration>
+                    <executions>
+                        <!-- Install Node.js and pnpm -->
+                        <execution>
+                            <id>install node and pnpm</id>
+                            <goals>
+                                <goal>install-node-and-pnpm</goal>
+                            </goals>
+                            <phase>generate-resources</phase>
+                            <configuration>
+                                <nodeVersion>${node.version}</nodeVersion>
+                                <pnpmVersion>${pnpm.version}</pnpmVersion>
+                            </configuration>
+                        </execution>
+
+                        <!-- Install dependencies -->
+                        <execution>
+                            <id>pnpm install</id>
+                            <goals>
+                                <goal>pnpm</goal>
+                            </goals>
+                            <phase>generate-resources</phase>
+                            <configuration>
+                                <arguments>install</arguments>
+                            </configuration>
+                        </execution>
+
+                        <!-- Build Angular app for production -->
+                        <execution>
+                            <id>pnpm run build</id>
+                            <goals>
+                                <goal>pnpm</goal>
+                            </goals>
+                            <phase>compile</phase>
+                            <configuration>
+                                <arguments>run build</arguments>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
             </plugins>
         </pluginManagement>
     </build>
+    <profiles>
+        <profile>
+            <id>more-plugins</id>
+            <modules>
+                <module>xtra</module>
+            </modules>
+        </profile>
+    </profiles>
 </project>

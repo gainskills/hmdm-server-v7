@@ -134,6 +134,11 @@ jwt.secretkey=20c68f0d9185b1d18cf6add1e8b491fd89529a44
 jwt.validity=86400
 jwt.validityrememberme=2592000
 
+# Optional TOTP encryption key (empty keeps plaintext storage); never commit a real key.
+# Prefer runtime Docker configuration for production. Retain the same key after upgrades/restores.
+# Use the raw value in Java properties syntax, not XML entities; the build XML-escapes it.
+twofactor.encryption.key=
+
 # Script for the new database initialization at first start
 sql.init.script.path=C:/Projects/hmdm-server-v7/install/sql/hmdm_init.en.sql
 

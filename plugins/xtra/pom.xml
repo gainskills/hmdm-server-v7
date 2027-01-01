@@ -54,6 +54,19 @@
                 <artifactId>maven-antrun-plugin</artifactId>
 
                 <executions>
+                    <execution>
+                        <id>stage-standalone-war</id>
+                        <phase>prepare-package</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <target>
+                                <copy todir="${project.build.directory}/${project.build.finalName}">
+                                    <fileset dir="${basedir}/src/main/web/dist/xtra/browser"/>
+                                    <fileset dir="${basedir}/src/main/web" includes="WEB-INF/**"/>
+                                </copy>
+                            </target>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
 
@@ -99,24 +112,6 @@
                             </resources>
                         </configuration>
                     </execution>
-
-                    <!-- Copy built frontend to resources -->
-                    <execution>
-                        <id>copy-plugin-frontend</id>
-                        <phase>prepare-package</phase>
-                        <goals>
-                            <goal>copy-resources</goal>
-                        </goals>
-                        <configuration>
-                            <outputDirectory>${project.build.outputDirectory}/META-INF/resources/plugins/xtra</outputDirectory>
-                            <resources>
-                                <resource>
-                                    <directory>${project.basedir}/src/main/web/dist/xtra/browser</directory>
-                                    <filtering>false</filtering>
-                                </resource>
-                            </resources>
-                        </configuration>
-                    </execution>
                 </executions>
             </plugin>
 
@@ -124,49 +119,6 @@
             <plugin>
                 <groupId>com.github.eirslett</groupId>
                 <artifactId>frontend-maven-plugin</artifactId>
-                <configuration>
-                    <skip>${skip.web.build}</skip>
-                    <workingDirectory>${project.basedir}/src/main/web</workingDirectory>
-                    <installDirectory>${project.basedir}/target</installDirectory>
-                </configuration>
-                <executions>
-                    <!-- Install Node.js and pnpm -->
-                    <execution>
-                        <id>install node and pnpm</id>
-                        <goals>
-                            <goal>install-node-and-pnpm</goal>
-                        </goals>
-                        <phase>generate-resources</phase>
-                        <configuration>
-                            <nodeVersion>${node.version}</nodeVersion>
-                            <pnpmVersion>${pnpm.version}</pnpmVersion>
-                        </configuration>
-                    </execution>
-
-                    <!-- Install dependencies -->
-                    <execution>
-                        <id>pnpm install</id>
-                        <goals>
-                            <goal>pnpm</goal>
-                        </goals>
-                        <phase>generate-resources</phase>
-                        <configuration>
-                            <arguments>install</arguments>
-                        </configuration>
-                    </execution>
-
-                    <!-- Build Angular app for production -->
-                    <execution>
-                        <id>pnpm run build</id>
-                        <goals>
-                            <goal>pnpm</goal>
-                        </goals>
-                        <phase>compile</phase>
-                        <configuration>
-                            <arguments>run build</arguments>
-                        </configuration>
-                    </execution>
-                </executions>
             </plugin>
         </plugins>
     </build>

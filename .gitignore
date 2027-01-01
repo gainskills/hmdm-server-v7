@@ -36,3 +36,5 @@ test/
 !**/src/test/
 webtarget/
 **.DS_Store
+.pnpm-store/
+docs/superpowers/

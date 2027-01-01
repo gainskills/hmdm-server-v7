@@ -127,6 +127,9 @@
     <!-- <Parameter name="jwt.validity" value="86400"/> -->
     <!-- <Parameter name="jwt.validityrememberme" value="2592000"/> -->
 
+    <!-- Optional encryption at rest; retain this key across upgrades and database restores. -->
+    <Parameter name="twofactor.encryption.key" value="_TWOFACTOR_ENCRYPTION_KEY_"/>
+
     <!-- IP filters for devices and web panel UI users, comma-separated networks or single IPs -->
 <!--    <Parameter name="device.allowed.address" value='192.168.0.0/16,10.0.0.0/24'/>
     <Parameter name="ui.allowed.address" value='192.168.0.0/16,10.0.0.0/24,213.11.0.3'/> -->

@@ -48,8 +48,8 @@
         <java.version>25</java.version>
         <node.version>v24.20.0</node.version>
         <pnpm.version>10.33.0</pnpm.version>
-        <jakarta.mail.version>2.1.3</jakarta.mail.version>
-        <angus.mail.version>2.0.3</angus.mail.version>
+        <jakarta.mail.version>2.1.5</jakarta.mail.version>
+        <angus.mail.version>2.0.5</angus.mail.version>
 
         <guice.version>7.0.0</guice.version>
 
@@ -76,7 +76,7 @@
 
         <opensource.dist.dir>/Headwind/AndroidKioskWeb/opensource</opensource.dist.dir>
 
-        <glassfish-jersey.version>3.1.11</glassfish-jersey.version>
+        <glassfish-jersey.version>3.1.12</glassfish-jersey.version>
         <guice-bridge.version>3.0.6</guice-bridge.version>
 
         <lombok.version>1.18.48</lombok.version>
