@@ -22,7 +22,9 @@ export class HasPermissionDirective {
 
   private updateView(permission: string): void {
     if (this.hasPermission(permission)) {
-      this.viewContainer.createEmbeddedView(this.templateRef);
+      if (this.viewContainer.length === 0) {
+        this.viewContainer.createEmbeddedView(this.templateRef);
+      }
     } else {
       this.viewContainer.clear();
     }
