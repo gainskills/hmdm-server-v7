@@ -5,6 +5,11 @@
          version="6.1">
     <display-name>Headwind MDM</display-name>
 
+    <filter>
+        <filter-name>HstsFilter</filter-name>
+        <filter-class>com.hmdm.rest.filter.HstsFilter</filter-class>
+    </filter>
+
     <!-- Hides the web panel from addresses outside ui.allowed.address; must run before SpaFilter -->
     <filter>
         <filter-name>PanelUIIPFilter</filter-name>
@@ -29,6 +34,11 @@
             <param-value>com.hmdm.HMDMApplication</param-value>
         </init-param>
     </filter>
+
+    <filter-mapping>
+        <filter-name>HstsFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
 
     <filter-mapping>
         <filter-name>PanelUIIPFilter</filter-name>

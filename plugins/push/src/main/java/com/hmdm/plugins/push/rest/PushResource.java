@@ -32,6 +32,7 @@ import com.hmdm.plugin.service.PluginStatusCache;
 import com.hmdm.plugins.push.persistence.PushDAO;
 import com.hmdm.plugins.push.persistence.PushScheduleDAO;
 import com.hmdm.plugins.push.persistence.domain.PluginPushMessage;
+import com.hmdm.plugins.push.persistence.domain.PushRetentionSettings;
 import com.hmdm.plugins.push.persistence.domain.PluginPushSchedule;
 import com.hmdm.plugins.push.rest.json.PushMessageFilter;
 import com.hmdm.plugins.push.rest.json.PushScheduleFilter;
@@ -125,6 +126,46 @@ public class PushResource {
     }
 
     // =================================================================================================================
+
+    @GET
+    @Path("/settings")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response getRetentionSettings() {
+        try { return Response.OK(pushDAO.getRetentionSettings()); }
+        catch (SecurityException e) { return Response.PERMISSION_DENIED(); }
+        catch (Exception e) { return Response.INTERNAL_ERROR(); }
+    }
+
+    @PUT
+    @Path("/settings")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response saveRetentionSettings(PushRetentionSettings settings) {
+        try {
+            pushDAO.saveRetentionSettings(settings);
+            var user = SecurityContext.get().getCurrentUser().orElseThrow();
+            LoggerFactory.getLogger("AuditLogger").info(
+                    "Push retention settings actorId={} customerId={} autoCleanup={} retentionDays={} outcome=success",
+                    user.getId(), user.getCustomerId(), settings.isAutoCleanup(), settings.getRetentionDays());
+            return Response.OK();
+        } catch (SecurityException e) { return Response.PERMISSION_DENIED(); }
+        catch (IllegalArgumentException e) { return Response.ERROR("plugin.push.settings.invalid.days"); }
+        catch (Exception e) {
+            logger.warn("Push retention settings outcome=failed customerId={}", SecurityContext.get().getCurrentCustomerId().orElse(null));
+            return Response.INTERNAL_ERROR();
+        }
+    }
+
+    @POST
+    @Path("/purge/{days}")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response purgeHistory(@PathParam("days") Integer days) {
+        if (days == null || days <= 0) return Response.ERROR("plugin.push.settings.invalid.days");
+        try { return Response.OK(pushDAO.purgeHistory(days)); }
+        catch (SecurityException e) { return Response.PERMISSION_DENIED(); }
+        catch (PushDAO.CleanupFailure e) { return Response.ERROR("plugin.push.settings.cleanup.failed", e.getProgress()); }
+        catch (Exception e) { return Response.INTERNAL_ERROR(); }
+    }
 
     /**
      * <p>Gets the list of push message records matching the specified filter.</p>

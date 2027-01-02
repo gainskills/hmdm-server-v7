@@ -298,4 +298,18 @@
         </rollback>
     </changeSet>
 
+    <changeSet id="plugin-push-2027.01.02-retention-settings" author="hmdm" context="common">
+        <comment>Opt-in tenant history retention; missing settings remain disabled</comment>
+        <sql>
+            CREATE TABLE plugin_push_settings (
+                customerId INT PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
+                autoCleanup BOOLEAN NOT NULL DEFAULT FALSE,
+                retentionDays INT DEFAULT NULL,
+                CONSTRAINT plugin_push_settings_positive_days CHECK (
+                    NOT autoCleanup OR (retentionDays IS NOT NULL AND retentionDays > 0)
+                )
+            );
+        </sql>
+        <rollback>DROP TABLE plugin_push_settings;</rollback>
+    </changeSet>
 </databaseChangeLog>

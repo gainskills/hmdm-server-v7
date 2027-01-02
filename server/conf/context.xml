@@ -16,6 +16,9 @@
     <!-- base url -->
     <Parameter name="base.url" value="${base.url}"/>
 
+    <!-- Browser CORS origins; missing/blank retains legacy wildcard behavior. -->
+    <Parameter name="cors.allowed.origins" value="${cors.allowed.origins}"/>
+
     <Parameter name="usage.scenario" value="${usage.scenario}"/>
 
     <!-- If set to 1, the device configuration request must be signed by a shared secret (setup in hash.secret and in the Android app) 

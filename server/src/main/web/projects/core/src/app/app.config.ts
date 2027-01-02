@@ -22,9 +22,11 @@ import { baseUrlInterceptor } from './shared/interceptors/base-url.interceptor';
 import { credentialsInterceptor } from './shared/interceptors/credentials.interceptor';
 import { responseAlertInterceptor } from './shared/interceptors/response-alert.interceptor';
 import { responseInterceptor } from './shared/interceptors/response.interceptor';
+import { pluginIdentityProvider } from './shared/plugin-identity.provider';
 
 export const appConfig: ApplicationConfig = {
   providers: [
+    pluginIdentityProvider,
     provideBrowserGlobalErrorListeners(),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),

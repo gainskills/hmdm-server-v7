@@ -52,7 +52,7 @@
           "builder": "@angular/build:extract-i18n"
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "./projects/push/testing:karma",
           "options": {
             "polyfills": [
               "zone.js",

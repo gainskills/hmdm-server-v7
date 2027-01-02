@@ -1,14 +1,15 @@
 import { inject, Injectable } from '@angular/core';
-import { SettingsService } from './settings.service';
-import { Observable } from 'rxjs';
+import { PushRetentionSettings, SettingsService } from './settings.service';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable()
 export class SettingsFacadeService {
   private readonly settingsService: SettingsService = inject(SettingsService);
 
-  purgeMessages(days: number): Observable<boolean> {
+  fetchSettings() { return this.settingsService.fetchSettings(); }
+
+  saveSettings(settings: PushRetentionSettings) { return this.settingsService.saveSettings(settings); }
+
+  purgeMessages(days: number) {
     return this.settingsService.purgeMessages(days);
   }
 }

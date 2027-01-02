@@ -15,7 +15,9 @@ and [recovery and signup links](README.md#password-recovery-and-signup-links)
 before rollout.
 
 Shared DAO/password-setter methods and legacy MFA GET endpoints remain for
-external plugins, and headless JWT login still has no mandatory TOTP. External
+external plugins. Preserve the [JWT login and bearer contract](install/README.md#multi-factor-authentication-mfa)
+when hardening authentication; its compatibility tests are `JWTAuthResourceTest`
+and `TokenProviderTest`. Headless JWT login still has no mandatory TOTP. External
 twofactor/LDAP runtime compatibility needs deployment testing with those binaries.
 
 Review [JWT invalidation and plugin compatibility](install/README.md#compatibility-checks)
@@ -175,8 +177,11 @@ sudo -u postgres createdb --owner=hmdm hmdm
 
 Customize `server/build.properties` for the deployment. For an existing checkout,
 keep local values and merge missing keys from `server/build.properties.example`.
+`cors.allowed.origins=*` retains legacy browser CORS access; set a comma-separated
+HTTP(S) origin list to restrict it. See [CORS scope and Docker runtime configuration](install/README.md#network-access-and-proxies).
 After building, inspect active parameters in `server/target/context.xml` for
-unresolved placeholders. Keep `${username}` in the LDAP user DN template.
+unresolved placeholders. An unresolved optional `cors.allowed.origins` retains
+wildcard compatibility for older properties files. Keep `${username}` in the LDAP user DN template.
 The generated context can contain credentials and should stay private.
 
 For local Windows development, update the sample's Tomcat and repository paths

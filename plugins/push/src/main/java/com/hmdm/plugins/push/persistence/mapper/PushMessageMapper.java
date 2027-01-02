@@ -22,6 +22,7 @@
 package com.hmdm.plugins.push.persistence.mapper;
 
 import com.hmdm.plugins.push.persistence.domain.PluginPushMessage;
+import com.hmdm.plugins.push.persistence.domain.PushRetentionSettings;
 import com.hmdm.plugins.push.rest.json.PushMessageFilter;
 import org.apache.ibatis.annotations.*;
 
@@ -33,6 +34,23 @@ import java.util.List;
  * @author seva
  */
 public interface PushMessageMapper {
+
+    @Select("SELECT customerId, autoCleanup, retentionDays FROM plugin_push_settings WHERE customerId = #{customerId}")
+    PushRetentionSettings getRetentionSettings(@Param("customerId") int customerId);
+
+    @Insert("INSERT INTO plugin_push_settings(customerId, autoCleanup, retentionDays) " +
+            "VALUES(#{customerId}, #{autoCleanup}, #{retentionDays}) ON CONFLICT(customerId) DO UPDATE " +
+            "SET autoCleanup = EXCLUDED.autoCleanup, retentionDays = EXCLUDED.retentionDays")
+    void saveRetentionSettings(PushRetentionSettings settings);
+
+    @Select("SELECT customerId FROM plugin_push_settings WHERE autoCleanup = TRUE AND customerId > #{after} " +
+            "ORDER BY customerId LIMIT #{limit}")
+    List<Integer> findEnabledRetentionTenants(@Param("after") int after, @Param("limit") int limit);
+
+    int deleteHistoryBatch(@Param("customerId") int customerId, @Param("cutoff") long cutoff, @Param("limit") int limit);
+
+    int deleteAccessibleHistoryBatch(@Param("customerId") int customerId, @Param("userId") int userId,
+                                     @Param("cutoff") long cutoff, @Param("limit") int limit);
 
     @Insert("INSERT INTO plugin_push_messages " +
             "(customerId, deviceId, ts, messageType, payload) " +

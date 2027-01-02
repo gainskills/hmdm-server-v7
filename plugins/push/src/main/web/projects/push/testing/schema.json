@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "watch": { "type": "boolean" },
+    "browsers": { "type": "string" },
+    "include": { "type": "array", "items": { "type": "string" }, "default": ["**/*.spec.ts"] }
+  },
+  "additionalProperties": true
+}

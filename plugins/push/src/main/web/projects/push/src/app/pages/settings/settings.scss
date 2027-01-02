@@ -1,15 +1,23 @@
 .card {
   &-content {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
+    flex-direction: column;
     gap: 12px;
-    width: 100%;
     max-width: 480px;
   }
 
   &-input {
-    flex: 1 1 240px;
     min-width: 0;
   }
 }
+
+.retention-form, .manual-cleanup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+}
+
+.manual-cleanup { margin-top: 24px; }
+.settings-actions { display: flex; margin-top: 12px; }

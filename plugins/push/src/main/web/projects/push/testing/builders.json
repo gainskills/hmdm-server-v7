@@ -1,0 +1,9 @@
+{
+  "builders": {
+    "karma": {
+      "implementation": "./karma.cjs",
+      "schema": "./schema.json",
+      "description": "Run Push Karma tests with one Angular runtime for the linked UI kit."
+    }
+  }
+}

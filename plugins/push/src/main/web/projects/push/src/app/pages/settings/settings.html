@@ -1,5 +1,30 @@
 <mat-card class="card">
   <mat-card-content class="card-content">
+    <form class="retention-form" [formGroup]="formGroup" (ngSubmit)="onSave()">
+      <mat-checkbox formControlName="autoCleanup">
+        {{ 'plugin.push.settings.auto.cleanup' | translate }}
+      </mat-checkbox>
+      <hmdm-text-input inputType="number" formControlName="retentionDays"
+        [label]="'plugin.push.settings.retention.days' | translate"></hmdm-text-input>
+      @if (formGroup.hasError('retentionDays') && formGroup.touched) {
+        <p role="alert">{{ 'plugin.push.settings.invalid.days' | translate }}</p>
+      }
+      @if (!canConfigure()) {
+        <p>{{ 'plugin.push.settings.readonly' | translate }}</p>
+      }
+      @if (!isLoaded() && !isLoading()) {
+        <p>{{ 'plugin.push.settings.load.failed' | translate }}</p>
+        <button matButton type="button" (click)="fetchSettings(true)">{{ 'button.retry' | translate }}</button>
+      }
+      <div class="settings-actions">
+        <button matButton="filled" type="submit"
+          [disabled]="!canConfigure() || !isLoaded() || isSavingPolicy() || formGroup.invalid">
+          {{ 'button.save' | translate }}
+        </button>
+      </div>
+    </form>
+
+    <div class="manual-cleanup">
     <hmdm-text-input
       class="card-input"
       inputType="number"
@@ -7,8 +32,12 @@
       [label]="'plugin.push.settings.message.purge.period' | translate"
     ></hmdm-text-input>
 
-    <button matButton="filled" type="button" class="primary" [disabled]="purgeControl.invalid || isSaving()" (click)="onPurge()">
+    @if (purgeControl.invalid && (purgeControl.dirty || purgeControl.touched)) {
+      <p role="alert">{{ 'plugin.push.settings.invalid.days' | translate }}</p>
+    }
+    <button matButton="filled" type="button" class="primary" [disabled]="!canDelete() || !isLoaded() || purgeControl.invalid || isSaving()" (click)="onPurge()">
       {{ 'plugin.push.settings.message.purge.button' | translate }}
     </button>
+    </div>
   </mat-card-content>
 </mat-card>

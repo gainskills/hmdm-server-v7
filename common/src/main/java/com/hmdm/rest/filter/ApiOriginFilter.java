@@ -21,7 +21,10 @@
 
 package com.hmdm.rest.filter;
 
+import com.google.inject.Inject;
 import com.google.inject.Singleton;
+import com.hmdm.util.StringUtil;
+import jakarta.inject.Named;
 
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
@@ -29,27 +32,84 @@ import jakarta.servlet.FilterConfig;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.net.URI;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 /**
- * <p>$</p>
+ * <p>Browser CORS policy for the core REST API. This is not an authentication boundary.</p>
  *
  * @author isv
  */
 @Singleton
 public class ApiOriginFilter implements Filter {
+    private static final String METHODS = "GET, POST, DELETE, PUT";
+    private static final String HEADERS = "Content-Type, api_key, Authorization";
+    private static final Set<String> ALLOWED_METHODS = Set.of("GET", "POST", "DELETE", "PUT");
+    private static final Set<String> ALLOWED_HEADERS = Set.of("content-type", "api_key", "authorization");
+    private Set<String> allowedOrigins = Set.of("*");
+    private boolean configured;
+
+    public ApiOriginFilter() {
+    }
+
+    @Inject
+    public ApiOriginFilter(@Named("cors.allowed.origins") String origins) throws ServletException {
+        // Production-stage Guice creates this singleton before Initializer publishes startup success.
+        configure(origins);
+    }
+
     /**
      * doFilter
      */
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
             throws IOException, ServletException {
+        HttpServletRequest req = (HttpServletRequest) request;
         HttpServletResponse res = (HttpServletResponse) response;
-        res.addHeader("Access-Control-Allow-Origin", "*");
-        res.addHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, PUT");
-        res.addHeader("Access-Control-Allow-Headers", "Content-Type, api_key, Authorization");
+        String origin = req.getHeader("Origin");
+        boolean wildcard = allowedOrigins.contains("*");
+        boolean allowed = wildcard || allowedOrigins.contains(origin == null ? "" : origin);
+        if (!wildcard) {
+            res.addHeader("Vary", "Origin");
+        }
+
+        // MainRestModule puts these routes' IP restrictions ahead of this filter.
+        // Other routes retain their downstream policies, including external/legacy plugin filters.
+        String path = req.getServletPath();
+        boolean coreRoute = path != null && (path.startsWith("/rest/public/") || path.startsWith("/rest/private/"));
+        String requestedMethod = req.getHeader("Access-Control-Request-Method");
+        boolean preflight = coreRoute && "OPTIONS".equals(req.getMethod()) && origin != null && requestedMethod != null;
+        if (preflight) {
+            res.addHeader("Vary", "Access-Control-Request-Method, Access-Control-Request-Headers");
+            if (!allowed || !ALLOWED_METHODS.contains(requestedMethod)
+                    || !allowsHeaders(req.getHeader("Access-Control-Request-Headers"))) {
+                res.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                return;
+            }
+        }
+        if (allowed) {
+            res.setHeader("Access-Control-Allow-Origin", wildcard ? "*" : origin);
+            res.setHeader("Access-Control-Allow-Methods", METHODS);
+            res.setHeader("Access-Control-Allow-Headers", HEADERS);
+        }
+        if (preflight) {
+            res.setStatus(HttpServletResponse.SC_NO_CONTENT);
+            return;
+        }
         chain.doFilter(request, response);
+    }
+
+    private boolean allowsHeaders(String headers) {
+        if (headers == null || headers.isBlank()) return true;
+        for (String header : headers.split(",", -1)) {
+            if (!ALLOWED_HEADERS.contains(header.trim().toLowerCase(Locale.ROOT))) return false;
+        }
+        return true;
     }
 
     /**
@@ -64,5 +124,37 @@ public class ApiOriginFilter implements Filter {
      */
     @Override
     public void init(FilterConfig filterConfig) throws ServletException {
+        // Retain normal servlet initialization for non-Guice callers using the public no-arg constructor.
+        if (!configured) configure(filterConfig.getServletContext().getInitParameter("cors.allowed.origins"));
+    }
+
+    private void configure(String value) throws ServletException {
+        // An explicit list can start and end with different unresolved placeholders.
+        String setting = value != null && value.contains(",") ? value : StringUtil.resolveParameter(value, "*");
+        if (setting.equals("*")) {
+            allowedOrigins = Set.of("*");
+            configured = true;
+            return;
+        }
+        Set<String> origins = new HashSet<>();
+        for (String entry : setting.split(",", -1)) {
+            String origin = entry.trim();
+            try {
+                URI uri = URI.create(origin);
+                if (!("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))
+                        || uri.getHost() == null || uri.getRawUserInfo() != null
+                        || (uri.getRawPath() != null && !uri.getRawPath().isEmpty())
+                        || uri.getRawQuery() != null || uri.getRawFragment() != null
+                        || uri.getPort() > 65535 || uri.getPort() == 0) {
+                    throw new IllegalArgumentException();
+                }
+            } catch (IllegalArgumentException invalid) {
+                // Do not echo configuration values into startup diagnostics.
+                throw new ServletException("cors.allowed.origins must be '*' or comma-separated HTTP(S) origins without paths");
+            }
+            origins.add(origin);
+        }
+        allowedOrigins = Set.copyOf(origins);
+        configured = true;
     }
 }

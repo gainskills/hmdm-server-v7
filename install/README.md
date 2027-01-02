@@ -55,6 +55,7 @@ example addresses and restart Tomcat after editing the descriptor:
 | `proxy.ip.header` | Client-IP header for access checks and reporting; defaults to `X-Real-IP`. An absent or blank header falls back to the peer address. |
 | `device.allowed.address` | IPs/CIDRs for core `/rest/public/*`, device notification/polling and `/files/*` routes. This also covers login under `/rest/public/*`. |
 | `ui.allowed.address` | IPs/CIDRs for the panel, panel-only public endpoints and core private REST API. Configure standalone plugin access controls separately. |
+| `cors.allowed.origins` | Browser origins allowed to read core REST responses: `*` (legacy default), or a comma-separated list such as `https://mdm.example.com,https://admin.example.com:8443`. This is not an IP allowlist or authentication control. |
 
 Empty allowlists add no IP restriction. If using both, include administrators in
 both. Test panel login, device sync and downloads from allowed and disallowed
@@ -63,11 +64,35 @@ client IP and restrict direct Tomcat access. For `X-Forwarded-For`, Headwind rea
 the first entry; rebuild it at the trust boundary. Keep HTTPS enabled for the
 panel and device API.
 
+For CORS restrictions, set `cors.allowed.origins` in the same context descriptor.
+A missing value, a blank value or a single unresolved placeholder retains wildcard access.
+A list containing unresolved placeholders fails startup.
+Explicit entries must be complete HTTP(S) origins without paths, trailing slashes,
+credentials, queries or fragments; malformed lists stop initialization before the installer's success signal instead of
+falling back to wildcard access. Only a matching origin receives
+`Access-Control-Allow-Origin`, and restrictive responses include `Vary: Origin`.
+Cookies are not enabled for cross-origin use (`Access-Control-Allow-Credentials`
+is not sent). Same-origin console and native Android requests remain subject to
+the existing authentication and network checks.
+
+Standard core `/rest/public/*` and `/rest/private/*` CORS preflights are answered
+after their IP checks and before session authentication. Allowed methods remain
+`GET, POST, DELETE, PUT`; allowed request headers remain `Content-Type, api_key,
+Authorization`. Disallowed preflights return 403 without invoking a resource.
+Other REST paths retain their downstream OPTIONS handling, including legacy
+plugin routes. The core CORS filter does not configure independently deployed
+standalone WARs; test/configure their browser origins separately. CORS does not
+prevent direct HTTP requests or repair missing device authentication.
+
 HTTP allowlists do not cover MQTT; there is no `mqtt.allowed.address` parameter.
 `mqtt.bind.host` selects the embedded broker's local interface. Restrict exposed
 MQTT ports at the firewall/TCP ingress while keeping the server publisher
 reachable. Keep `mqtt.auth=1` and use TLS. Embedded TLS uses an `ssl://`
 `mqtt.server.uri` and Tomcat-readable `ssl.pem.key.path` and `ssl.pem.cert.path`.
+Devices share the MQTT login; topic checks match a client-supplied client ID,
+not an individually authenticated device identity. TLS protects transport but
+does not remove this limitation. Do not expose the broker to untrusted clients
+on the assumption that topic matching alone isolates devices.
 External broker authentication, TLS and networking are configured on the broker;
 see `install/mosquitto/README.md` in the extracted release. Embedded Artemis caps
 idle timeout at a nominal 16 minutes; external brokers enforce their own timeout.
@@ -151,8 +176,23 @@ a warning so you can switch it to native PEM.
 ## Multi-factor authentication (MFA)
 
 The core WAR includes authenticator-app TOTP for browser password logins.
-Headless JWT login does not require TOTP. Verify route and secret compatibility
-before deploying an external `twofactor` plugin alongside the core.
+Headless JWT login intentionally does not require TOTP, including for accounts
+with browser MFA enabled. Browser MFA therefore does not protect password-only
+API login. For automation, use a dedicated account with only the necessary
+permissions, keep its credentials/tokens private, and use HTTPS and ingress
+restrictions. Verify route and secret compatibility before deploying an external
+`twofactor` plugin alongside the core.
+
+The existing API contract is preserved: `POST /rest/public/jwt/login` accepts
+JSON `login` and the existing MD5-digest `password` field, returning the token
+as JSON `id_token` and in the `Authorization: Bearer …` response header.
+Clients send that bearer header on later private API requests; browser cookies
+and TOTP codes are not required for bearer-only authentication. Current database
+permissions, tenant scope, forced-password-reset restrictions, token expiration
+and credential-generation revocation still apply. Cookie-based browser access
+is a separate authentication path; future CSRF protection must not require
+browser CSRF tokens from bearer-only API clients. Password-storage migrations
+must preserve this request format unless a separate API migration is approved.
 
 ### Protect enrollment secrets
 
@@ -247,11 +287,14 @@ deployed context.
 ## Rotating `hash.secret` (`SHARED_SECRET`)
 
 The server's `hash.secret` and launcher's build-time `SHARED_SECRET` must match.
-The server accepts only one secret at a time. It verifies device request
-signatures on `/rest/public/sync/*`, `/rest/notifications/*`, `/rest/public/push/*`
-and non-launcher `/files/*` downloads when `secure.enrollment=1`, signs sync
-responses, and verifies hashes on `/rest/public/app/*`. It also derives the
-`hmdm` MQTT password as uppercase `SHA-1("hmdm" + hash.secret)`.
+The server accepts only one secret at a time. With `secure.enrollment=1`, it
+requires signatures for sync configuration, device notification/polling and
+non-launcher `/files/*` downloads. Existing devices may still submit unsigned
+`/rest/public/sync/info` reports for launcher compatibility; missing signatures
+cannot create devices through that route. Device Info, Device Log and messaging
+acknowledgement routes do not acquire sender authentication from this setting.
+Keep their network exposure restricted. The server also signs sync responses
+and derives the shared `hmdm` MQTT password from `hash.secret`.
 
 Changing only the server secret locks deployed launchers out of signed sync,
 downloads and authenticated MQTT. Coordinate rotation:
@@ -376,9 +419,9 @@ name. Use `install/context_template.xml` as a reference, supplying real database
 URL, MQTT, storage and logging settings at deployment time. Keep credentials out
 of the image. Persist uploads and database data separately from the image.
 
-### Runtime MFA key and UI allowlist
+### Runtime MFA key, UI allowlist and CORS
 
-`twofactor.encryption.key` and `ui.allowed.address` can be supplied at runtime
+`twofactor.encryption.key`, `ui.allowed.address` and `cors.allowed.origins` can be supplied at runtime
 through Docker environment variables. This repository does not supply a
 Docker entrypoint that translates arbitrary environment variable names. Use
 Tomcat 11's standard
@@ -389,6 +432,7 @@ descriptor, set these parameters (replace existing entries; do not duplicate the
 ```xml
 <Parameter name="twofactor.encryption.key" value="${TWOFACTOR_ENCRYPTION_KEY}"/>
 <Parameter name="ui.allowed.address" value="${UI_ALLOWED_ADDRESS}"/>
+<Parameter name="cors.allowed.origins" value="${CORS_ALLOWED_ORIGINS}"/>
 ```
 
 For example, merge this fragment into your existing Compose service:
@@ -399,6 +443,7 @@ services:
     environment:
       TWOFACTOR_ENCRYPTION_KEY: "${TWOFACTOR_ENCRYPTION_KEY:?Set the persistent MFA key}"
       UI_ALLOWED_ADDRESS: "${UI_ALLOWED_ADDRESS:-}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-*}"
       CATALINA_OPTS: >-
         -Dorg.apache.tomcat.util.digester.PROPERTY_SOURCE=org.apache.tomcat.util.digester.EnvironmentPropertySource
     volumes:
@@ -411,6 +456,15 @@ Adapt the Tomcat base path to your image. For `/mdm`, mount `mdm.xml` and deploy
 `mdm.war` instead. Keep the `${...}` references literal in the mounted XML; Tomcat
 resolves them at startup, after Maven has finished. Use the full parameter name
 `ui.allowed.address`. An empty UI allowlist adds no IP restriction.
+
+Compose reads `.env` for substitution; the `environment` mapping above passes the
+value into the container. For example, put
+`CORS_ALLOWED_ORIGINS=https://mdm.example.com,https://admin.example.com` in `.env`.
+Recreate the container after changing its environment; restarting the same
+container does not apply changed Compose values. With the variable unset or
+empty, the example retains `*`. Verify an allowed and a denied browser origin,
+preflight, normal console login and Android sync after rollout. See
+[network access and proxies](#network-access-and-proxies) for scope and limits.
 
 Do not put the key in a Dockerfile, committed Compose file, JVM `-D` argument or
 release ZIP. Container environment values are visible to administrators through

@@ -30,6 +30,7 @@ import com.hmdm.plugins.devicelog.rest.json.UploadedDeviceLogRecord;
 import com.hmdm.plugins.devicelog.task.InsertDeviceLogRecordsTask;
 import com.hmdm.rest.json.Response;
 import com.hmdm.security.SecurityContext;
+import com.hmdm.util.CryptoUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -37,6 +38,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.*;
@@ -64,6 +66,7 @@ public class DeviceLogPublicResource {
     // A logging service
     private static final Logger logger  = LoggerFactory.getLogger(DeviceLogPublicResource.class);
     private static final int MAX_LOG_BATCH_SIZE = 5000;
+    private static final String HEADER_ENROLLMENT_SIGNATURE = "X-Request-Signature";
 
     private com.hmdm.util.BackgroundTaskRunnerService taskRunner;
 
@@ -79,6 +82,9 @@ public class DeviceLogPublicResource {
      */
     private UnsecureDAO unsecureDAO;
 
+    private boolean secureEnrollment;
+    private String hashSecret;
+
     /**
      * <p>A constructor required by Swagger.</p>
      */
@@ -87,17 +93,47 @@ public class DeviceLogPublicResource {
     }
 
     /**
-     * <p>Constructs new <code>DeviceLogResource</code> instance. This implementation does nothing.</p>
+     * <p>Constructs new <code>DeviceLogResource</code> instance without signature enforcement.</p>
+     */
+    public DeviceLogPublicResource(DeviceLogDAO deviceLogDAO,
+                                   PluginStatusCache pluginStatusCache,
+                                   UnsecureDAO unsecureDAO,
+                                   com.hmdm.util.BackgroundTaskRunnerService taskRunner) {
+        this(deviceLogDAO, pluginStatusCache, unsecureDAO, taskRunner, false, "");
+    }
+
+    /**
+     * <p>Constructs new <code>DeviceLogResource</code> instance.</p>
      */
     @Inject
     public DeviceLogPublicResource(DeviceLogDAO deviceLogDAO,
                                    PluginStatusCache pluginStatusCache,
                                    UnsecureDAO unsecureDAO,
-                                   com.hmdm.util.BackgroundTaskRunnerService taskRunner) {
+                                   com.hmdm.util.BackgroundTaskRunnerService taskRunner,
+                                   @Named("secure.enrollment") boolean secureEnrollment,
+                                   @Named("hash.secret") String hashSecret) {
         this.deviceLogDAO = deviceLogDAO;
         this.pluginStatusCache = pluginStatusCache;
         this.unsecureDAO = unsecureDAO;
         this.taskRunner = taskRunner;
+        this.secureEnrollment = secureEnrollment;
+        this.hashSecret = hashSecret == null ? "" : hashSecret;
+    }
+
+    private boolean isSignatureRejected(HttpServletRequest httpRequest, String deviceNumber) {
+        if (!this.secureEnrollment) {
+            return false;
+        }
+        String signature = httpRequest == null ? null : httpRequest.getHeader(HEADER_ENROLLMENT_SIGNATURE);
+        // TODO(next-version): Reject missing X-Request-Signature when secure.enrollment=1
+        // once all deployed launchers send signed Device Log requests.
+        if (signature == null) {
+            return false;
+        }
+        if (deviceNumber == null) {
+            return true;
+        }
+        return !CryptoUtil.checkRequestSignature(signature, this.hashSecret + deviceNumber);
     }
 
     // Old URL for backward compatibility
@@ -136,8 +172,12 @@ public class DeviceLogPublicResource {
 
     private Response uploadLogsInternal(String deviceNumber,
                 List<UploadedDeviceLogRecord> logs,
-                @Context HttpServletRequest httpRequest) {
+                HttpServletRequest httpRequest) {
         logger.debug("Received {} log records from device {}", logs == null ? 0 : logs.size(), deviceNumber);
+        if (isSignatureRejected(httpRequest, deviceNumber)) {
+            logger.warn("Rejecting device log upload from device {}: signature mismatch", deviceNumber);
+            return Response.PERMISSION_DENIED();
+        }
         try {
             final Device dbDevice = this.unsecureDAO.getDeviceByNumber(deviceNumber);
             if (dbDevice == null) {
@@ -181,10 +221,10 @@ public class DeviceLogPublicResource {
 
     @GET
     @Path("/plugins/devicelog/log/rules/{deviceNumber}")
-    @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    public Response getDeviceLogRulesLegacy(@PathParam("deviceNumber") String deviceNumber) {
-        return getDeviceLogRulesInternal(deviceNumber);
+    public Response getDeviceLogRulesLegacy(@PathParam("deviceNumber") String deviceNumber,
+                                            @Context HttpServletRequest httpRequest) {
+        return getDeviceLogRulesInternal(deviceNumber, httpRequest);
     }
 
     @Operation(
@@ -205,13 +245,17 @@ public class DeviceLogPublicResource {
     )
     @GET
     @Path("/public/plugin-devicelog/rules/{deviceNumber}")
-    @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    public Response getDeviceLogRules(@PathParam("deviceNumber") String deviceNumber) {
-        return getDeviceLogRulesInternal(deviceNumber);
+    public Response getDeviceLogRules(@PathParam("deviceNumber") String deviceNumber,
+                                      @Context HttpServletRequest httpRequest) {
+        return getDeviceLogRulesInternal(deviceNumber, httpRequest);
     }
 
-    private Response getDeviceLogRulesInternal(String deviceNumber) {
+    private Response getDeviceLogRulesInternal(String deviceNumber, HttpServletRequest httpRequest) {
+        if (isSignatureRejected(httpRequest, deviceNumber)) {
+            logger.warn("Rejecting device log rules request for device {}: signature mismatch", deviceNumber);
+            return Response.PERMISSION_DENIED();
+        }
         try {
             final Device dbDevice = this.unsecureDAO.getDeviceByNumber(deviceNumber);
             if (dbDevice == null) {

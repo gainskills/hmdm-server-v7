@@ -136,6 +136,8 @@ public class ConfigureModule extends AbstractModule {
     protected void configure() {
         this.bindConstant().annotatedWith(Names.named(filesDirectoryParameter)).to(resolveStr(filesDirectoryParameter, ""));
         this.bindConstant().annotatedWith(Names.named(baseUrlParameter)).to(resolveStr(baseUrlParameter, ""));
+        this.bindConstant().annotatedWith(Names.named("cors.allowed.origins")).to(
+                java.util.Objects.toString(context.getInitParameter("cors.allowed.origins"), ""));
         this.bindConstant().annotatedWith(Names.named(pluginFilesDirectoryParameter)).to(resolveStr(pluginFilesDirectoryParameter, ""));
         this.bindConstant().annotatedWith(Names.named(usageScenarioParameter)).to(resolveStr(usageScenarioParameter, ""));
         this.bindConstant().annotatedWith(Names.named("send.stats")).to(resolveBool("send.stats", true));

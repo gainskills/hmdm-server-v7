@@ -8,10 +8,18 @@ import ch.qos.logback.classic.LoggerContext;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Module;
+import com.google.inject.Stage;
 import com.google.inject.servlet.GuiceFilter;
 import com.google.inject.servlet.ServletModule;
 import com.hmdm.event.EventService;
 import com.hmdm.guice.module.EventListenerModule;
+import com.hmdm.guice.module.ConfigureModule;
+import com.hmdm.guice.module.MainRestModule;
+import com.hmdm.guice.module.StartupTaskModule;
+import com.hmdm.notification.PushSenderMqtt;
+import com.hmdm.persistence.UnsecureDAO;
+import com.hmdm.plugin.guice.module.PluginPlatformTaskModule;
+import com.hmdm.plugin.PluginJarList;
 import com.hmdm.persistence.mapper.DeviceMapper;
 import com.hmdm.service.DeviceStatusService;
 import java.util.concurrent.CountDownLatch;
@@ -31,6 +39,8 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class InitializerShutdownTest {
     @Test
@@ -144,6 +154,52 @@ class InitializerShutdownTest {
         Files.delete(signal);
         Initializer.writeSignal(signal, null);
         assertEquals("OK", Files.readString(signal));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://admin.example.com", "https://admin.example.com/path", "${PRIMARY},${SECONDARY}"})
+    void corsConfigurationIsValidatedBeforeStartupSuccess(String origins, @TempDir Path directory) throws Exception {
+        Path signal = directory.resolve("install.flag");
+        var context = mock(ServletContext.class);
+        when(context.getInitParameter("cors.allowed.origins")).thenReturn(origins);
+        when(context.getInitParameter("initialization.completion.signal.file")).thenReturn(signal.toString());
+        var initializer = spy(new Initializer());
+        doAnswer(call -> {
+            var injector = Guice.createInjector(Stage.PRODUCTION, new ConfigureModule(context),
+                    new MainRestModule(), new ServletModule() {
+                        @Override protected void configureServlets() {
+                            bind(UnsecureDAO.class).toInstance(mock(UnsecureDAO.class));
+                            bind(BackgroundTaskRunnerService.class).toInstance(mock(BackgroundTaskRunnerService.class));
+                            bind(NotificationTaskModule.class).toInstance(mock(NotificationTaskModule.class));
+                            bind(NotificationMqttTaskModule.class).toInstance(mock(NotificationMqttTaskModule.class));
+                            bind(PushSenderMqtt.class).toInstance(mock(PushSenderMqtt.class));
+                            bind(PluginPlatformTaskModule.class).toInstance(mock(PluginPlatformTaskModule.class));
+                            bind(EventListenerModule.class).toInstance(mock(EventListenerModule.class));
+                            bind(StartupTaskModule.class).toInstance(mock(StartupTaskModule.class));
+                        }
+                    });
+            var field = Initializer.class.getDeclaredField("injector");
+            field.setAccessible(true);
+            field.set(initializer, injector);
+            return injector;
+        }).when(initializer).getInjector();
+        try (var alerts = mockStatic(AlertWebsocketEndpoint.class);
+             var plugins = mockStatic(PluginJarList.class);
+             var logging = mockStatic(LoggerFactory.class, CALLS_REAL_METHODS)) {
+            logging.when(LoggerFactory::getILoggerFactory).thenReturn(new org.slf4j.helpers.NOPLoggerFactory());
+            var event = new ServletContextEvent(context);
+            if (!origins.equals("https://admin.example.com")) {
+                var failure = assertThrows(com.google.inject.CreationException.class,
+                        () -> initializer.contextInitialized(event));
+                assertTrue(failure.getMessage().contains("cors.allowed.origins"));
+                assertTrue(!Files.exists(signal) || !Files.readString(signal).equals("OK"));
+                alerts.verify(AlertWebsocketEndpoint::start, never());
+            } else {
+                initializer.contextInitialized(event);
+                assertEquals("OK", Files.readString(signal));
+                initializer.contextDestroyed(event);
+            }
+        }
     }
 
     @Test

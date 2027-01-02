@@ -56,7 +56,7 @@ live standalone/concurrent admission checks as unverified, not proven by mocks.
 Run from the root with the selected build JDK:
 
 ```bash
-mvn -o -pl server -am test -Dtest=AuthenticationMutationTest,TenantOwnershipValidationTest,AuthResourceTest,JWTAuthResourceTest,UserResourceSuperAdminTest,TwoFactorResourceTest,TwoFactorServiceTest,PasswordResetResourceTest,SignupResourceTest -Dsurefire.failIfNoSpecifiedTests=false -Dsurefire.timeout=120
+mvn -o -pl server -am test -Dtest=AuthenticationMutationTest,TenantOwnershipValidationTest,AuthResourceTest,JWTAuthResourceTest,TokenProviderTest,UserResourceSuperAdminTest,TwoFactorResourceTest,TwoFactorServiceTest,PasswordResetResourceTest,SignupResourceTest -Dsurefire.failIfNoSpecifiedTests=false -Dsurefire.timeout=120
 ```
 
 The full core Angular suite includes identity-generation, error-ownership,
@@ -78,8 +78,8 @@ release ZIP is not evidence for the updated source.
 | Change | Exercise together |
 |---|---|
 | Devices search | Page controls, enrollment across page boundaries, REST limits and PostgreSQL count/order |
-| Configuration and groups | Partial bulk completion, dashboard status, restricted memberships and Device Log rules after Android sync |
-| Push and Messaging | Rejected drafts, equal timestamps, MQTT and ordered polling |
+| Configuration and groups | Partial bulk completion, dashboard status, restricted memberships and Device Log rules after Android sync, signed uploads, legacy unsigned devices and JSON acknowledgements |
+| Push and Messaging | Rejected drafts, equal timestamps, MQTT, ordered polling, integer retention days, interruption during policy reads and one count with the cleanup limit warning |
 | Shared libraries and UI kit | Core, embedded remotes and standalone WARs under a non-ROOT core |
 | Context parameters | Runtime consumers, templates, installation and migration |
 

@@ -1,11 +1,14 @@
 package com.hmdm.security.jwt.rest;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hmdm.persistence.UnsecureDAO;
 import com.hmdm.persistence.domain.User;
 import com.hmdm.rest.json.UserCredentials;
 import com.hmdm.security.jwt.TokenProvider;
 import com.hmdm.util.BackgroundTaskRunnerService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -37,6 +40,46 @@ class JWTAuthResourceTest {
         var response = resource.login(credentials());
         assertEquals(200, response.getStatus());
         assertEquals("Bearer synthetic-jwt", response.getHeaderString("Authorization"));
+    }
+
+    @Test
+    void legacyPasswordDigestReturnsTheSameTokenInJsonAndBearerHeader() throws Exception {
+        var dao = mock(UnsecureDAO.class);
+        var prepared = user();
+        prepared.setLogin("synthetic-login");
+        prepared.setAuthToken("winning-token");
+        when(dao.findByLoginOrEmail("synthetic-login")).thenReturn(user());
+        when(dao.ensureAuthToken(any())).thenReturn(prepared);
+        var tokens = new TokenProvider("compatibility-test-key", "60", "120");
+        var resource = new JWTAuthResource(tokens, dao, null, mock(BackgroundTaskRunnerService.class));
+        try (var response = resource.login(credentials())) {
+            assertEquals(200, response.getStatus());
+            var json = new ObjectMapper().valueToTree(response.getEntity());
+            assertEquals(1, json.size());
+            assertTrue(json.hasNonNull("id_token"));
+            assertFalse(json.get("id_token").asText().isBlank());
+            assertEquals("Bearer " + json.get("id_token").asText(), response.getHeaderString("Authorization"));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"missing-login", "missing-password", "wrong-password"})
+    void invalidCredentialsCannotIssueAToken(String input) {
+        var credentials = credentials();
+        if (input.equals("missing-login")) credentials.setLogin(null);
+        if (input.equals("missing-password")) credentials.setPassword(null);
+        if (input.equals("wrong-password")) credentials.setPassword("different-password-digest");
+        var dao = mock(UnsecureDAO.class);
+        when(dao.findByLoginOrEmail("synthetic-login")).thenReturn(user());
+        var tokens = mock(TokenProvider.class);
+        var resource = new JWTAuthResource(tokens, dao, null, mock(BackgroundTaskRunnerService.class));
+        try (var response = resource.login(credentials)) {
+            assertEquals(input.equals("wrong-password") ? 401 : 400, response.getStatus());
+            assertNull(response.getHeaderString("Authorization"));
+            assertFalse(response.hasEntity());
+            verifyNoInteractions(tokens);
+            verify(dao, never()).ensureAuthToken(any());
+        }
     }
 
     @Test

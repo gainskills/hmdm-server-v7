@@ -551,9 +551,14 @@ public class SyncResource {
                                      @Context HttpServletRequest request,
                                      @Context HttpServletResponse response) {
         logger.debug("/public/sync/info --> {}", deviceInfo);
+        if (deviceInfo == null || deviceInfo.getDeviceId() == null) {
+            return Response.DEVICE_NOT_FOUND_ERROR();
+        }
 
         String signature = request.getHeader(HEADER_ENROLLMENT_SIGNATURE);
         boolean validSignature = false;
+        // TODO(next-version): Reject missing X-Request-Signature when secure.enrollment=1
+        // once all deployed launchers send signed /public/sync/info requests.
         if (secureEnrollment && signature != null) {
             validSignature = CryptoUtil.checkRequestSignature(signature, hashSecret + deviceInfo.getDeviceId());
             if (!validSignature) {

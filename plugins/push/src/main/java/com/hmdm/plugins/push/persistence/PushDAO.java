@@ -27,6 +27,9 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.hmdm.persistence.AbstractDAO;
 import com.hmdm.plugins.push.persistence.domain.PluginPushMessage;
+import com.hmdm.plugins.push.persistence.domain.PushRetentionSettings;
+import com.hmdm.persistence.domain.User;
+import com.hmdm.security.SecurityException;
 import com.hmdm.plugins.push.persistence.mapper.PushMessageMapper;
 import com.hmdm.plugins.push.rest.json.PushMessageFilter;
 import com.hmdm.security.SecurityContext;
@@ -36,6 +39,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>A DAO for {@link PluginPushMessage} domain objects.</p>
@@ -145,6 +149,111 @@ public class PushDAO extends AbstractDAO<PluginPushMessage> {
             }
             this.pushMessageMapper.purgeAccessibleOldMessages(ts, user.getCustomerId(), user.getId());
         });
+    }
+
+    public PushRetentionSettings getRetentionSettings() {
+        User user = requireUser();
+        if (!SecurityContext.get().hasPermission("plugin_push_delete")
+                && !SecurityContext.get().hasPermission("plugin_push_send")) {
+            throw SecurityException.onCustomerDataAccessViolation(0, "push");
+        }
+        return getRetentionSettings(user.getCustomerId());
+    }
+
+    /** Explicit system read: never depends on an authenticated worker. Missing means off. */
+    public PushRetentionSettings getRetentionSettings(int customerId) {
+        PushRetentionSettings settings = pushMessageMapper.getRetentionSettings(customerId);
+        if (settings == null) {
+            settings = new PushRetentionSettings();
+            settings.setCustomerId(customerId);
+        }
+        return settings;
+    }
+
+    @Transactional
+    public void saveRetentionSettings(PushRetentionSettings settings) {
+        User user = requireDeleteUser();
+        if (!user.isSuperAdmin() && !user.isAllDevicesAvailable()) {
+            throw SecurityException.onCustomerDataAccessViolation(0, "push");
+        }
+        if (settings == null || (settings.isAutoCleanup()
+                && (settings.getRetentionDays() == null || settings.getRetentionDays() <= 0))) {
+            throw new IllegalArgumentException("Enabled cleanup requires positive retention days");
+        }
+        settings.setCustomerId(user.getCustomerId());
+        pushMessageMapper.saveRetentionSettings(settings);
+    }
+
+    public List<Integer> findEnabledRetentionTenants(int after, int limit) {
+        if (limit < 1 || limit > 100) throw new IllegalArgumentException("Invalid tenant page size");
+        return pushMessageMapper.findEnabledRetentionTenants(after, limit);
+    }
+
+    /** One finite transaction. The caller owns run budgets, policy rechecks and partial progress. */
+    @Transactional
+    public int deleteHistoryBatch(int customerId, long cutoff, int limit) {
+        checkBatch(customerId, limit);
+        return pushMessageMapper.deleteHistoryBatch(customerId, cutoff, limit);
+    }
+
+    @Transactional
+    public int deleteAccessibleHistoryBatch(int customerId, int userId, long cutoff, int limit) {
+        checkBatch(customerId, limit);
+        return pushMessageMapper.deleteAccessibleHistoryBatch(customerId, userId, cutoff, limit);
+    }
+
+    /** Not transactional across the run: each intercepted batch commits independently. */
+    public Map<String, Object> purgeHistory(int days) {
+        if (days <= 0) throw new IllegalArgumentException("days must be positive");
+        User user = requireDeleteUser();
+        long cutoff = System.currentTimeMillis() - days * 86400000L;
+        int deleted = 0;
+        boolean limitReached = false;
+        try {
+            for (int batch = 0; batch < 100; batch++) {
+                if (Thread.currentThread().isInterrupted()) throw new IllegalStateException("Cleanup interrupted");
+                int count = deleteAccessibleHistoryBatch(user.getCustomerId(), user.getId(), cutoff, 500);
+                deleted += count;
+                if (count < 500) break;
+                limitReached = batch == 99;
+            }
+            LoggerFactory.getLogger("AuditLogger").info(
+                    "Push cleanup actorId={} customerId={} cutoff={} deletedCount={} limitReached={} outcome=success",
+                    user.getId(), user.getCustomerId(), cutoff, deleted, limitReached);
+            return Map.of("deletedCount", deleted, "limitReached", limitReached);
+        } catch (RuntimeException e) {
+            LoggerFactory.getLogger("AuditLogger").warn(
+                    "Push cleanup actorId={} customerId={} cutoff={} deletedCount={} outcome=failed",
+                    user.getId(), user.getCustomerId(), cutoff, deleted);
+            // Do not expose database exceptions (which can contain record content) in responses or logs.
+            throw new CleanupFailure(deleted);
+        }
+    }
+
+    public static class CleanupFailure extends RuntimeException {
+        private final int deletedCount;
+        public CleanupFailure(int deletedCount) { super("Push cleanup failed"); this.deletedCount = deletedCount; }
+        public Map<String, Object> getProgress() {
+            return Map.of("deletedCount", deletedCount, "limitReached", false, "partialProgress", deletedCount > 0);
+        }
+    }
+
+    private static void checkBatch(int customerId, int limit) {
+        if (customerId <= 0 || limit <= 0 || limit > 500) throw new IllegalArgumentException("Invalid cleanup batch");
+    }
+
+    private static User requireUser() {
+        if (SecurityContext.get() == null) throw SecurityException.onCustomerDataAccessViolation(0, "push");
+        return SecurityContext.get().getCurrentUser()
+                .orElseThrow(() -> SecurityException.onCustomerDataAccessViolation(0, "push"));
+    }
+
+    private static User requireDeleteUser() {
+        User user = requireUser();
+        if (!SecurityContext.get().hasPermission("plugin_push_delete")) {
+            throw SecurityException.onCustomerDataAccessViolation(0, "push");
+        }
+        return user;
     }
 
     /**

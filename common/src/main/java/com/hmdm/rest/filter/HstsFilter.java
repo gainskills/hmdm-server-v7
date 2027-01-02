@@ -26,14 +26,13 @@ import com.google.inject.Singleton;
 
 import jakarta.inject.Named;
 import jakarta.servlet.*;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
 @Singleton
 public class HstsFilter implements Filter {
 
-    static boolean hsts = false;
+    private Boolean hsts;
 
     public HstsFilter() {
     }
@@ -44,6 +43,11 @@ public class HstsFilter implements Filter {
     }
 
     public void init(FilterConfig filterConfig) throws ServletException {
+        if (hsts == null) {
+            String value = com.hmdm.util.StringUtil.resolveParameter(
+                    filterConfig.getServletContext().getInitParameter("strict.transport.security"), "false");
+            hsts = "1".equals(value) || Boolean.parseBoolean(value);
+        }
     }
 
     public void destroy() {

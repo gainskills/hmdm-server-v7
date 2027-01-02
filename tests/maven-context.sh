@@ -22,6 +22,8 @@ keys = {'ampersand': 'fixture&invalid', 'literal': 'fixture&amp;literal"<>\'\\${
 key = keys.get(os.environ['CONTEXT_MODE'])
 path = Path(os.environ['CONTEXT_FIXTURE']) / 'server/build.properties'
 value = '' if key is None else 'twofactor.encryption.key=' + key.replace('\\', '\\\\').replace('\n', '\\n').replace('\t', '\\t') + '\n'
+if key is not None:
+    value += 'cors.allowed.origins=https://mdm.example.com,https://admin.example.com:8443\n'
 path.write_text(value)
 path.with_name('expected.key').write_text(key or '')
 PYTHON
@@ -34,6 +36,10 @@ path = Path(os.environ['CONTEXT_FIXTURE']) / 'server/target/context.xml'
 parameter = ET.parse(path).find("Parameter[@name='twofactor.encryption.key']")
 assert parameter is not None, 'MFA key parameter is not active'
 assert parameter.get('value') == path.parent.parent.joinpath('expected.key').read_text(), 'Maven changed the MFA key during XML rendering: ' + os.environ['CONTEXT_MODE']
+cors = ET.parse(path).find("Parameter[@name='cors.allowed.origins']")
+assert cors is not None, 'CORS parameter is not active'
+expected = '${cors.allowed.origins}' if os.environ['CONTEXT_MODE'] == 'missing' else 'https://mdm.example.com,https://admin.example.com:8443'
+assert cors.get('value') == expected, 'Maven changed CORS configuration'
 PYTHON
 done
 printf 'jdbc.password=prefix&fixture-private-log-sentinel\n' > "$tmp/server/build.properties"
@@ -46,4 +52,4 @@ if grep -q 'fixture-private-log-sentinel' "$tmp/build.log"; then
     exit 1
 fi
 grep -q 'Invalid generated Tomcat context XML' "$tmp/build.log" || { cat "$tmp/build.log"; exit 1; }
-echo 'Maven MFA key round-trip and missing-key checks passed'
+echo 'Maven MFA key round-trip, CORS and missing-key checks passed'

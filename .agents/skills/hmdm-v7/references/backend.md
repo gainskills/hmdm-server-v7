@@ -16,7 +16,9 @@ Never download client-supplied URLs inside `@Transactional` or without verifying
 
 ### WebSocket & cookie hardening
 
-Validate `Origin` against `base.url` in `AlertWebsocketEndpoint.Configurator.checkOrigin`. In `AlertWebsocketEndpoint.broadcast`, isolate per-session errors in `try/catch`, serialize async writes per session, bound the pending queue, mark the consumer thread daemon, and close open sessions in `stop()`. Set `HttpOnly`, `SameSite=Lax`, and `Secure` (honoring `X-Forwarded-Proto: https`) on `hsid` cookies; prevent session fixation and evict expired entries from `DbSessionProvider.sessions` during `collectGarbage()`.
+Validate `Origin` against `base.url` in `AlertWebsocketEndpoint.Configurator.checkOrigin`; this is separate from REST CORS. `ApiOriginFilter` reads `cors.allowed.origins` once: missing, blank or one unresolved placeholder keeps legacy `*`. Explicit lists require complete HTTP(S) origins and reject unresolved entries. Bind it eagerly so validation precedes the installer's startup-success signal, not just servlet filter initialization. Preserve `Vary: Origin` on allowed and denied restrictive responses; do not enable credentialed CORS. Map HSTS once in core `web.xml` before PanelUIIPFilter and Guice. Process public/private preflight after IP restrictions and before authentication. Other paths retain downstream OPTIONS policies. Verify `ApiOriginFilterTest`, `ApiOriginPipelineTest` and the CORS startup case in `InitializerShutdownTest` when changing initialization/filter ordering. Do not assume the core filter covers standalone WARs or use CORS as authentication/CSRF protection. Docker uses the existing Tomcat environment property source; see [deployment configuration](../../../../install/README.md#runtime-mfa-key-ui-allowlist-and-cors).
+
+In `AlertWebsocketEndpoint.broadcast`, isolate per-session errors in `try/catch`, serialize async writes per session, bound the pending queue, mark the consumer thread daemon, and close open sessions in `stop()`. Set `HttpOnly`, `SameSite=Lax`, and `Secure` (honoring `X-Forwarded-Proto: https`) on `hsid` cookies; prevent session fixation and evict expired entries from `DbSessionProvider.sessions` during `collectGarbage()`.
 
 ### Fail-closed crypto, audit safety & zero secret logging
 
@@ -73,7 +75,7 @@ MFA GET endpoints and headless JWT behavior intact.
 
 ### `JWTAuthResource` (`/rest/public/jwt/login`)
 
-Intentionally does not enforce TOTP 2FA so headless API automation works (`#30113`). Do not re-add mandatory TOTP checks without an explicit product decision.
+Intentionally does not enforce TOTP 2FA so headless API automation works (`#30113`); preserving this is a user-confirmed compatibility requirement. Keep the POST path, existing JSON `login`/MD5-digest `password`, JSON `id_token` response, `Authorization: Bearer` support and current expiry/revocation semantics. Bearer-only API calls must not depend on browser cookies or future browser-CSRF tokens. Use fresh database user permissions/tenant identity; preserve forced-reset restrictions. Browser MFA does not protect password-only API login: document the limitation, not a claimed fix. Any later password-storage migration must retain wire compatibility unless separately approved. Run `JWTAuthResourceTest` and `TokenProviderTest` for login format, no-TOTP behavior, bearer/session filter integration, current identity, invalid/expired/revoked credentials and context cleanup.
 
 ## Android launcher compatibility
 
@@ -81,9 +83,9 @@ Intentionally does not enforce TOTP 2FA so headless API automation works (`#3011
 
 Verify `X-Request-Signature` against the original decoded `path`, then strip a single leading `/` into `relativePath` **before** calling `applicationDAO.isMainApp("%/" + escapedLikePath)` and `FileUtil.resolveDownloadFile(...)`. Always fail closed on exceptions and never log expected valid signatures.
 
-### `SyncResource` `/public/sync/info`
+### `SyncResource` `/public/sync/info` and `DeviceLogPublicResource`
 
-Existing deployed Android launchers may omit `X-Request-Signature` on `/public/sync/info`. When `secure.enrollment=1`, verify the signature if present and block unsigned on-demand device creation, without breaking telemetry from already-enrolled devices.
+Existing deployed Android launchers may omit `X-Request-Signature` on `/public/sync/info` and Device Log public routes (`/plugins/devicelog/log/{rules,list}/{deviceNumber}` and `/public/plugin-devicelog/{rules,list}/{deviceNumber}`). When `secure.enrollment=1`, verify `SHA1(hash.secret + deviceNumber)` if `X-Request-Signature` is present (rejecting mismatches with `PERMISSION_DENIED`) and block unsigned on-demand device creation on `/public/sync/info`, without breaking telemetry/logging from already-enrolled unsigned devices. Return JSON `status=OK` on successful reports and log uploads. Empty responses leave logs queued. Verify external Device Reset acknowledgements separately. **TODO (next version):** reject missing `X-Request-Signature` when `secure.enrollment=1` on both `SyncResource.updateDeviceInfo` and `DeviceLogPublicResource` after deployed launchers are upgraded.
 
 ### `MessagingPublicResource`
 

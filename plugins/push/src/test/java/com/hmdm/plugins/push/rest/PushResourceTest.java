@@ -35,6 +35,20 @@ import static org.mockito.Mockito.*;
 
 class PushResourceTest {
     @Test
+    void newManualCleanupRejectsZeroAndReturnsActualCounts() {
+        var zero = resource.purgeHistory(0);
+        assertEquals(ResponseStatus.ERROR, zero.getStatus());
+        verify(messages, never()).purgeOldMessages(anyInt());
+        when(messages.purgeHistory(7)).thenReturn(java.util.Map.of("deletedCount", 12, "limitReached", false));
+        assertEquals(java.util.Map.of("deletedCount", 12, "limitReached", false), resource.purgeHistory(7).getData());
+        when(messages.purgeHistory(7)).thenThrow(new PushDAO.CleanupFailure(500));
+        var failed = resource.purgeHistory(7);
+        assertEquals(ResponseStatus.ERROR, failed.getStatus());
+        assertEquals(java.util.Map.of("deletedCount", 500, "limitReached", false, "partialProgress", true), failed.getData());
+        doThrow(com.hmdm.security.SecurityException.onCustomerDataAccessViolation(0, "push")).when(messages).purgeHistory(7);
+        assertEquals("error.permission.denied", resource.purgeHistory(7).getMessage());
+    }
+    @Test
     void pushDiagnosticsOmitContent() {
         var message = new PluginPushMessage();
         message.setPayload("private-content");

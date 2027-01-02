@@ -15,6 +15,9 @@ files.directory=C:/Projects/Tomcat11/work/files
 # A base URL for deployment of this build
 base.url=http://localhost:9090
 
+# Browser CORS origins (scheme://host[:port], comma-separated); * retains legacy access.
+cors.allowed.origins=*
+
 # A usage scenario:
 # shared: the application hosts data for multiple customers
 # private: the application hosts the data just for a single customer

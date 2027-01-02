@@ -74,7 +74,7 @@ psql() {
         'SELECT 1') echo connect >> events ;;
         *to_regclass*) echo t ;;
         'DROP TABLE'*)
-            for table in configurationfirststartapps applicationcategories wizardconfigurations; do
+            for table in configurationfirststartapps applicationcategories wizardconfigurations plugin_push_settings; do
                 [[ "$sql" == *" $table,"* ]] || { echo "Reset omitted $table" >> events; return 1; }
             done
             echo drop >> events; [[ "$FAIL" != drop ]] ;;

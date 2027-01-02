@@ -21,6 +21,7 @@ export * from './lib/controls/datepicker/datepicker';
 
 export * from './lib/dialog/index';
 export * from './lib/shared/index';
+export * from './lib/shared/plugin-identity';
 
 export * from './lib/chart/index';
 

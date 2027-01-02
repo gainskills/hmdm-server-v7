@@ -59,7 +59,12 @@ of 22 minutes 30 seconds.
 <Parameter name="mqtt.external" value="1"/>
 <Parameter name="mqtt.admin.password" value="REPLACE_WITH_ADMIN_PASSWORD"/>
 ```
-Replace the password placeholder and keep `mqtt.auth` set to `1`.
+Replace the password placeholder and keep `mqtt.auth` set to `1`. The shared
+`hmdm` credential and `%c` ACL bind subscriptions to the supplied client ID, not
+to a separately authenticated device. Restrict ingress and use a TLS listener
+for device traffic over untrusted networks; TLS alone does not establish device
+ownership of an ID. Do not treat the plain-TCP forwarding example as production
+transport hardening.
 
 The server publisher connects to `mosquitto:1883` over the Compose network.
 A bare host and port stay server-side. Android devices using the default endpoint

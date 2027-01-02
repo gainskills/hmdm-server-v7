@@ -51,6 +51,7 @@ export class AuthService {
   private _authOptions: WritableSignal<TAuthConfig | null> = signal(null);
   private _currentUser: WritableSignal<TUserDTO | null> = signal(null);
   private identityGeneration = 0;
+  private loadedIdentityGeneration = -1;
 
   authOptions = this._authOptions.asReadonly();
   currentUser = this._currentUser.asReadonly();
@@ -104,6 +105,7 @@ export class AuthService {
           const userChanged = !previous || previous.id !== user?.id || previous.customerId !== user?.customerId;
           this._currentUser.set(user);
           this.userStateService.setCurrentUser(user);
+          this.loadedIdentityGeneration = generation;
           if (userChanged) {
             this.licenseService.reset();
             if (user) {
@@ -122,6 +124,13 @@ export class AuthService {
   beginIdentityTransition(): () => boolean {
     const generation = ++this.identityGeneration;
     return () => generation === this.identityGeneration;
+  }
+
+  /** Read-only ownership check for host-integrated plugins; never advances authentication state. */
+  captureIdentity(): () => boolean {
+    const generation = this.identityGeneration;
+    return () => generation === this.identityGeneration && generation === this.loadedIdentityGeneration
+      && this._currentUser() !== null;
   }
 
   signIn(credentials: TSignInRequest): Observable<TAuthFlow> {

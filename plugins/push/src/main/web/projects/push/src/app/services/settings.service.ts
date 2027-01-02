@@ -1,7 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { THttpResponse } from 'hmdm-ui-kit';
-import { map, Observable } from 'rxjs';
+import { Observable } from 'rxjs';
+
+export type PushRetentionSettings = { autoCleanup: boolean; retentionDays: number | null };
+export type PushCleanupResult = { deletedCount: number; limitReached: boolean; partialProgress?: boolean };
 
 @Injectable({
   providedIn: 'root',
@@ -9,9 +12,15 @@ import { map, Observable } from 'rxjs';
 export class SettingsService {
   private readonly http: HttpClient = inject(HttpClient);
 
-  purgeMessages(days: number): Observable<boolean> {
-    return this.http
-      .get<THttpResponse<void>>(`rest/private/plugin-push/purge/${days}`)
-      .pipe(map((res) => res?.status === 'OK'));
+  fetchSettings(): Observable<THttpResponse<PushRetentionSettings>> {
+    return this.http.get<THttpResponse<PushRetentionSettings>>('rest/private/plugin-push/settings');
+  }
+
+  saveSettings(settings: PushRetentionSettings): Observable<THttpResponse<void>> {
+    return this.http.put<THttpResponse<void>>('rest/private/plugin-push/settings', settings);
+  }
+
+  purgeMessages(days: number): Observable<THttpResponse<PushCleanupResult>> {
+    return this.http.post<THttpResponse<PushCleanupResult>>(`rest/private/plugin-push/purge/${days}`, {});
   }
 }
