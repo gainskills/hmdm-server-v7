@@ -87,6 +87,10 @@ class PushRetentionTest {
             var value = settings(true, days);
             assertThrows(IllegalArgumentException.class, () -> save(value));
         }
+        for (Integer days : new Integer[]{0, -1}) {
+            var value = settings(false, days);
+            assertThrows(IllegalArgumentException.class, () -> save(value));
+        }
         verifyNoInteractions(mapper);
     }
 

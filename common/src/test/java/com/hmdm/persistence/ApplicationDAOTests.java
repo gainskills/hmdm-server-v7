@@ -221,6 +221,7 @@ public class ApplicationDAOTests {
         when(mapper.isApplicationVersionUsedAsMainApp(VERSION_ID)).thenReturn(true, false);
         when(mapper.isApplicationVersionUsedAsContentApp(VERSION_ID)).thenReturn(false);
         when(mapper.findReplacementVersionId(APP_ID, VERSION_ID, CUSTOMER_ID)).thenReturn(REPLACEMENT_ID);
+        when(mapper.findConfigurationIdsUsingVersion(VERSION_ID)).thenReturn(List.of(10, 11));
 
         String returnedUrl = dao.removeApplicationVersionById(VERSION_ID);
 
@@ -242,6 +243,7 @@ public class ApplicationDAOTests {
         InOrder inOrder = Mockito.inOrder(mapper);
         inOrder.verify(mapper).changeConfigurationsMainApplicationForCustomer(VERSION_ID, REPLACEMENT_ID, CUSTOMER_ID);
         inOrder.verify(mapper).removeApplicationVersionById(VERSION_ID);
+        verify(eventService).fireConfigurationUpdates(Set.of(10, 11));
     }
 
     @Test
@@ -492,20 +494,4 @@ public class ApplicationDAOTests {
         assertTrue(Files.isSymbolicLink(link));
     }
 
-    @Test
-    void removeApplicationVersionFiresUpdatesForReboundConfigurations() {
-        ApplicationVersion version = stubVersion();
-        Application app = stubApp();
-        when(mapper.findVersionById(VERSION_ID)).thenReturn(version);
-        when(mapper.findById(APP_ID)).thenReturn(app);
-        when(mapper.isApplicationVersionUsedInConfigurationApplications(VERSION_ID)).thenReturn(false);
-        when(mapper.isApplicationVersionUsedAsMainApp(VERSION_ID)).thenReturn(true, false);
-        when(mapper.isApplicationVersionUsedAsContentApp(VERSION_ID)).thenReturn(false);
-        when(mapper.findReplacementVersionId(APP_ID, VERSION_ID, CUSTOMER_ID)).thenReturn(REPLACEMENT_ID);
-        when(mapper.findConfigurationIdsUsingVersion(VERSION_ID)).thenReturn(List.of(10, 11));
-
-        dao.removeApplicationVersionById(VERSION_ID);
-
-        verify(eventService).fireConfigurationUpdates(Set.of(10, 11));
-    }
 }

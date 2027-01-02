@@ -130,7 +130,7 @@ export class Settings {
     }
     this.purgeControl.markAsTouched();
     const days = Number(this.purgeControl.value);
-    if (!this.canDelete() || this.purgeControl.invalid || this.isSaving()) {
+    if (!this.canDelete() || !this.isLoaded() || this.purgeControl.invalid || this.isSaving()) {
       return;
     }
 
@@ -165,7 +165,7 @@ export class Settings {
           const params = { count: res.data.deletedCount };
           if (res.data.limitReached) this.snackBarService.warning('plugin.push.settings.cleanup.limit', params);
           else this.snackBarService.success('plugin.push.settings.cleanup.count', params);
-        } else if (res.data?.partialProgress) {
+        } else if (res?.data?.partialProgress) {
           this.snackBarService.warning('plugin.push.settings.cleanup.partial', { count: res.data.deletedCount });
         }
       }, error: () => {} });

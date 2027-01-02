@@ -382,6 +382,24 @@ See [installer environment variables](install/README.md#installer-environment-va
 
 ## Regression checks
 
+### Coverage ownership
+
+| Boundary | Maintained home | What it establishes |
+| --- | --- | --- |
+| Java services, resources and DAOs | Owning module's `src/test/java` | Authorization, orchestration, lifecycle and error contracts |
+| PostgreSQL persistence | Existing environment-gated mapper/DAO fixtures | Executed SQL, tenant/filter results and transaction effects; mocks do not establish these |
+| Angular features | Colocated `*.spec.ts` in core/remotes | Request ownership and UI behavior; use real controls for input, restoration and template wiring |
+| Deployment/release | `tests/*.sh` and `tests/SharedLibraries.java` | Private host-command fixtures, packaging and staged classpath checks—not a live deployment |
+
+Extend the owning scenario before creating another suite. Consolidate only when
+the same failure is covered at the same boundary, retaining unique assertions.
+Keep independently expected values and establish valid state before testing its
+invalidation. Real-control and model-input tests, REST and DAO permission tests,
+and mocked interception versus real database transactions can be complementary.
+Do not remove skipped integration tests or replace them with SQL-text assertions.
+
+### Commands and prerequisites
+
 After building the frontend, run the core and plugin suites sequentially from the repository root.
 
 ```bash
@@ -399,8 +417,13 @@ stream test logs to the console while debugging.
 Set `HMDM_TEST_PG_URL` to a PostgreSQL JDBC URL for a test database before running
 `mvn package -Dsurefire.timeout=120` to include group pagination, bulk assignment,
 selected versus latest application versions, Device Log, push schedules and
-index definition checks. These tests use
-session-local temporary tables. Run `bash tests/shared-libs-validation.sh`, `bash tests/installer-preflight.sh`, and
+index definition checks, plus Device Log list/count filters and Push retention
+transactions. These fixtures use session-local temporary objects (with rollback
+where a fixture needs a schema/function). An unset URL skips them; a green mocked
+or SQL-binding test does not prove their database behavior. Use only an explicitly
+designated disposable test database, not production credentials.
+
+Run `bash tests/shared-libs-validation.sh`, `bash tests/installer-preflight.sh`, and
 `bash tests/deployment.sh` to check shared-library exclusions, installer preflights,
 migration and updater behavior using private fixtures and stubbed host commands.
 Run `bash tests/release.sh` to check release payloads, MFA/xtra guards, private-file
@@ -408,6 +431,10 @@ exclusion and checksums without performing another Maven build.
 `bash tests/maven-context.sh` exercises actual Maven context generation in a
 private fixture, including XML-special/entity-like key values, literal property
 tokens and an unset key, without reading local deployment credentials.
+Run `bash tests/cpu-monitor.sh` for sampling, process-replacement and restart-cooldown
+behavior using stubbed system commands. Full release/runtime verification and
+change-specific integration requirements are in the
+[verification guide](.agents/skills/hmdm-v7/references/verification.md).
 
 When profiling Device Info ingestion, count the parent insert and each populated
 data group separately. Generated keys come back from the parent insert; there

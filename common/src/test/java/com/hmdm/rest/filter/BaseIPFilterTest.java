@@ -1,11 +1,7 @@
 package com.hmdm.rest.filter;
 
-import com.hmdm.util.CryptoUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
-
-import java.io.ByteArrayInputStream;
-import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -34,11 +30,4 @@ class BaseIPFilterTest {
         assertTrue(filter.match(request));
     }
 
-    @Test
-    void bufferedMd5ChecksumMatchesKnownDigest() throws Exception {
-        byte[] payload = "headwind-mdm-checksum-test".repeat(4000).getBytes(StandardCharsets.UTF_8);
-        String actual = CryptoUtil.calculateChecksum(new ByteArrayInputStream(payload));
-        assertEquals(32, actual.length());
-        assertEquals(actual, CryptoUtil.calculateChecksum(new ByteArrayInputStream(payload)));
-    }
 }

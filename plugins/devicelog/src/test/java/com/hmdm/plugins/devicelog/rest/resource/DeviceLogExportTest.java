@@ -2,6 +2,7 @@ package com.hmdm.plugins.devicelog.rest.resource;
 
 import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.hmdm.persistence.domain.User;
 import com.hmdm.persistence.domain.UserRole;
@@ -49,6 +50,9 @@ class DeviceLogExportTest {
 
         DeviceLogRecord record = mock(DeviceLogRecord.class);
         when(record.getCreateTime()).thenReturn(1L);
+        when(record.getDeviceNumber()).thenReturn("=1+1");
+        when(record.getApplicationPkg()).thenReturn("пример,\"app\"");
+        when(record.getMessage()).thenReturn("line1\nline2");
         doAnswer(call -> {
             DeviceLogDAO.RecordWriter writer = call.getArgument(1);
             writer.write(record);
@@ -63,13 +67,17 @@ class DeviceLogExportTest {
     }
 
     @Test
-    void flushesAfterStreamingTheCursor() throws Exception {
-        OutputStream output = mock(OutputStream.class);
+    void streamsEscapedUtf8RowsAndFlushesWithoutClosingTheResponse() throws Exception {
+        var output = spy(new java.io.ByteArrayOutputStream());
         try (var response = resource.exportLogs(filter)) {
             ((StreamingOutput) response.getEntity()).write(output);
         }
         verify(output, times(2)).write(any(byte[].class));
         verify(output).flush();
+        verify(output, never()).close();
+        String csv = output.toString(java.nio.charset.StandardCharsets.UTF_8)
+                .replaceAll("\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}:\\d{2}\\.\\d{3}", "<time>");
+        assertEquals("'=1+1,<time>,\"пример,\"\"app\"\"\",,\"line1\nline2\"\n".repeat(2), csv);
         verify(dao).export(eq(filter), any());
     }
 
@@ -86,13 +94,4 @@ class DeviceLogExportTest {
         verify(dao).export(eq(filter), any());
     }
 
-    @Test
-    void escapesCsvCommasQuotesNewlinesAndFormulaPrefixes() {
-        org.junit.jupiter.api.Assertions.assertEquals("", com.hmdm.util.CsvUtil.escapeCell(null));
-        org.junit.jupiter.api.Assertions.assertEquals("plain", com.hmdm.util.CsvUtil.escapeCell("plain"));
-        org.junit.jupiter.api.Assertions.assertEquals("\"a,b\"", com.hmdm.util.CsvUtil.escapeCell("a,b"));
-        org.junit.jupiter.api.Assertions.assertEquals("\"a\"\"b\"", com.hmdm.util.CsvUtil.escapeCell("a\"b"));
-        org.junit.jupiter.api.Assertions.assertEquals("'=CMD('calc')", com.hmdm.util.CsvUtil.escapeCell("=CMD('calc')"));
-        org.junit.jupiter.api.Assertions.assertEquals("\"'=1+1,2\"", com.hmdm.util.CsvUtil.escapeCell("=1+1,2"));
-    }
 }

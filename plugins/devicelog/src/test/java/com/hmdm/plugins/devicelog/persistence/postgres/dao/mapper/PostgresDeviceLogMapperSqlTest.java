@@ -28,9 +28,8 @@ import org.junit.jupiter.api.Test;
 /**
  * <p>Guards the tenant-isolation predicates on the Device Log purge and search statements.</p>
  *
- * <p>This asserts on the SQL MyBatis generates, not on database behaviour. It is the documented no-Docker substitute for the Testcontainers
- * integration test: it catches removal of a predicate, but it cannot prove isolation actually holds at runtime. The behavioural test remains the real
- * merge gate.</p>
+ * <p>Generated-SQL guards run without a database. Behavioral fixtures require an explicit
+ * HMDM_TEST_PG_URL; skipped fixtures are not evidence of runtime isolation.</p>
  */
 class PostgresDeviceLogMapperSqlTest {
 
@@ -127,7 +126,7 @@ class PostgresDeviceLogMapperSqlTest {
 
     @Test
     @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "HMDM_TEST_PG_URL", matches = "jdbc:postgresql:.*")
-    void explicitTargetsRespectTenantAndDeviceGroupAccessOnPostgres() throws Exception {
+    void searchCountExportAndTargetsRespectTenantGroupsAndFiltersOnPostgres() throws Exception {
         try (var connection = java.sql.DriverManager.getConnection(System.getenv("HMDM_TEST_PG_URL"));
              var statement = connection.createStatement()) {
             connection.setAutoCommit(false);
@@ -138,9 +137,10 @@ class PostgresDeviceLogMapperSqlTest {
                     CREATE TEMP TABLE devicegroups(deviceid int, groupid int);
                     CREATE TEMP TABLE applications(id int, pkg text);
                     CREATE TEMP TABLE plugin_devicelog_log(id int, deviceid int, customerid int,
-                        applicationid int, createtime bigint, message text);
-                    INSERT INTO plugin_devicelog_log VALUES (1,1,10,null,100,'visible'),(2,2,10,null,101,'hidden'),
-                        (3,1,11,null,102,'foreign');
+                        applicationid int, createtime bigint, message text, severityOrder int);
+                    INSERT INTO applications VALUES (100,'pkg.logs'),(101,'pkg.other');
+                    INSERT INTO plugin_devicelog_log VALUES (1,1,10,100,100,'visible',1),(2,2,10,101,101,'hidden',2),
+                        (3,1,11,100,102,'foreign',1),(4,1,10,101,103,'followup',3),(5,3,11,100,100,'foreign-device',1);
                     CREATE TEMP TABLE userdevicegroupsaccess(userid int, groupid int);
                     INSERT INTO users VALUES (42,10,false),(43,10,true),(44,11,true);
                     INSERT INTO devices VALUES (1,10,'one','old'),(2,10,'two',null),(3,11,'foreign',null);
@@ -161,7 +161,42 @@ class PostgresDeviceLogMapperSqlTest {
                 try (var cursor = mapper.exportLogRecords(filter)) {
                     var rows = cursor.iterator();
                     assertEquals("visible", rows.next().getMessage());
+                    assertEquals("followup", rows.next().getMessage());
                     org.junit.jupiter.api.Assertions.assertFalse(rows.hasNext());
+                }
+                for (int userId : java.util.List.of(42, 43)) {
+                    for (String scope : java.util.List.of("all", "device", "application", "severity", "message", "dates")) {
+                        var search = new DeviceLogFilter();
+                        search.setCustomerId(10);
+                        search.setUserId(userId);
+                        java.util.List<Integer> expected = switch (scope) {
+                            case "device" -> {
+                                search.setDeviceFilter("two");
+                                yield userId == 42 ? java.util.List.of() : java.util.List.of(2);
+                            }
+                            case "application" -> {
+                                search.setApplicationFilter("pkg.logs");
+                                yield java.util.List.of(1);
+                            }
+                            case "severity" -> {
+                                search.setSeverity(1);
+                                yield java.util.List.of(1);
+                            }
+                            case "message" -> {
+                                search.setMessageFilter("%visible%");
+                                yield java.util.List.of(1);
+                            }
+                            case "dates" -> {
+                                search.setDateFrom(new java.util.Date(101));
+                                search.setDateTo(new java.util.Date(103));
+                                yield userId == 42 ? java.util.List.of(4) : java.util.List.of(4, 2);
+                            }
+                            default -> userId == 42 ? java.util.List.of(4, 1) : java.util.List.of(4, 2, 1);
+                        };
+                        assertEquals(expected, mapper.findAllLogRecordsByCustomerId(search).stream()
+                                .map(record -> record.getId()).toList(), userId + ":" + scope);
+                        assertEquals((long) expected.size(), mapper.countAll(search), userId + ":" + scope);
+                    }
                 }
                 Integer[] ids = {1, 2, 3};
                 var restricted = mapper.getAccessibleRuleDevices(10, 42, ids);
@@ -252,15 +287,4 @@ class PostgresDeviceLogMapperSqlTest {
                 "countAll filters only on the device owner, not on the log row's own customerId");
     }
 
-    @Test
-    void findAllAndCountAllAgreeOnTheirPredicates() {
-        // The two statements must stay in step: a filter added to one and not the other makes the paged
-        // list and its total disagree.
-        String findAll = selectSql("findAllLogRecordsByCustomerId");
-        String countAll = selectSql("countAll");
-        assertEquals(
-                findAll.split("data\\.customerid =", -1).length,
-                countAll.split("data\\.customerid =", -1).length,
-                "findAll and countAll disagree on the number of data.customerId predicates");
-    }
 }

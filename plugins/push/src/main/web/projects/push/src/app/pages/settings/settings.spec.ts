@@ -132,7 +132,7 @@ describe('Push retention settings', () => {
     f.fixture.destroy(); f.http.verify();
   });
 
-  it('blocks saving after failed load and without a host identity provider', () => {
+  it('blocks mutations without a host identity provider', () => {
     const f = setup(false);
     f.page.onSave(); f.page.onPurge();
     f.http.expectNone((r) => r.method === 'PUT' || r.method === 'POST');
@@ -140,7 +140,7 @@ describe('Push retention settings', () => {
     f.fixture.destroy(); f.http.verify();
   });
 
-  it('posts confirmed cleanup, displays actual count and warns when budget is exhausted', () => {
+  it('shows actual cleanup counts and clears pending state after an empty reply', () => {
     const f = setup();
     f.http.expectOne(url).flush({ status: 'OK', data: { autoCleanup: false, retentionDays: null } });
     f.page.onPurge();
@@ -148,6 +148,12 @@ describe('Push retention settings', () => {
       .flush({ status: 'OK', data: { deletedCount: 50000, limitReached: true } });
     expect(f.snack.success).not.toHaveBeenCalled();
     expect(f.snack.warning).toHaveBeenCalledWith('plugin.push.settings.cleanup.limit', { count: 50000 });
+    f.snack.warning.calls.reset();
+    f.page.onPurge();
+    f.http.expectOne((r) => r.method === 'POST').flush(null);
+    expect(f.page.isSaving()).toBeFalse();
+    expect(f.snack.success).not.toHaveBeenCalled();
+    expect(f.snack.warning).not.toHaveBeenCalled();
     f.fixture.destroy(); f.http.verify();
   });
 
@@ -174,16 +180,16 @@ describe('Push retention settings', () => {
     f.http.verify();
   });
 
-  it('does not send a second cleanup when two confirmation dialogs complete', () => {
+  it('blocks a second cleanup while confirmation is pending', () => {
     const f = setup();
     f.http.expectOne(url).flush({ status: 'OK', data: { autoCleanup: false, retentionDays: null } });
     // One pending confirmation owns the action until it is cancelled or its request finishes.
-    const confirmations = [new Subject<boolean>(), new Subject<boolean>()];
-    const open = spyOn(TestBed.inject(MatDialog), 'open').and.returnValues(
-      ...confirmations.map((s) => ({ afterClosed: () => s }) as any));
+    const confirmation = new Subject<boolean>();
+    const open = spyOn(TestBed.inject(MatDialog), 'open').and.returnValue(
+      { afterClosed: () => confirmation } as any);
     f.page.onPurge(); f.page.onPurge();
     expect(open).toHaveBeenCalledTimes(1);
-    confirmations[0].next(true);
+    confirmation.next(true);
     const requests = f.http.match((r) => r.method === 'POST');
     expect(requests.length).toBe(1);
     requests.forEach((r) => r.flush({ status: 'OK', data: { deletedCount: 0, limitReached: false } }));
@@ -203,10 +209,13 @@ describe('Push retention settings', () => {
     f.fixture.destroy(); f.http.verify();
   });
 
-  it('blocks saves on load failure and ignores late reads after logout', () => {
+  it('blocks all mutations on load failure and ignores late reads after logout', () => {
     const f = setup();
+    const open = spyOn(TestBed.inject(MatDialog), 'open').and.callThrough();
     f.http.expectOne(url).flush({ status: 'ERROR' });
-    f.page.onSave(); f.http.expectNone((r) => r.method === 'PUT');
+    f.page.onSave(); f.page.onPurge();
+    f.http.expectNone((r) => r.method === 'PUT' || r.method === 'POST');
+    expect(open).not.toHaveBeenCalled();
     f.page.fetchSettings();
     const read = f.http.expectOne(url);
     f.transition(); f.session.set(null); f.current.set(null);

@@ -55,7 +55,7 @@ public class HstsFilter implements Filter {
 
     public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain filterChain) throws IOException, ServletException {
         HttpServletResponse res = (HttpServletResponse) servletResponse;
-        if (hsts) {
+        if (Boolean.TRUE.equals(hsts)) {
             res.addHeader("Strict-Transport-Security", "max-age=31536000");
         }
         filterChain.doFilter(servletRequest, servletResponse);

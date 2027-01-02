@@ -26,6 +26,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SecurityHardeningTest {
     @Test
+    void streamedChecksumsMatchIndependentVectorsAcrossBufferBoundaries() throws Exception {
+        for (var vector : java.util.Map.of(
+                "", "d41d8cd98f00b204e9800998ecf8427e",
+                "abc", "900150983cd24fb0d6963f7d28e17f72",
+                "headwind-mdm-checksum-test".repeat(4000), "e154ad5e0e8c53dec319571ba5691ed0").entrySet()) {
+            var input = new java.io.ByteArrayInputStream(vector.getKey().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            assertEquals(vector.getValue(), CryptoUtil.calculateChecksum(input));
+        }
+    }
+
+    @Test
     void alertSearchDiagnosticsOmitMessageContent() {
         var filter = new com.hmdm.rest.json.AlertFilter();
         filter.setMessageFilter("private-content");

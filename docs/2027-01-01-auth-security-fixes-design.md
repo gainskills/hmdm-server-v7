@@ -4,6 +4,28 @@ This design targets a single backend instance. For rollout, see
 [MFA enrollment](../install/README.md#enable-mfa-for-existing-users) and
 [password recovery and signup](../README.md#password-recovery-and-signup-links).
 
+## Test and documentation maintenance
+
+Approved follow-up on the current branch: strengthen and consolidate existing
+coverage, not redesign production behavior or create another test framework.
+
+- [x] Repair misleading identity, cleanup, enrollment and mapper assertions in
+  their existing suites; preserve distinct boundary and integration coverage.
+- [x] Consolidate duplicate CSV/version-deletion checks while retaining output,
+  notification and failure-path assertions. Verify focused suites before removal.
+- [x] Replace generated README boilerplate, compact completed work here, and
+  record reusable maintenance principles in global/project `AGENTS.md`.
+- [x] Run affected/full suites and documentation checks; report skipped database
+  and deployment checks. No commits, pushes, installations or deployment changes.
+
+Verification: Maven 3.10/JDK 27 package with existing frontend bundles reused;
+339 Java cases passed, 25 skipped; all 138 Angular cases and seven shell fixture
+suites passed. PostgreSQL was not configured; JDK 25 execution and live deployment
+remain unverified. No new test classes, spec files or documentation files were added.
+
+The obsolete configuration-save success toast is a separate production finding,
+not part of this tests/documentation-only cleanup.
+
 ## Approaches
 
 1. **Targeted repair of existing flows — approved.** Use narrow, conditional persistence operations for sensitive mutations, repair the existing bounded in-process MFA limiter, and correct the current Angular auth state/forms. Reuse established services, response envelopes and tests. This addresses the demonstrated defects with the smallest compatibility surface.
@@ -392,82 +414,38 @@ section of this document. Earlier authentication work remains a separate scope.
 
 ### Task 1: Push retention, end to end
 
-**Files:** Under `plugins/push/src/main/java/com/hmdm/plugins/push/`, modify
-`persistence/PushDAO.java`, `persistence/mapper/PushMessageMapper.java`,
-`persistence/mapper/PushMessageMapper.xml`, `rest/PushResource.java` and
-`guice/module/PushTaskModule.java`; create
-`persistence/domain/PushRetentionSettings.java` and
-`service/PushRetentionService.java`. Modify
-`plugins/push/src/main/resources/liquibase/push.changelog.xml`,
-`hmdm_install.sh` and `tests/deployment.sh`. In
-`plugins/push/src/main/web/projects/push/`, extend
-`src/app/services/settings.service.ts`, `settings-facade.service.ts`,
-`src/app/pages/settings/settings.{ts,html,scss}` and every existing
-`public/i18n/*.json`; create `src/app/pages/settings/settings.spec.ts`.
-Extend `plugins/push/src/test/java/com/hmdm/plugins/push/rest/PushResourceTest.java`;
-create `persistence/PushRetentionTest.java` and
-`service/PushRetentionServiceTest.java` under that test package root.
-Add the minimal read-only session injection interface/export in
-`server/src/main/web/projects/hmdm-ui-kit/src/`, its provider in core's
-`src/app/app.config.ts`, and a read-only generation-ownership view in
-`src/app/shared/services/auth.service.ts`. Verify transition invalidation in
-`src/app/shared/plugin-identity.spec.ts`. When identity is unavailable, explicit
-Retry reloads the host before any new plugin request.
+**Implemented; database/deployment verification remains open.** The maintained
+implementation is in Push's DAO/mapper, `PushRetentionSettings`,
+`PushRetentionService`, task module, plugin migration and settings page, plus the
+core/UI-kit read-only identity bridge. Extend those owners rather than redoing this
+task or creating another retention framework.
 
-**Interfaces:** `PushRetentionSettings` exposes `boolean autoCleanup` and nullable
-`Integer retentionDays`, implements `CustomerData`, and ignores client customer
-identity in JSON. Reject fractional JSON days before conversion. `PushDAO.getRetentionSettings()` and
-`saveRetentionSettings(PushRetentionSettings)` derive the tenant from the current
-user; writes require `plugin_push_delete` and unrestricted device access.
-`deleteHistoryBatch(int customerId, long cutoff, int limit)` is an internal,
-transactional, customer-scoped operation returning deleted count. The existing
-`purgeOldMessages(int)` signature and behavior remain available. The new
-`purgeHistory(int days)` derives current user/tenant and returns a map containing
-`deletedCount` and `limitReached`; preserve restricted-device predicates.
+The contract used by Task 2 is:
 
-- [ ] Add failing cases: missing settings return off/null without writing history;
-  enabling with null/zero/negative days fails; a foreign customer field cannot
-  alter another tenant; view/send-only and restricted users cannot save policy;
-  a 500-row batch preserves a row exactly at cutoff, another tenant, queues and
-  scheduled tasks. New operations delete only timestamps strictly before cutoff.
-- [ ] Run `mvn -pl plugins/push -am test
-  -Dtest=PushResourceTest,PushRetentionTest,PushRetentionServiceTest
-  -Dsurefire.failIfNoSpecifiedTests=false -Dsurefire.timeout=120`; observe the new
-  assertions fail before implementation, not merely unrelated setup failures.
-- [ ] Add `plugin_push_settings` with a unique customer FK, off/null defaults and
-  an enabled-implies-positive-days constraint. Upsert settings by authenticated
-  customer; do not copy another customer's settings or eagerly enable defaults.
-  Add it to the installer's explicit erase list and its deployment fixture.
-- [ ] Add `GET`/`PUT /private/plugin-push/settings` and
-  `POST /private/plugin-push/purge/{days}`. The POST uses the count-returning
-  operation; keep legacy GET and constructors/public methods compatible. New
-  manual requests require positive days; never introduce “delete all”. Use the
-  existing response envelope and map security failures to permission denied.
-- [ ] Implement per-plugin `PushRetentionService.runCleanup()`: 500 rows/delete,
-  at most 100 delete batches and 1,000 examined enabled tenants per run, pages of
-  100 tenants, with an in-memory last-tenant cursor for fair continuation. Advance
-  the cursor after an attempted tenant even on failure; wrap when the end is
-  reached. Recheck saved policy before each batch, stop on interruption and admit
-  at most one run. Keep orchestration outside DAO batch transactions. Register
-  once with `submitFixedDelayTask(..., 1, 24, TimeUnit.HOURS)` in PushTaskModule.
-- [ ] Bound each new manual request to 100 batches too; report actual count and
-  `limitReached=true` when its batch budget is exhausted, so the UI can offer
-  another confirmed cleanup rather than claiming no backlog. Keep the legacy
-  behavior unchanged. Log metadata/counts only and no automatic tight retry.
-- [ ] Test disable between batches, saved-policy failure, cross-tenant failure
-  isolation, no authenticated worker, overlap, run budgets/cursor continuation,
-  scheduler registration once, interruption during policy reads and scheduler shutdown.
-- [ ] Extend the existing settings page with off/retention controls and a bottom
-  Save action. Preserve manual confirmation, use POST for the updated console,
-  show count and budget warning together, retain edits on failure, and block saving
-  while settings failed to load. Scope reads/saves to the current user/tenant
-  generation; read-only/restricted users cannot configure tenant-wide retention.
-- [ ] Run focused Maven tests again, then
-  `(cd plugins/push/src/main/web && ./node_modules/.bin/ng test push
-  --watch=false --browsers=ChromeHeadless)` and `bash tests/deployment.sh`.
-  With the explicit test DB, exercise actual mapper deletes/commits, migration
-  defaults/rerun, cutoff and unchanged queues. Do not substitute mock assertions
-  for database behavior. Leave changes uncommitted for final review.
+- `PushRetentionSettings`: `boolean autoCleanup`, nullable `Integer retentionDays`,
+  implements `CustomerData`; JSON cannot choose the customer or truncate fractional
+  days. Missing policy is off/null. Supplied days must be positive; enabled requires days.
+- `getRetentionSettings()` / `saveRetentionSettings(PushRetentionSettings)` derive
+  the tenant from the current user; writes require `plugin_push_delete` and full
+  device access. Internal reads accept an explicit tenant without worker authentication.
+- `deleteHistoryBatch(int customerId, long cutoff, int limit)` returns committed
+  deletion count from one transaction. `purgeHistory(int days)` derives actor/scope,
+  requires positive days and returns `deletedCount` / `limitReached`; failures carry
+  committed partial progress. Preserve legacy `purgeOldMessages(int)` and GET behavior.
+- Delete strictly before cutoff, history only. The worker uses 500 rows/batch,
+  at most 100 batches and 1,000 examined tenants/run, tenant pages of 100 and a fair
+  in-memory cursor advanced even after tenant failure. Recheck policy between
+  batches, prevent overlap, stop on interruption and schedule once after one hour,
+  then every 24 hours. Manual cleanup also stops after 100 batches.
+- The page preserves confirmation/count/budget feedback, failed edits and
+  generation ownership; failed loading blocks mutations. Missing host identity
+  fails closed; explicit Retry reloads the host when identity cannot be restored.
+
+Keep `PushResourceTest`, `PushRetentionTest`, `PushRetentionServiceTest`, Push's
+existing Angular specs, core's `plugin-identity.spec.ts` and the deployment fixture.
+The JDBC interception and real PostgreSQL tests prove different boundaries.
+PostgreSQL migration/rerun/cutoff/rollback checks, JDK 25 execution and live
+standalone/non-ROOT/external-plugin checks must not be marked passed from mocks.
 
 ### Task 2: Audit retention with independent destructive permission
 

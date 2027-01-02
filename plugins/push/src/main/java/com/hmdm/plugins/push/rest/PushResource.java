@@ -151,7 +151,9 @@ public class PushResource {
         } catch (SecurityException e) { return Response.PERMISSION_DENIED(); }
         catch (IllegalArgumentException e) { return Response.ERROR("plugin.push.settings.invalid.days"); }
         catch (Exception e) {
-            logger.warn("Push retention settings outcome=failed customerId={}", SecurityContext.get().getCurrentCustomerId().orElse(null));
+            var ctx = SecurityContext.get();
+            logger.warn("Push retention settings outcome=failed customerId={}",
+                    ctx == null ? null : ctx.getCurrentCustomerId().orElse(null));
             return Response.INTERNAL_ERROR();
         }
     }

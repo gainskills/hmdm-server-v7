@@ -291,10 +291,12 @@ The server accepts only one secret at a time. With `secure.enrollment=1`, it
 requires signatures for sync configuration, device notification/polling and
 non-launcher `/files/*` downloads. Existing devices may still submit unsigned
 `/rest/public/sync/info` reports for launcher compatibility; missing signatures
-cannot create devices through that route. Device Info, Device Log and messaging
-acknowledgement routes do not acquire sender authentication from this setting.
-Keep their network exposure restricted. The server also signs sync responses
-and derives the shared `hmdm` MQTT password from `hash.secret`.
+cannot create devices through that route. Unsigned Device Info, Device Log and
+messaging acknowledgement routes do not acquire sender authentication from this
+setting; however, signed Device Log requests (for example from `v0.1.1+`
+launchers) fail with `PERMISSION_DENIED` on secret mismatch. Keep their network
+exposure restricted. The server also signs sync responses and derives the shared
+`hmdm` MQTT password from `hash.secret`.
 
 Changing only the server secret locks deployed launchers out of signed sync,
 downloads and authenticated MQTT. Coordinate rotation:

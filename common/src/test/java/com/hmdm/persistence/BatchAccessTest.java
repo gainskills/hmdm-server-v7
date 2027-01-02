@@ -55,7 +55,7 @@ class BatchAccessTest {
                     INSERT INTO configurations VALUES (1,1,'A',true,11,'receiver','key'),(2,1,'B',false,null,null,'hidden'),(3,2,'C',false,null,null,null);
                     INSERT INTO applications VALUES (5,1,'LOCAL','second','app',51),(1,1,'local','pkg','app',12),(2,2,'foreign','private','app',21),
                         (3,3,'common','shared','app',31),(4,3,'shadowed','pkg','app',41);
-                    INSERT INTO applicationVersions VALUES (51,5,'5',null,null,null),(12,1,'2','latest',null,null),(11,1,'1',null,'split',null),
+                    INSERT INTO applicationVersions VALUES (51,5,'5',null,null,null),(12,1,'2','latest',null,null),(11,1,'1',null,'split','arm32'),
                         (21,2,'3',null,null,null),(31,3,'4',null,null,null),(41,4,'2',null,null,null);
                     INSERT INTO configurationApplications VALUES (1,1,11,1);
                     INSERT INTO configurationApplicationParameters VALUES (1,1,true);
@@ -73,6 +73,7 @@ class BatchAccessTest {
             var selected = first.getApplications().stream().filter(a -> a.isSelected()).findFirst().orElseThrow();
             assertEquals("1", selected.getVersion());
             assertEquals("split", selected.getUrlArm64());
+            assertEquals("arm32", selected.getUrlArmeabi());
             assertTrue(selected.isSkipVersion());
             assertEquals(1, selected.getAction());
             assertEquals(List.of("common", "local", "LOCAL"), configs.get(2).getApplications().stream()

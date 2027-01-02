@@ -15,8 +15,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
@@ -159,6 +157,22 @@ class DeviceSummaryAndStatusTest {
             assertEquals(4, dashboard.monthly().getLast().getNumber());
             assertEquals(4, dashboard.monthly().stream().mapToInt(ChartItem::getNumber).sum());
             assertEquals(1L, session.getMapper(DeviceMapper.class).countOnlineDevices());
+            sql.execute("""
+                    INSERT INTO configurations VALUES (30,1,'Second');
+                    INSERT INTO devices VALUES (8,1,30,0,1);
+                    INSERT INTO deviceGroups VALUES (8,1);
+                    """);
+            var summary = new DeviceSummaryRequest();
+            summary.setUserId(7);
+            summary.setCustomerId(1);
+            summary.setConfigIds(List.of(10, 999));
+            var counts = session.getMapper(DeviceMapper.class).countDevicesByConfig(summary);
+            assertEquals(List.of(10), counts.stream().map(SummaryConfigItem::getId).toList());
+            assertEquals(5, counts.getFirst().getCounter());
+            summary.setConfigIds(List.of(30, 999));
+            counts = session.getMapper(DeviceMapper.class).countDevicesByConfig(summary);
+            assertEquals(List.of(30), counts.stream().map(SummaryConfigItem::getId).toList());
+            assertEquals(1, counts.getFirst().getCounter());
         }
     }
 
@@ -233,24 +247,4 @@ class DeviceSummaryAndStatusTest {
         }
     }
 
-    @Test
-    void mappersAvoidTempTableCartesianExplosionAndInvalidInClause() throws Exception {
-        Path base = Path.of("").toAbsolutePath();
-        if (!Files.isDirectory(base.resolve("src/main/java/com/hmdm/persistence/mapper"))) {
-            base = base.resolve("common");
-        }
-        Path mapperDir = base.resolve("src/main/java/com/hmdm/persistence/mapper");
-
-        String configXml = Files.readString(mapperDir.resolve("ConfigurationMapper.xml"));
-        assertFalse(configXml.contains("CREATE TEMP TABLE"), "getConfigurationApplications should use CTE instead of CREATE TEMP TABLE");
-        assertTrue(configXml.contains("applicationVersions.urlArmeabi, applicationVersions.urlArm64"));
-
-        String userXml = Files.readString(mapperDir.resolve("UserMapper.xml"));
-        assertTrue(userXml.contains("select=\"findUserGroups\""));
-        assertTrue(userXml.contains("select=\"findUserConfigurations\""));
-
-        String deviceXml = Files.readString(mapperDir.resolve("DeviceMapper.xml"));
-        assertFalse(deviceXml.contains("IN (#{configIds})"));
-        assertTrue(deviceXml.contains("collection=\"configIds\""));
-    }
 }

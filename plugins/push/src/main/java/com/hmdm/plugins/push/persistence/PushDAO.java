@@ -176,9 +176,10 @@ public class PushDAO extends AbstractDAO<PluginPushMessage> {
         if (!user.isSuperAdmin() && !user.isAllDevicesAvailable()) {
             throw SecurityException.onCustomerDataAccessViolation(0, "push");
         }
-        if (settings == null || (settings.isAutoCleanup()
-                && (settings.getRetentionDays() == null || settings.getRetentionDays() <= 0))) {
-            throw new IllegalArgumentException("Enabled cleanup requires positive retention days");
+        if (settings == null
+                || (settings.isAutoCleanup() && settings.getRetentionDays() == null)
+                || (settings.getRetentionDays() != null && settings.getRetentionDays() <= 0)) {
+            throw new IllegalArgumentException("Retention days must be positive");
         }
         settings.setCustomerId(user.getCustomerId());
         pushMessageMapper.saveRetentionSettings(settings);

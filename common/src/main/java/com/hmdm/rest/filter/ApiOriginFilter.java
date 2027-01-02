@@ -87,7 +87,7 @@ public class ApiOriginFilter implements Filter {
         if (preflight) {
             res.addHeader("Vary", "Access-Control-Request-Method, Access-Control-Request-Headers");
             if (!allowed || !ALLOWED_METHODS.contains(requestedMethod)
-                    || !allowsHeaders(req.getHeader("Access-Control-Request-Headers"))) {
+                    || !allowsHeaders(req)) {
                 res.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 return;
             }
@@ -104,7 +104,18 @@ public class ApiOriginFilter implements Filter {
         chain.doFilter(request, response);
     }
 
-    private boolean allowsHeaders(String headers) {
+    private boolean allowsHeaders(HttpServletRequest req) {
+        java.util.Enumeration<String> headerValues = req.getHeaders("Access-Control-Request-Headers");
+        if (headerValues == null) {
+            return allowsHeaderValue(req.getHeader("Access-Control-Request-Headers"));
+        }
+        while (headerValues.hasMoreElements()) {
+            if (!allowsHeaderValue(headerValues.nextElement())) return false;
+        }
+        return true;
+    }
+
+    private boolean allowsHeaderValue(String headers) {
         if (headers == null || headers.isBlank()) return true;
         for (String header : headers.split(",", -1)) {
             if (!ALLOWED_HEADERS.contains(header.trim().toLowerCase(Locale.ROOT))) return false;
@@ -141,7 +152,8 @@ public class ApiOriginFilter implements Filter {
             String origin = entry.trim();
             try {
                 URI uri = URI.create(origin);
-                if (!("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))
+                if (origin.endsWith(":")
+                        || !("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))
                         || uri.getHost() == null || uri.getRawUserInfo() != null
                         || (uri.getRawPath() != null && !uri.getRawPath().isEmpty())
                         || uri.getRawQuery() != null || uri.getRawFragment() != null

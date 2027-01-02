@@ -24,4 +24,8 @@ See [BUILD.md](BUILD.md#frontend-development) for frontend commands and [install
 
 Reproduce bugs with a failing test where practical. Exercise invalid inputs for validation changes. For refactors, compare behavior before and after.
 
+Maintain coverage in the owning module's existing suites: Java boundary/DAO tests, Angular feature specs, PostgreSQL mapper fixtures and `tests/` deployment checks serve different contracts. Prefer strengthening these over adding issue-named suites or another harness; preserve unique tenant, permission, transaction, client and packaging coverage when consolidating.
+
+Keep documentation ownership clear: `README.md` is the overview, `BUILD.md` owns developer workflows and regression commands, `install/README.md` owns release deployment/operations, and the v7 skill references own engineering constraints. Update the relevant owner first and link from other guides. Keep design documents focused on decisions and remaining work, not competing operational instructions or repeated test reports.
+
 Run the [verification checks](.agents/skills/hmdm-v7/references/verification.md) before declaring implementation changes complete. For documentation-only edits, check links, examples, skill metadata and the diff. Report results and any gaps accurately.

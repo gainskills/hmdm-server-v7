@@ -73,7 +73,7 @@ class ApiOriginFilterTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"${PRIMARY},https://admin.example.com,${SECONDARY}", "https://*.example.com", "*,https://mdm.example.com", "null", ",",
-            "https://mdm.example.com/path", "https://user@mdm.example.com", "https://mdm.example.com?x=1"})
+            "https://mdm.example.com/path", "https://user@mdm.example.com", "https://mdm.example.com?x=1", "https://mdm.example.com:"})
     void invalidExplicitConfigurationDoesNotFallBackToWildcard(String origins) {
         assertThrows(ServletException.class, () -> filter(origins));
     }
@@ -99,6 +99,19 @@ class ApiOriginFilterTest {
         when(request.getHeader("Origin")).thenReturn(denied.equals("Origin") ? "https://evil.test" : "https://mdm.example.com");
         when(request.getHeader("Access-Control-Request-Method")).thenReturn(denied.equals("Method") ? "PATCH" : "GET");
         when(request.getHeader("Access-Control-Request-Headers")).thenReturn(denied.equals("Headers") ? "X-Unknown" : "Authorization");
+        filter.doFilter(request, response, chain);
+        verify(response).setStatus(403);
+        verifyNoInteractions(chain);
+    }
+
+    @Test
+    void deniedPreflightRejectsDisallowedHeaderInSecondHeaderLine() throws Exception {
+        var filter = filter("https://mdm.example.com");
+        when(request.getMethod()).thenReturn("OPTIONS");
+        when(request.getHeader("Origin")).thenReturn("https://mdm.example.com");
+        when(request.getHeader("Access-Control-Request-Method")).thenReturn("GET");
+        when(request.getHeaders("Access-Control-Request-Headers"))
+                .thenReturn(java.util.Collections.enumeration(java.util.List.of("Authorization", "X-Unknown")));
         filter.doFilter(request, response, chain);
         verify(response).setStatus(403);
         verifyNoInteractions(chain);

@@ -18,24 +18,42 @@ describe('Read-only plugin host identity', () => {
     const auth = TestBed.inject(AuthService);
     const users = TestBed.inject(UserStateService);
     const bridge = TestBed.inject(PLUGIN_IDENTITY);
+    const http = TestBed.inject(HttpTestingController);
     const user = { id: 42, customerId: 10, allDevicesAvailable: true,
       userRole: { permissions: [{ name: 'plugin_push_delete' }] }, authToken: 'never-export' } as TUserDTO;
-    auth.getCurrentUser().subscribe();
-    TestBed.inject(HttpTestingController).expectOne('rest/private/users/current').flush({ status: 'OK', data: user });
+    const authenticate = (value: TUserDTO) => {
+      auth.getCurrentUser().subscribe();
+      http.expectOne('rest/private/users/current').flush({ status: 'OK', data: value });
+    };
+    authenticate(user);
     expect(bridge.current()).toEqual({ userId: 42, customerId: 10, unrestrictedDevices: true });
     expect(bridge.hasPermission('plugin_push_delete')).toBeTrue();
+    expect(bridge.hasPermission('plugin_audit_delete')).toBeFalse();
     const owned = bridge.captureIdentity();
     expect(owned()).toBeTrue();
     auth.beginIdentityTransition();
     expect(owned()).toBeFalse();
     expect(bridge.captureIdentity()()).withContext('Do not admit destructive work under the old identity during transition').toBeFalse();
+    authenticate(user);
     const next = bridge.captureIdentity();
+    expect(next()).toBeTrue();
     users.setCurrentUser({ ...user, customerId: 20 });
     expect(next()).toBeFalse();
+    authenticate({ ...user, customerId: 20 });
     const logout = bridge.captureIdentity();
+    expect(logout()).toBeTrue();
     auth.logout().subscribe();
     expect(logout()).toBeFalse();
     expect(bridge.current()).toBeNull();
-    TestBed.inject(HttpTestingController).expectOne('rest/public/auth/logout').flush(null);
+    http.expectOne('rest/public/auth/logout').flush(null);
+    for (const userRole of [undefined, {}]) {
+      authenticate({ id: 42, customerId: 10, userRole } as TUserDTO);
+      expect(bridge.current()?.unrestrictedDevices).toBeFalse();
+      expect(bridge.hasPermission('plugin_push_delete')).toBeFalse();
+    }
+    authenticate({ id: 42, customerId: 10, superAdmin: true } as TUserDTO);
+    expect(bridge.current()?.unrestrictedDevices).toBeTrue();
+    expect(bridge.hasPermission('plugin_push_delete')).toBeTrue();
+    http.verify();
   });
 });

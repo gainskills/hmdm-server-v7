@@ -13,12 +13,12 @@ export const pluginIdentityProvider: Provider = {
       current: computed(() => {
         const user = users.currentUser();
         return user ? { userId: user.id, customerId: user.customerId,
-          unrestrictedDevices: user.superAdmin || user.userRole.superAdmin || user.allDevicesAvailable } : null;
+          unrestrictedDevices: Boolean(user.superAdmin || user.userRole?.superAdmin || user.allDevicesAvailable) } : null;
       }),
       hasPermission: (permission) => {
         const user = users.currentUser();
-        return !!user && (user.superAdmin || user.userRole.superAdmin
-          || user.userRole.permissions.some((p) => p.name === permission));
+        return !!user && (user.superAdmin || !!user.userRole?.superAdmin
+          || !!user.userRole?.permissions?.some((p) => p.name === permission));
       },
       captureIdentity: () => {
         const session = users.session();

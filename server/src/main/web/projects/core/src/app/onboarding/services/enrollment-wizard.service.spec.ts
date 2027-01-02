@@ -16,7 +16,7 @@ it('checks every bounded wizard page and assigns only devices without reports', 
     const size = first.request.body.pageSize;
     expect(size).toBeLessThanOrEqual(1000);
     if (size > 1000) throw new Error('Unbounded enrollment request');
-    const items = Array.from({ length: size }, (_, i) => ({ id: i + 2, lastUpdate: 10 }));
+    const items = Array.from({ length: size }, (_, i) => ({ id: i + 2, lastUpdate: i < 2 ? 0 : 10 }));
     first.flush({ status: 'OK', data: { configurations: {}, devices: { items, totalItemsCount: size + 1 } } });
     const second = http.expectOne(url);
     expect(second.request.body).toEqual({ ...first.request.body, pageNum: 2 });
@@ -33,11 +33,12 @@ it('checks every bounded wizard page and assigns only devices without reports', 
   wizard.getRecentlyEnrolledDevices(3).subscribe(rows => recent = rows.length);
   const size = pages();
   expect(recent).toBe(size + 1);
-  wizard.assignToDevices(3).subscribe(first => expect(first?.id).toBe(1));
+  wizard.assignToDevices(3).subscribe(first => expect(first?.id).toBe(3));
   pages();
   const save = http.expectOne('rest/private/devices?onlyUnreported=true');
-  expect(save.request.body).toEqual({ ids: [1], configurationId: 3 });
-  save.flush({ status: 'OK', data: 1 });
+  expect(save.request.body).toEqual({ ids: [1, 2, 3], configurationId: 3 });
+  // The server's winner differs from both the first discovered and first requested ID.
+  save.flush({ status: 'OK', data: 3 });
   let skipped = false;
   wizard.assignToDevices(3).subscribe(first => skipped = first === null);
   pages();

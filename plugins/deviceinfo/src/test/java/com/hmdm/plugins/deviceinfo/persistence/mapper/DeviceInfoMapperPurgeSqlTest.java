@@ -27,9 +27,8 @@ import org.junit.jupiter.api.Test;
 /**
  * <p>Guards the tenant-isolation predicate on the Device Info purge statement.</p>
  *
- * <p>This asserts on the SQL MyBatis generates, not on database behaviour. It is the documented no-Docker substitute for the Testcontainers
- * integration test: it catches removal of the predicate, but it cannot prove that the purge actually leaves another customer's rows in place. The
- * behavioural test remains the real merge gate.</p>
+ * <p>This checks generated SQL, not surviving database rows. A real PostgreSQL purge-isolation
+ * fixture is still required to establish runtime behavior; no Testcontainers merge gate is supplied here.</p>
  *
  * <p>The assertions deliberately inspect only the part of the statement <em>before</em> the cutoff subquery. The subquery has always contained
  * {@code pds.customerId = #{customerId}}, so a plain "the SQL mentions customerId" check passes both before and after the fix and proves nothing.</p>
